@@ -4,12 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
-import {
-  CargoDocente,
-  DedicacionDocente,
-  DepartamentoAcademico,
-  TipoDesignacionDocente,
-} from '../../../core/designacion/designacion-parametros.models';
+import { DepartamentoAcademico } from '../../../core/designacion/designacion-parametros.models';
 import { DesignacionParametrosService } from '../../../core/designacion/designacion-parametros.service';
 import { HistorialDocenteDesignacion } from '../../../core/designacion/solicitud-designacion.models';
 import { SolicitudDesignacionService } from '../../../core/designacion/solicitud-designacion.service';
@@ -94,8 +89,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
               <th>Documento / Legajo</th>
               <th>Apellido y Nombre</th>
               <th>Departamento Académico</th>
-              <th>Cargo / Tipo</th>
-              <th>Dedicación</th>
+              <th>Títulos</th>
               <th>Estado</th>
               <th>Designaciones e Historial</th>
               @if (canEdit()) { <th>Acciones</th> }
@@ -131,10 +125,11 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                   </span>
                 </td>
                 <td>
-                  <div>{{ nombreCargo(d.categoriaDocente) }}</div>
-                  <div class="sub">{{ nombreTipoDesignacion(d.caracterDesignacion) }}</div>
+                  <div>{{ d.tituloGrado || '—' }}</div>
+                  @if (d.maximoTituloPosgrado) {
+                    <div class="sub">{{ d.maximoTituloPosgrado }}</div>
+                  }
                 </td>
-                <td>{{ nombreDedicacion(d.dedicacionDocente) }} ({{ d.horasSemanales ?? 0 }}h)</td>
                 <td>
                   <span class="badge" [class.vigente]="d.activo !== false" [class.no-vigente]="d.activo === false">
                     {{ d.activo !== false ? 'ACTIVO' : 'INACTIVO' }}
@@ -152,7 +147,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                 }
               </tr>
             } @empty {
-              <tr><td [attr.colspan]="canEdit() ? 8 : 7" class="empty">Sin docentes registrados para los filtros seleccionados.</td></tr>
+              <tr><td [attr.colspan]="canEdit() ? 7 : 6" class="empty">Sin docentes registrados para los filtros seleccionados.</td></tr>
             }
           </tbody>
         </table>
@@ -207,34 +202,6 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
               <div class="grid2">
                 <label>Título de Grado<input type="text" formControlName="tituloGrado" /></label>
                 <label>Máximo Título de Posgrado<input type="text" formControlName="maximoTituloPosgrado" /></label>
-              </div>
-
-              <div class="grid2">
-                <label>Cargo Docente Base (RN03) *
-                  <select formControlName="categoriaDocente">
-                    @for (c of cargos(); track c.id) {
-                      <option [value]="c.codigo">{{ c.nombre }}</option>
-                    }
-                  </select>
-                </label>
-                <label>Tipo de Designación Base (RF10.3) *
-                  <select formControlName="caracterDesignacion">
-                    @for (t of tiposDesignacion(); track t.id) {
-                      <option [value]="t.codigo">{{ t.nombre }}</option>
-                    }
-                  </select>
-                </label>
-              </div>
-
-              <div class="grid2">
-                <label>Dedicación Horaria Base (RN04) *
-                  <select formControlName="dedicacionDocente" (change)="onDedicacionChange($any($event.target).value)">
-                    @for (ded of dedicaciones(); track ded.id) {
-                      <option [value]="ded.codigo">{{ ded.nombre }} ({{ ded.horasSemanales }} hs)</option>
-                    }
-                  </select>
-                </label>
-                <label>Horas Semanales *<input type="number" formControlName="horasSemanales" min="1" max="50" /></label>
               </div>
 
               <label class="chk-inline" style="margin-top: 4px;">
@@ -394,9 +361,6 @@ export class AcademicaCuerpoAcademicoComponent implements OnInit {
 
   readonly carreras = signal<CarreraResponse[]>([]);
   readonly departamentos = signal<DepartamentoAcademico[]>([]);
-  readonly cargos = signal<CargoDocente[]>([]);
-  readonly dedicaciones = signal<DedicacionDocente[]>([]);
-  readonly tiposDesignacion = signal<TipoDesignacionDocente[]>([]);
 
   readonly docentes = signal<CuerpoAcademicoMaestro[]>([]);
   readonly departamentoFiltroId = signal('');
@@ -437,10 +401,6 @@ export class AcademicaCuerpoAcademicoComponent implements OnInit {
     telefono: [''],
     tituloGrado: [''],
     maximoTituloPosgrado: [''],
-    categoriaDocente: ['ADJUNTO', Validators.required],
-    caracterDesignacion: ['INTERINO_RENTADO', Validators.required],
-    dedicacionDocente: ['SIMPLE', Validators.required],
-    horasSemanales: [10, [Validators.required, Validators.min(1), Validators.max(50)]],
     activo: [true],
   });
 
@@ -455,9 +415,6 @@ export class AcademicaCuerpoAcademicoComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((cat) => {
         this.departamentos.set(cat.departamentos);
-        this.cargos.set(cat.cargos);
-        this.dedicaciones.set(cat.dedicaciones);
-        this.tiposDesignacion.set(cat.tiposDesignacion);
       });
 
     this.estructura
@@ -483,28 +440,6 @@ export class AcademicaCuerpoAcademicoComponent implements OnInit {
       });
   }
 
-  nombreCargo(codigo?: string): string {
-    if (!codigo) return '—';
-    return this.cargos().find((c) => c.codigo === codigo)?.nombre || codigo;
-  }
-
-  nombreDedicacion(codigo?: string): string {
-    if (!codigo) return '—';
-    return this.dedicaciones().find((d) => d.codigo === codigo)?.nombre || codigo;
-  }
-
-  nombreTipoDesignacion(codigo?: string): string {
-    if (!codigo) return '—';
-    return this.tiposDesignacion().find((t) => t.codigo === codigo)?.nombre || codigo;
-  }
-
-  onDedicacionChange(codigo: string): void {
-    const found = this.dedicaciones().find((d) => d.codigo === codigo);
-    if (found) {
-      this.docenteForm.controls.horasSemanales.setValue(found.horasSemanales);
-    }
-  }
-
   abrirModalDocente(d?: CuerpoAcademicoMaestro): void {
     this.docenteEditando.set(d || null);
     const userDepto = this.auth.currentSession?.user?.departamentoAcademicoId || '';
@@ -514,11 +449,6 @@ export class AcademicaCuerpoAcademicoComponent implements OnInit {
       this.departamentos().find((dep) => dep.codigo !== 'SIN_ASIGNAR')?.id ||
       this.departamentos()[0]?.id ||
       '';
-
-    const defaultCargo = d?.categoriaDocente || this.cargos()[0]?.codigo || 'ADJUNTO';
-    const defaultTipo = d?.caracterDesignacion || this.tiposDesignacion()[0]?.codigo || 'INTERINO_RENTADO';
-    const defaultDed = d?.dedicacionDocente || this.dedicaciones()[2]?.codigo || this.dedicaciones()[0]?.codigo || 'SIMPLE';
-    const dedHoras = this.dedicaciones().find((x) => x.codigo === defaultDed)?.horasSemanales ?? 10;
 
     this.docenteForm.reset({
       departamentoAcademicoId: defaultDepto,
@@ -533,10 +463,6 @@ export class AcademicaCuerpoAcademicoComponent implements OnInit {
       telefono: d?.telefono || '',
       tituloGrado: d?.tituloGrado || '',
       maximoTituloPosgrado: d?.maximoTituloPosgrado || '',
-      categoriaDocente: defaultCargo,
-      caracterDesignacion: defaultTipo,
-      dedicacionDocente: defaultDed,
-      horasSemanales: d?.horasSemanales ?? dedHoras,
       activo: d ? d.activo !== false : true,
     });
 
@@ -565,10 +491,6 @@ export class AcademicaCuerpoAcademicoComponent implements OnInit {
       telefono: v.telefono || undefined,
       tituloGrado: v.tituloGrado || undefined,
       maximoTituloPosgrado: v.maximoTituloPosgrado || undefined,
-      categoriaDocente: v.categoriaDocente!,
-      caracterDesignacion: v.caracterDesignacion!,
-      dedicacionDocente: v.dedicacionDocente!,
-      horasSemanales: Number(v.horasSemanales) || 10,
       activo: v.activo !== false,
     };
     const edit = this.docenteEditando();

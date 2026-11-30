@@ -323,15 +323,6 @@ public class DatosCentralesService {
         if (req.nombre() == null || req.nombre().isBlank()) {
             throw new DomainValidationException("El nombre es obligatorio");
         }
-        if (req.categoriaDocente() == null || req.categoriaDocente().isBlank()) {
-            throw new DomainValidationException("El cargo/categoría docente es obligatorio");
-        }
-        if (req.caracterDesignacion() == null || req.caracterDesignacion().isBlank()) {
-            throw new DomainValidationException("El tipo/carácter de designación es obligatorio");
-        }
-        if (req.dedicacionDocente() == null || req.dedicacionDocente().isBlank()) {
-            throw new DomainValidationException("La dedicación docente es obligatoria");
-        }
 
         UUID deptoSolicitado = validarYResolverDepartamentoParaEscritura(req.departamentoAcademicoId());
 
@@ -360,10 +351,19 @@ public class DatosCentralesService {
         docente.setTelefono(trimToNull(req.telefono()));
         docente.setTituloGrado(trimToNull(req.tituloGrado()));
         docente.setMaximoTituloPosgrado(trimToNull(req.maximoTituloPosgrado()));
-        docente.setCategoriaDocente(req.categoriaDocente().trim());
-        docente.setCaracterDesignacion(req.caracterDesignacion().trim());
-        docente.setDedicacionDocente(req.dedicacionDocente().trim());
-        docente.setHorasSemanales(req.horasSemanales() != null ? req.horasSemanales() : 10);
+        docente.setCategoriaDocente(
+                req.categoriaDocente() != null && !req.categoriaDocente().isBlank()
+                        ? req.categoriaDocente().trim()
+                        : "SIN_DESIGNACION");
+        docente.setCaracterDesignacion(
+                req.caracterDesignacion() != null && !req.caracterDesignacion().isBlank()
+                        ? req.caracterDesignacion().trim()
+                        : "SIN_DESIGNACION");
+        docente.setDedicacionDocente(
+                req.dedicacionDocente() != null && !req.dedicacionDocente().isBlank()
+                        ? req.dedicacionDocente().trim()
+                        : "SIMPLE");
+        docente.setHorasSemanales(req.horasSemanales() != null && req.horasSemanales() > 0 ? req.horasSemanales() : 10);
         docente.setActivo(req.activo() == null || req.activo());
         Instant now = Instant.now();
         docente.setCreadoEn(now);
