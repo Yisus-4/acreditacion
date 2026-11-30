@@ -24,10 +24,10 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
       <app-subnav-academica seccionActual="Cuerpo Académico Troncal"></app-subnav-academica>
 
       @if (errorMessage()) {
-        <div class="alert error"><span>{{ errorMessage() }}</span><button type="button" (click)="errorMessage.set(null)">✕</button></div>
+        <div class="alert error alert-floating"><span>{{ errorMessage() }}</span><button type="button" (click)="errorMessage.set(null)">✕</button></div>
       }
       @if (successMessage()) {
-        <div class="alert success"><span>{{ successMessage() }}</span><button type="button" (click)="successMessage.set(null)">✕</button></div>
+        <div class="alert success alert-floating"><span>{{ successMessage() }}</span><button type="button" (click)="successMessage.set(null)">✕</button></div>
       }
 
       <div class="info-banner">
@@ -332,9 +332,11 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
     .btn-link { background: none; border: none; color: #6b2442; text-decoration: underline; cursor: pointer; font-weight: 600; padding: 0; }
     .btn-danger-xs { background: #fee2e2; color: #991b1b; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
     .empty { text-align: center; padding: 24px; color: #6b7280; }
-    .alert { display: flex; justify-content: space-between; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; }
-    .alert.error { background: #fef2f2; color: #991b1b; }
-    .alert.success { background: #ecfdf5; color: #065f46; }
+    .alert { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px; margin-bottom: 12px; font-size: 14px; }
+    .alert-floating { position: fixed; top: 18px; right: 24px; z-index: 1200; max-width: 540px; box-shadow: 0 10px 25px rgba(0,0,0,0.18); margin-bottom: 0; }
+    .alert.error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .alert.success { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .alert button { background: none; border: none; cursor: pointer; font-weight: 700; color: inherit; }
     .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
     .modal-box { background: #fff; border-radius: 10px; padding: 20px; width: 100%; max-width: 640px; max-height: 90vh; overflow-y: auto; }
     .modal-box.modal-lg { max-width: 760px; }
