@@ -71,7 +71,7 @@ type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'PER
 
         @if (tab() === 'DEPARTAMENTOS') {
           <p class="sub-desc">
-            Unidades organizacionales académicas responsables de administrar docentes y elaborar las solicitudes anuales y extraordinarias de designación y asignación docente (RF02.1, RN01).
+            Unidades organizacionales académicas responsables de administrar docentes y elaborar las solicitudes anuales y extraordinarias de designación y asignación docente.
           </p>
           <table class="tabla">
             <thead>
@@ -114,7 +114,7 @@ type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'PER
 
         @if (tab() === 'CARGOS') {
           <p class="sub-desc">
-            Jerarquías parametrizables para designación docente (RN03, RNF06).
+            Jerarquías parametrizables para designación docente.
           </p>
           <table class="tabla">
             <thead>
@@ -146,7 +146,7 @@ type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'PER
 
         @if (tab() === 'DEDICACIONES') {
           <p class="sub-desc">
-            Dedicaciones horarias semanales parametrizables (RN04: Exclusiva 40 hs, Parcial 20 hs, Simple 10 hs; RNF06).
+            Dedicaciones horarias semanales parametrizables (Exclusiva 40 hs, Parcial 20 hs, Simple 10 hs).
           </p>
           <table class="tabla">
             <thead>
@@ -179,7 +179,7 @@ type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'PER
 
         @if (tab() === 'TIPOS') {
           <p class="sub-desc">
-            Tipos de designación docente contemplados en la emisión oficial de solicitudes (RF10.3, RNF06).
+            Tipos de designación docente contemplados en la emisión oficial de solicitudes.
           </p>
           <table class="tabla">
             <thead>

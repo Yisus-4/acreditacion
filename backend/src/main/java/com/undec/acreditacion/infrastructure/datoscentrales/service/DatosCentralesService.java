@@ -589,7 +589,7 @@ public class DatosCentralesService {
                             "No se encontró el Departamento Académico ID: " + departamentoId));
         }
         return departamentoRepository.findByCodigoIgnoreCase("SIN_ASIGNAR")
-                .orElseThrow(() -> new DomainValidationException("El Departamento Académico es obligatorio (RN01)."));
+                .orElseThrow(() -> new DomainValidationException("El Departamento Académico es obligatorio."));
     }
 
     private static void validarActividadAptaParaAsignacion(
@@ -601,7 +601,7 @@ public class DatosCentralesService {
         }
         if (act.getEstadoDictado().esInactiva()) {
             throw new DomainValidationException(
-                    "No se puede asignar un docente a una actividad curricular en situación INACTIVA (RN09).");
+                    "No se puede asignar un docente a una actividad curricular en situación INACTIVA.");
         }
     }
 

@@ -32,7 +32,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
 
       <div class="info-banner">
         <span>
-          <strong>Fuente única de designaciones:</strong> Los múltiples cargos (tope 50 hs/sem), la distribución en 6 actividades (RF04) y las asignaturas diferenciando <em>Clases</em> vs. <em>Solo exámenes finales</em> (RF05 / RF06.4) se gestionan en <strong>Solicitudes de Designación</strong>.
+          <strong>Fuente única de designaciones:</strong> Los múltiples cargos (tope 50 hs/sem), la distribución en 6 actividades y las asignaturas diferenciando <em>Clases</em> vs. <em>Solo exámenes finales</em> se gestionan en <strong>Solicitudes de Designación</strong>.
         </span>
         <a routerLink="/academica/solicitudes-designacion" class="btn-sec">Ir a Solicitudes de Designación →</a>
       </div>
@@ -137,7 +137,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                 </td>
                 <td>
                   <button type="button" class="btn-link" (click)="abrirHistorialDocente(d)">
-                    Ver historial (RF01.5)
+                    Ver historial
                   </button>
                 </td>
                 @if (canEdit()) {
@@ -158,7 +158,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
           <div class="modal-box modal-lg">
             <h3>{{ docenteEditando() ? 'Editar Ficha de Docente' : 'Registrar Docente en Padrón Institucional' }}</h3>
             <form [formGroup]="docenteForm" (ngSubmit)="guardarDocente()">
-              <label>Departamento Académico de pertenencia (RN01) *
+              <label>Departamento Académico de pertenencia *
                 <select formControlName="departamentoAcademicoId">
                   <option value="">Seleccione Departamento Académico...</option>
                   @for (dep of departamentos(); track dep.id) {
@@ -184,7 +184,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                 <label>Legajo Institucional (opcional, único)
                   <input type="text" formControlName="legajo" placeholder="Ej: LEG-1042" />
                 </label>
-                <label>N° Designación / Cargo SIU-Mapuche (RF01.6)
+                <label>N° Designación / Cargo SIU-Mapuche
                   <input type="text" formControlName="nroDesignacionMapuche" placeholder="Referencia manual Mapuche" />
                 </label>
               </div>
@@ -221,7 +221,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
       @if (docenteHistorial(); as docHist) {
         <div class="modal-bg" (click)="docenteHistorial.set(null)">
           <div class="modal-box modal-lg" (click)="$event.stopPropagation()">
-            <h3>Designaciones e Historial por Período (RF01.5) — {{ docHist.apellido }}, {{ docHist.nombre }}</h3>
+            <h3>Designaciones e Historial por Período — {{ docHist.apellido }}, {{ docHist.nombre }}</h3>
             <p class="sub" style="margin-bottom: 12px;">
               Vista de solo lectura sincronizada con <strong>Solicitudes de Designación y Asignación Docente</strong>.
             </p>

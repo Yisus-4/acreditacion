@@ -146,7 +146,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
 
           <table class="tabla">
             <thead>
-              <tr><th>Ord.</th><th>Código</th><th>Nombre</th><th>Ciclo / Año</th><th>Carga Horaria</th><th>Situación (RN09)</th><th>Estándar (2.2 / 3)</th><th>Acciones</th></tr>
+              <tr><th>Ord.</th><th>Código</th><th>Nombre</th><th>Ciclo / Año</th><th>Carga Horaria</th><th>Situación</th><th>Estándar (2.2 / 3)</th><th>Acciones</th></tr>
             </thead>
             <tbody>
               @for (a of asignaturas(); track a.id) {
@@ -298,9 +298,9 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
               </div>
               <div class="grid2">
                 <label>Carga Horaria Total (Hs Reloj) *<input type="number" formControlName="horasReloj" min="0" /></label>
-                <label>Carga Horaria Semanal (Hs) (RF02.6)<input type="number" formControlName="horasSemanales" min="0" placeholder="Ej: 6" /></label>
+                <label>Carga Horaria Semanal (Hs)<input type="number" formControlName="horasSemanales" min="0" placeholder="Ej: 6" /></label>
               </div>
-              <label>Situación Curricular en el Plan (RN09) *
+              <label>Situación Curricular en el Plan *
                 <select formControlName="estadoDictado">
                   <option value="ACTIVA">Activa — Desarrolla clases y evalúa exámenes finales</option>
                   <option value="SOLO_EXAMENES_FINALES">Solo Exámenes Finales — No dicta clases, sí toma finales</option>

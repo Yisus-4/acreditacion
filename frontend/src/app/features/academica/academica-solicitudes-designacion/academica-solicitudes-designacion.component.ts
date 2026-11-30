@@ -151,7 +151,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
                   {{ etiquetaEstado(detalle.estado) }}
                 </span>
                 @if (detalle.solicitudOrigenId) {
-                  <span class="badge badge--origen" title="Generada o vinculada a solicitud anterior (RF07 / RF09)">
+                  <span class="badge badge--origen" title="Generada o vinculada a solicitud anterior">
                     ⇄ Con solicitud base vinculada
                   </span>
                 }
@@ -234,7 +234,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
               [class.on]="tabDetalle() === 'CONSOLIDADO'"
               (click)="abrirTabConsolidado(detalle)"
             >
-              Vista Consolidada del Período (RF09)
+              Vista Consolidada del Período
             </button>
             <button
               type="button"
@@ -263,10 +263,10 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
                 <table class="tabla">
                   <thead>
                     <tr>
-                      <th>Docente y Tope Período (RN02)</th>
+                      <th>Docente y Tope Período</th>
                       <th>Cargo · Dedicación · Estado</th>
-                      <th>Distribución 6 Actividades (RF04 / RN06)</th>
-                      <th>Asignaturas (Clases vs. Finales · RN09)</th>
+                      <th>Distribución 6 Actividades</th>
+                      <th>Asignaturas (Clases vs. Finales)</th>
                       @if (puedeEditarSolicitud(detalle)) {
                         <th>Acciones</th>
                       }
@@ -308,7 +308,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
                             @if (item.estadoItem === 'EXCLUIDO') {
                               <span class="badge badge--muted">Excluida</span>
                             } @else if (item.tieneAlertaHorasSinDistribuir) {
-                              <span class="badge badge--warn" title="Horas de dedicación aún no distribuidas (RF04.5)">
+                              <span class="badge badge--warn" title="Horas de dedicación aún no distribuidas">
                                 ⚠ Faltan {{ item.horasSinDistribuir }} hs
                               </span>
                             } @else {
@@ -381,7 +381,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
             @if (consolidadoPeriodo(); as cons) {
               <p class="sub-desc" style="margin-bottom: 12px;">
                 Planta vigente consolidada de <strong>{{ cons.departamentoDenominacion }}</strong> en <strong>{{ cons.periodoDenominacion }}</strong>
-                combinando {{ cons.totalSolicitudesIncluidas }} solicitud(es) (ANUAL + EXTRAORDINARIAS sin duplicar cargos reemplazados · RF09 / RN15).
+                combinando {{ cons.totalSolicitudesIncluidas }} solicitud(es) (ANUAL + EXTRAORDINARIAS sin duplicar cargos reemplazados).
               </p>
               <div class="table-wrap">
                 <table class="tabla">
@@ -411,7 +411,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
               <p class="muted">Cargando consolidado del período...</p>
             }
           } @else {
-            <!-- Pestaña HISTORIAL DE CAMBIOS (RF08) -->
+            <!-- Pestaña HISTORIAL DE CAMBIOS -->
             @if (detalle.historialCambios.length === 0) {
               <div class="empty-box">
                 <p>Aún no hay movimientos registrados en el historial de esta solicitud.</p>
@@ -425,7 +425,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
                       <th>Usuario</th>
                       <th>Evento</th>
                       <th>Valor Anterior → Nuevo</th>
-                      <th>Motivo / Observación (RF08)</th>
+                      <th>Motivo / Observación</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -453,7 +453,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
         </section>
       }
 
-      <!-- MODAL 1: Nueva Solicitud (con Clonación RF07) -->
+      <!-- MODAL 1: Nueva Solicitud (con Clonación) -->
       @if (modalNuevaSolicitud()) {
         <div class="modal-backdrop" (click)="modalNuevaSolicitud.set(false)">
           <div class="modal" (click)="$event.stopPropagation()">
@@ -483,7 +483,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
                 Tipo de Solicitud *
                 <select [(ngModel)]="nuevaSolForm.tipoSolicitud">
                   <option value="ANUAL">ANUAL (General del Departamento)</option>
-                  <option value="EXTRAORDINARIA">EXTRAORDINARIA (Movimiento durante el período · RF09)</option>
+                  <option value="EXTRAORDINARIA">EXTRAORDINARIA (Movimiento durante el período)</option>
                 </select>
               </label>
 
@@ -491,7 +491,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
                 <label class="chk-box">
                   <input type="checkbox" [(ngModel)]="nuevaSolForm.clonarPeriodoAnterior" />
                   <span>
-                    <strong>Clonar automáticamente el período anterior (RF07):</strong>
+                    <strong>Clonar automáticamente el período anterior:</strong>
                     copia los cargos activos, distribución en 6 actividades y asignaturas vigentes de la última solicitud aprobada/presentada del Departamento.
                   </span>
                 </label>
@@ -573,7 +573,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
 
               @if (!editandoDesignacionItem() && solicitudSeleccionada()?.tipoSolicitud === 'EXTRAORDINARIA' && cargosVigentesDocenteSeleccionado().length > 0) {
                 <label>
-                  ¿Reemplaza un cargo vigente de este docente en el período? (RF09)
+                  ¿Reemplaza un cargo vigente de este docente en el período?
                   <select [(ngModel)]="desigForm.designacionReemplazadaId">
                     <option value="">No — es un cargo adicional nuevo</option>
                     @for (prev of cargosVigentesDocenteSeleccionado(); track prev.id) {
@@ -587,7 +587,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
 
               @if (requiereMotivoModalCargo()) {
                 <label class="motivo-highlight">
-                  Motivo de la modificación (obligatorio · RF08) *
+                  Motivo de la modificación (obligatorio) *
                   <input
                     type="text"
                     [(ngModel)]="desigForm.motivoCambio"
@@ -599,7 +599,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
 
             @if (desigForm.docenteId && desigForm.dedicacionDocenteId) {
               <div class="preview-cap" [class.preview-cap--over]="horasProyectadasDocente() > 50">
-                Carga proyectada en el período (RN02):
+                Carga proyectada en el período:
                 <strong>{{ horasProyectadasDocente() }} / 50 hs semanales</strong>
                 @if (!docenteYaEnSolicitudActual()) {
                   <span> (referencia local; el servidor valida el acumulado global del período).</span>
@@ -629,7 +629,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
       @if (modalDistribucion(); as target) {
         <div class="modal-backdrop" (click)="modalDistribucion.set(null)">
           <div class="modal" (click)="$event.stopPropagation()">
-            <h3>Distribución Horaria Semanal (RF04 / RN06)</h3>
+            <h3>Distribución Horaria Semanal</h3>
             <p class="sub-desc">
               {{ target.docenteApellido }}, {{ target.docenteNombre }} · {{ target.cargoNombre }} ({{ target.horasDedicacion }} hs/sem)
             </p>
@@ -664,7 +664,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
             @if (requiereMotivoItem(target)) {
               <div class="form-grid">
                 <label class="motivo-highlight">
-                  Motivo del cambio horario (obligatorio · RF08) *
+                  Motivo del cambio horario (obligatorio) *
                   <input
                     type="text"
                     [(ngModel)]="distForm.motivoCambio"
@@ -684,9 +684,9 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
               } @else {
                 Total distribuido: <strong>{{ sumaDistribucionModal() }} / {{ target.horasDedicacion }} hs</strong>
                 @if (sumaDistribucionModal() > target.horasDedicacion) {
-                  <span> — Excede la dedicación de {{ target.horasDedicacion }} hs (bloqueado por RN06).</span>
+                  <span> — Excede la dedicación de {{ target.horasDedicacion }} hs.</span>
                 } @else if (sumaDistribucionModal() < target.horasDedicacion) {
-                  <span> — Quedan {{ target.horasDedicacion - sumaDistribucionModal() }} hs sin distribuir (alerta RF04.5).</span>
+                  <span> — Quedan {{ target.horasDedicacion - sumaDistribucionModal() }} hs sin distribuir.</span>
                 } @else {
                   <span> — Distribución completa.</span>
                 }
@@ -708,20 +708,20 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
         </div>
       }
 
-      <!-- MODAL 4: Asignación de Asignaturas (RN09) -->
+      <!-- MODAL 4: Asignación de Asignaturas -->
       @if (modalAsignaciones(); as target) {
         <div class="modal-backdrop" (click)="modalAsignaciones.set(null)">
           <div class="modal modal--wide" (click)="$event.stopPropagation()">
             <h3>Asignaturas Asignadas — {{ target.docenteApellido }}, {{ target.docenteNombre }}</h3>
             <p class="sub-desc">
               {{ target.cargoNombre }} · {{ target.dedicacionNombre }} ({{ target.horasDedicacion }} hs/sem).
-              Puede asignar asignaturas de planes vigentes o no vigentes, diferenciando Desarrollo de Clases vs. Solo Exámenes Finales (RF05 / RN09).
+              Puede asignar asignaturas de planes vigentes o no vigentes, diferenciando Desarrollo de Clases vs. Solo Exámenes Finales.
             </p>
 
             @if (requiereMotivoItem(target)) {
               <div class="form-grid">
                 <label class="motivo-highlight">
-                  Motivo de modificación de asignaturas (obligatorio para altas/bajas en este cargo · RF08) *
+                  Motivo de modificación de asignaturas (obligatorio para altas/bajas en este cargo) *
                   <input
                     type="text"
                     [(ngModel)]="asigForm.motivoCambio"
@@ -811,7 +811,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
                 </label>
 
                 <label>
-                  Modalidad de Participación (RN09) *
+                  Modalidad de Participación *
                   <select
                     [(ngModel)]="asigForm.modalidadParticipacion"
                     [disabled]="actividadSeleccionadaEsSoloFinales()"
@@ -841,12 +841,12 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
         </div>
       }
 
-      <!-- MODAL 5: Excluir / Reactivar / Borrar con Motivo (RF07.6 / RF08) -->
+      <!-- MODAL 5: Excluir / Reactivar / Borrar con Motivo -->
       @if (modalMotivoAccion(); as ctx) {
         <div class="modal-backdrop" (click)="modalMotivoAccion.set(null)">
           <div class="modal" (click)="$event.stopPropagation()">
             <h3>
-              @if (ctx.modo === 'EXCLUIR') { Excluir Designación de la Solicitud (RF07.6) }
+              @if (ctx.modo === 'EXCLUIR') { Excluir Designación de la Solicitud }
               @else if (ctx.modo === 'REACTIVAR') { Reactivar Designación Excluida }
               @else { Eliminar Designación Nueva }
             </h3>
@@ -855,7 +855,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
             </p>
             <div class="form-grid">
               <label class="motivo-highlight">
-                Motivo del movimiento (RF08) *
+                Motivo del movimiento *
                 <textarea
                   rows="3"
                   [(ngModel)]="motivoExclusion"
@@ -1436,7 +1436,7 @@ export class AcademicaSolicitudesDesignacionComponent implements OnInit {
       return;
     }
     if (this.requiereMotivoModalCargo() && !this.desigForm.motivoCambio.trim()) {
-      this.mostrarError('Debe informar el motivo del cambio (RF08).');
+      this.mostrarError('Debe informar el motivo del cambio.');
       return;
     }
 
@@ -1512,7 +1512,7 @@ export class AcademicaSolicitudesDesignacionComponent implements OnInit {
       detalle.estado === 'OBSERVADA' ||
       (ctx.modo === 'REACTIVAR' && !!ctx.item.designacionOrigenId);
     if (exige && !motivo) {
-      this.mostrarError('Debe indicar el motivo del movimiento para registrar la auditoría (RF08).');
+      this.mostrarError('Debe indicar el motivo del movimiento para registrar la auditoría.');
       return;
     }
 
@@ -1607,7 +1607,7 @@ export class AcademicaSolicitudesDesignacionComponent implements OnInit {
     const detalle = this.solicitudSeleccionada();
     if (!detalle) return;
     if (this.requiereMotivoItem(item) && !this.distForm.motivoCambio.trim()) {
-      this.mostrarError('Debe indicar el motivo del cambio horario (RF08).');
+      this.mostrarError('Debe indicar el motivo del cambio horario.');
       return;
     }
     this.guardando.set(true);
@@ -1695,7 +1695,7 @@ export class AcademicaSolicitudesDesignacionComponent implements OnInit {
       return;
     }
     if (this.requiereMotivoItem(item) && !this.asigForm.motivoCambio.trim()) {
-      this.mostrarError('Debe indicar el motivo para agregar asignaturas en este cargo (RF08).');
+      this.mostrarError('Debe indicar el motivo para agregar asignaturas en este cargo.');
       return;
     }
     this.guardando.set(true);
@@ -1729,7 +1729,7 @@ export class AcademicaSolicitudesDesignacionComponent implements OnInit {
     const detalle = this.solicitudSeleccionada();
     if (!detalle) return;
     if (this.requiereMotivoItem(item) && !this.asigForm.motivoCambio.trim()) {
-      this.mostrarError('Indique primero el motivo del cambio arriba antes de quitar la asignatura (RF08).');
+      this.mostrarError('Indique primero el motivo del cambio arriba antes de quitar la asignatura.');
       return;
     }
     this.solicitudService

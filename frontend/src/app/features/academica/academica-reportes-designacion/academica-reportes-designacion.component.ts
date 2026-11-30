@@ -39,10 +39,10 @@ type TabReporte = 'CONSULTA' | 'COMPARADOR';
       <section class="panel">
         <div class="inner-tabs">
           <button type="button" class="itab" [class.on]="tab() === 'CONSULTA'" (click)="tab.set('CONSULTA')">
-            Consultas e Informes (RF11.1–RF11.6)
+            Consultas e Informes
           </button>
           <button type="button" class="itab" [class.on]="tab() === 'COMPARADOR'" (click)="tab.set('COMPARADOR')">
-            Comparador entre Períodos (RF11.7)
+            Comparador entre Períodos
           </button>
         </div>
 
@@ -105,7 +105,7 @@ type TabReporte = 'CONSULTA' | 'COMPARADOR';
             </label>
 
             <label>
-              Modalidad Curricular (RF11.6)
+              Modalidad Curricular
               <select [ngModel]="filtroModalidad()" (ngModelChange)="filtroModalidad.set($event); ejecutarConsulta()">
                 <option value="">Clases y Solo Finales</option>
                 <option value="DESARROLLO_CLASES">Solo Desarrollo de Clases</option>
@@ -141,7 +141,7 @@ type TabReporte = 'CONSULTA' | 'COMPARADOR';
             </div>
 
             <div class="act-strip">
-              <span><strong>6 Actividades (RF11.4):</strong></span>
+              <span><strong>6 Actividades:</strong></span>
               <span>Clases: <strong>{{ rep.totalHorasClases }}h</strong></span>
               <span>Investigación: <strong>{{ rep.totalHorasInvestigacion }}h</strong></span>
               <span>Extensión: <strong>{{ rep.totalHorasExtension }}h</strong></span>
@@ -152,7 +152,7 @@ type TabReporte = 'CONSULTA' | 'COMPARADOR';
 
             <div class="breakdowns">
               <div class="bd-box">
-                <h4>Resumen por Cargo (RF11.3)</h4>
+                <h4>Resumen por Cargo</h4>
                 @for (r of rep.resumenPorCargo; track r.nombre) {
                   <div class="bd-row">
                     <span>{{ r.nombre }}</span>
@@ -161,7 +161,7 @@ type TabReporte = 'CONSULTA' | 'COMPARADOR';
                 } @empty { <span class="muted">Sin datos</span> }
               </div>
               <div class="bd-box">
-                <h4>Resumen por Dedicación (RF11.3)</h4>
+                <h4>Resumen por Dedicación</h4>
                 @for (r of rep.resumenPorDedicacion; track r.nombre) {
                   <div class="bd-row">
                     <span>{{ r.nombre }}</span>
@@ -216,7 +216,7 @@ type TabReporte = 'CONSULTA' | 'COMPARADOR';
             </div>
           }
         } @else {
-          <!-- Sub-pestaña COMPARADOR ENTRE PERÍODOS (RF11.7) -->
+          <!-- Sub-pestaña COMPARADOR ENTRE PERÍODOS -->
           <div class="filters-grid">
             <label>
               Período Base (A) *

@@ -403,7 +403,7 @@ public class SolicitudDesignacionService {
         UUID designacionReemplazadaId = null;
         if (req.designacionReemplazadaId() != null) {
             if (solicitud.getTipoSolicitud() != TipoSolicitudDesignacion.EXTRAORDINARIA) {
-                throw new DomainValidationException("El reemplazo de un cargo vigente solo aplica en solicitudes EXTRAORDINARIAS (RF09).");
+                throw new DomainValidationException("El reemplazo de un cargo vigente solo aplica en solicitudes EXTRAORDINARIAS.");
             }
             SolicitudDocenteDesignacionJpaEntity reemplazada = designacionRepository.findById(req.designacionReemplazadaId())
                     .orElseThrow(() -> new ResourceNotFoundException("No se encontró la designación a reemplazar ID: " + req.designacionReemplazadaId()));
@@ -494,7 +494,7 @@ public class SolicitudDesignacionService {
         if (entity.totalHorasDistribuidas() > horasNuevas) {
             throw new DomainValidationException(
                     "No se puede reducir la dedicación a " + horasNuevas + " hs semanales porque ya hay "
-                            + entity.totalHorasDistribuidas() + " hs distribuidas en actividades. Ajuste la distribución horaria primero (RN06).");
+                            + entity.totalHorasDistribuidas() + " hs distribuidas en actividades. Ajuste la distribución horaria primero.");
         }
 
         int horasOtrasDesignaciones = sumarHorasActivasDocenteEnPeriodo(
@@ -545,7 +545,7 @@ public class SolicitudDesignacionService {
             throw new DomainValidationException("La designación ya se encuentra excluida.");
         }
         String motivo = req != null ? req.motivo() : null;
-        exigirMotivoNoVacio(motivo, "excluir una designación de la solicitud (RF07.6 / RF08)");
+        exigirMotivoNoVacio(motivo, "excluir una designación de la solicitud");
 
         EstadoItemDesignacion estadoPrevio = entity.getEstadoItem();
         entity.setEstadoItem(EstadoItemDesignacion.EXCLUIDO);
@@ -584,7 +584,7 @@ public class SolicitudDesignacionService {
         }
         String motivo = req != null ? req.motivo() : null;
         if (solicitud.getEstado() == EstadoSolicitudDesignacion.OBSERVADA || entity.getDesignacionOrigenId() != null) {
-            exigirMotivoNoVacio(motivo, "reactivar una designación excluida (RF08)");
+            exigirMotivoNoVacio(motivo, "reactivar una designación excluida");
         }
 
         validarEntidadesActivas(
@@ -638,7 +638,7 @@ public class SolicitudDesignacionService {
         SolicitudDocenteDesignacionJpaEntity entity = obtenerDesignacionEnSolicitud(solicitudId, designacionId);
         if (entity.getDesignacionOrigenId() != null || entity.getEstadoItem() == EstadoItemDesignacion.REPLICADO) {
             throw new DomainValidationException(
-                    "Las designaciones replicadas del período anterior no deben eliminarse físicamente; utilice la opción Excluir para conservar el historial (RF07.6).");
+                    "Las designaciones replicadas del período anterior no deben eliminarse físicamente; utilice la opción Excluir para conservar el historial.");
         }
         if (solicitud.getEstado() == EstadoSolicitudDesignacion.OBSERVADA) {
             exigirMotivoNoVacio(motivo, "eliminar una designación en solicitud observada");
@@ -685,7 +685,7 @@ public class SolicitudDesignacionService {
         if (total > topeDedicacion) {
             throw new DomainValidationException(
                     "La suma de horas distribuidas (" + total + " hs) supera la carga horaria de la dedicación ("
-                            + topeDedicacion + " hs semanales) (RN06).");
+                            + topeDedicacion + " hs semanales).");
         }
 
         String anterior = resumenDistribucion(entity);
@@ -956,7 +956,7 @@ public class SolicitudDesignacionService {
                 throw new DomainValidationException("La solicitud de origen seleccionada pertenece a otro Departamento Académico.");
             }
             if (explicita.getTipoSolicitud() != TipoSolicitudDesignacion.ANUAL) {
-                throw new DomainValidationException("Solo se puede clonar una solicitud ANUAL como base del nuevo período (RN11).");
+                throw new DomainValidationException("Solo se puede clonar una solicitud ANUAL como base del nuevo período.");
             }
             Integer anioOrigen = explicita.getPeriodoAcademico().getAnio();
             if (explicita.getPeriodoAcademico().getId().equals(periodoDestino.getId())
@@ -1030,7 +1030,7 @@ public class SolicitudDesignacionService {
                         "tope_50hs_omitido",
                         resumenDesignacion(itemOrig),
                         null,
-                        "Omitido en clonación porque superaría las 50 hs semanales del docente en el período destino (RN02)."
+                        "Omitido en clonación porque superaría las 50 hs semanales del docente en el período destino."
                 );
                 continue;
             }
@@ -1077,7 +1077,7 @@ public class SolicitudDesignacionService {
                             "asignatura_omitida_rn09",
                             doc.getApellido() + " — " + act.getNombre() + " [" + mod + "]",
                             null,
-                            "Asignatura omitida en clonación por situación actual " + estadoAct + " (RN09)."
+                            "Asignatura omitida en clonación por situación actual " + estadoAct + "."
                     );
                     continue;
                 }
@@ -1104,8 +1104,8 @@ public class SolicitudDesignacionService {
                 "solicitud_origen_id",
                 origen.getPeriodoAcademico().getDenominacion() + " (" + origen.getEstado() + ")",
                 designacionesClonadas + " designación(es) y " + asignacionesClonadas + " asignatura(s) replicadas"
-                        + (asignacionesOmitidasRN09 > 0 ? " (" + asignacionesOmitidasRN09 + " omitida(s) por RN09)" : ""),
-                "Clonación automática desde período anterior (RF07)"
+                        + (asignacionesOmitidasRN09 > 0 ? " (" + asignacionesOmitidasRN09 + " asignatura(s) omitida(s) por situación curricular)" : ""),
+                "Clonación automática desde período anterior"
         );
     }
 
@@ -1120,7 +1120,7 @@ public class SolicitudDesignacionService {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)) {
                 throw new DomainValidationException(
-                        "No se pudo verificar la identidad vigente del usuario autenticado en el padrón (RNF01).");
+                        "No se pudo verificar la identidad vigente del usuario autenticado en el padrón.");
             }
         }
         return userOpt;
@@ -1164,7 +1164,7 @@ public class SolicitudDesignacionService {
 
     private static void exigirMotivoNoVacio(String motivo, String accion) {
         if (motivo == null || motivo.isBlank()) {
-            throw new DomainValidationException("Debe indicar el motivo del cambio para " + accion + " (RF08).");
+            throw new DomainValidationException("Debe indicar el motivo del cambio para " + accion + ".");
         }
     }
 
@@ -1176,7 +1176,7 @@ public class SolicitudDesignacionService {
         Set<String> codes = userOpt.get().getRoles().stream().map(Role::getCode).collect(Collectors.toSet());
         if (!codes.contains(CodigosRol.AEA) && !codes.contains(CodigosRol.SECRETARIA_ACADEMICA)) {
             throw new DomainValidationException(
-                    "Solo Secretaría de Gestión Académica o Administración pueden aprobar u observar solicitudes (RNF01).");
+                    "Solo Secretaría de Gestión Académica o Administración pueden aprobar u observar solicitudes.");
         }
     }
 
@@ -1246,13 +1246,13 @@ public class SolicitudDesignacionService {
         if (estado.esInactiva()) {
             throw new DomainValidationException(
                     "No se puede asignar ni reactivar la asignatura '" + actividad.getNombre()
-                            + "' porque se encuentra en estado INACTIVA (RN09).");
+                            + "' porque se encuentra en estado INACTIVA.");
         }
         if (estado == EstadoDictadoActividad.SOLO_EXAMENES_FINALES
                 && modalidad == ModalidadParticipacionDocente.DESARROLLO_CLASES) {
             throw new DomainValidationException(
                     "La asignatura '" + actividad.getNombre()
-                            + "' está habilitada únicamente para SOLO EXÁMENES FINALES; no se permite desarrollo de clases (RN09).");
+                            + "' está habilitada únicamente para SOLO EXÁMENES FINALES; no se permite desarrollo de clases.");
         }
     }
 
@@ -1267,7 +1267,7 @@ public class SolicitudDesignacionService {
                     "El docente " + docente.getApellido() + ", " + docente.getNombre()
                             + " superaría el tope institucional de " + TOPE_HORAS_SEMANALES_DOCENTE
                             + " hs semanales en el período (acumuladas: " + horasPreviasPeriodo
-                            + " hs + nuevas: " + horasNuevas + " hs = " + total + " hs) (RN02).");
+                            + " hs + nuevas: " + horasNuevas + " hs = " + total + " hs).");
         }
     }
 
@@ -1318,7 +1318,7 @@ public class SolicitudDesignacionService {
             UUID deptoSolicitud = solicitud.getDepartamentoAcademico().getId();
             if (deptoDocente == null || !deptoDocente.equals(deptoSolicitud)) {
                 throw new DomainValidationException(
-                        "Un Director de Departamento solo puede designar docentes pertenecientes a su propio Departamento Académico (RNF01).");
+                        "Un Director de Departamento solo puede designar docentes pertenecientes a su propio Departamento Académico.");
             }
         }
     }
@@ -1387,7 +1387,7 @@ public class SolicitudDesignacionService {
             UUID miDepto = user.getDepartamentoAcademicoId();
             if (miDepto == null || !miDepto.equals(deptoSolicitudId)) {
                 throw new DomainValidationException(
-                        "Un Director de Departamento solo puede consultar solicitudes de su propio Departamento Académico (RNF01).");
+                        "Un Director de Departamento solo puede consultar solicitudes de su propio Departamento Académico.");
             }
         }
     }
@@ -1408,7 +1408,7 @@ public class SolicitudDesignacionService {
             }
             if (requestedDeptoId != null && !miDepto.equals(requestedDeptoId)) {
                 throw new DomainValidationException(
-                        "Un Director de Departamento solo puede gestionar solicitudes de su propio Departamento Académico (RNF01).");
+                        "Un Director de Departamento solo puede gestionar solicitudes de su propio Departamento Académico.");
             }
             return miDepto;
         }
@@ -1427,7 +1427,7 @@ public class SolicitudDesignacionService {
             UUID miDepto = user.getDepartamentoAcademicoId();
             if (miDepto == null || !miDepto.equals(deptoSolicitudId)) {
                 throw new DomainValidationException(
-                        "Un Director de Departamento solo puede modificar solicitudes de su propio Departamento Académico (RNF01).");
+                        "Un Director de Departamento solo puede modificar solicitudes de su propio Departamento Académico.");
             }
         }
     }

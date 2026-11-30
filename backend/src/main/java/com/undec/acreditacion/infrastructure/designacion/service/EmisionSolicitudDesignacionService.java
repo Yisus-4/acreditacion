@@ -192,7 +192,7 @@ public class EmisionSolicitudDesignacionService {
                     "Cargo", "Dedicación", "Hs Dedicación", "Tipo Designación", "Estado Ítem",
                     "Hs Clases", "Hs Investigación", "Hs Extensión", "Hs Gestión",
                     "Hs Dirección Tesis/TF", "Hs Otras", "Total Distribuido", "Hs Sin Distribuir",
-                    "Acumulado Docente Período (RN02)", "Asignaturas (Clases vs. Finales)"
+                    "Acumulado Docente Período", "Asignaturas (Clases vs. Finales)"
             };
             Row h1 = sDesig.createRow(0);
             for (int i = 0; i < colsDesig.length; i++) {
@@ -236,7 +236,7 @@ public class EmisionSolicitudDesignacionService {
             Sheet sAsig = wb.createSheet("Asignaciones_Curriculares");
             String[] colsAsig = {
                     "Docente", "DNI", "Cargo", "Carrera", "Plan de Estudio", "Vigencia Plan",
-                    "Modalidad Participación (RF06.4)", "Asignatura", "Estado Asignatura (RN09)", "Hs Asignadas"
+                    "Modalidad Participación", "Asignatura", "Estado Asignatura", "Hs Asignadas"
             };
             Row h2 = sAsig.createRow(0);
             for (int i = 0; i < colsAsig.length; i++) {

@@ -184,7 +184,7 @@ public class ReportesDesignacionService {
             UUID departamentoId
     ) {
         if (periodoBaseId == null || periodoComparadoId == null) {
-            throw new DomainValidationException("Debe seleccionar ambos períodos académicos para comparar (RF11.7).");
+            throw new DomainValidationException("Debe seleccionar ambos períodos académicos para comparar.");
         }
         if (periodoBaseId.equals(periodoComparadoId)) {
             throw new DomainValidationException("Debe seleccionar dos períodos académicos distintos para comparar.");
@@ -337,7 +337,7 @@ public class ReportesDesignacionService {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
             if (auth != null && auth.isAuthenticated() && !(auth instanceof AnonymousAuthenticationToken)) {
                 throw new DomainValidationException(
-                        "No se pudo verificar la identidad vigente del usuario autenticado (RNF01).");
+                        "No se pudo verificar la identidad vigente del usuario autenticado.");
             }
             return requestedDeptoId;
         }
