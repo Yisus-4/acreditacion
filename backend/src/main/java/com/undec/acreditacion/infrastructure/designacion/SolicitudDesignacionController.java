@@ -43,6 +43,14 @@ public class SolicitudDesignacionController {
         return ResponseEntity.ok(service.obtenerVistaConsolidadaPeriodo(departamentoId, periodoId));
     }
 
+    @GetMapping("/docentes/{docenteId}/historial")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_DEPARTAMENTO', 'CONSULTA_INSTITUCIONAL', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA')")
+    public ResponseEntity<List<HistorialDocenteDesignacionDto>> obtenerHistorialDocente(
+            @PathVariable UUID docenteId
+    ) {
+        return ResponseEntity.ok(service.obtenerHistorialDocente(docenteId));
+    }
+
     @GetMapping("/{solicitudId}")
     @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_DEPARTAMENTO', 'CONSULTA_INSTITUCIONAL', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA')")
     public ResponseEntity<SolicitudDesignacionDetalleDto> obtenerDetalle(@PathVariable UUID solicitudId) {

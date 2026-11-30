@@ -11,6 +11,11 @@ import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.*;
 import com.undec.acreditacion.infrastructure.datoscentrales.persistence.CuerpoAcademicoActividadMaestroJpaEntity;
 import com.undec.acreditacion.infrastructure.datoscentrales.persistence.CuerpoAcademicoMaestroJpaEntity;
 import com.undec.acreditacion.infrastructure.datoscentrales.persistence.SpringDataCuerpoAcademicoMaestroRepository;
+import com.undec.acreditacion.infrastructure.designacion.persistence.PeriodoAcademicoJpaEntity;
+import com.undec.acreditacion.infrastructure.designacion.persistence.SolicitudAsignacionCurricularJpaEntity;
+import com.undec.acreditacion.infrastructure.designacion.persistence.SolicitudDocenteDesignacionJpaEntity;
+import com.undec.acreditacion.infrastructure.designacion.persistence.SpringDataPeriodoAcademicoRepository;
+import com.undec.acreditacion.infrastructure.designacion.persistence.SpringDataSolicitudAsignacionCurricularRepository;
 import com.undec.acreditacion.infrastructure.persistence.postgres.ConvocatoriaCarreraJpaEntity;
 import com.undec.acreditacion.infrastructure.persistence.postgres.ConvocatoriaCarreraPlanJpaEntity;
 import com.undec.acreditacion.infrastructure.persistence.postgres.ProcesoAcreditacionJpaEntity;
@@ -42,6 +47,8 @@ public class SincronizacionAutoevaluacionService implements SincronizacionAutoev
     private final SpringDataAmbitoPracticaRepository ambitoPracticaRepository;
     private final SpringDataAutoevaluacionCarreraAmbitoRepository autoevaluacionAmbitoRepository;
     private final SincronizacionBidireccionalPlanService sincronizacionBidireccionalPlanService;
+    private final SpringDataPeriodoAcademicoRepository periodoAcademicoRepository;
+    private final SpringDataSolicitudAsignacionCurricularRepository solicitudAsignacionRepository;
 
     public SincronizacionAutoevaluacionService(
             SpringDataProcesoAcreditacionRepository procesoRepository,
@@ -61,7 +68,29 @@ public class SincronizacionAutoevaluacionService implements SincronizacionAutoev
                 planEstudioRepository, actividadRepository, cuerpoAcademicoMaestroRepository,
                 procesoDocenteRepository, procesoDocenteActividadRepository, inmuebleRepository,
                 espacioFisicoRepository, espacioActividadRepository, ambitoPracticaRepository,
-                autoevaluacionAmbitoRepository, null);
+                autoevaluacionAmbitoRepository, null, null, null);
+    }
+
+    public SincronizacionAutoevaluacionService(
+            SpringDataProcesoAcreditacionRepository procesoRepository,
+            SpringDataConvocatoriaRepository convocatoriaRepository,
+            SpringDataConvocatoriaCarreraPlanRepository convocatoriaCarreraPlanRepository,
+            SpringDataPlanEstudioFt001Repository planEstudioRepository,
+            SpringDataActividadCurricularPlanRepository actividadRepository,
+            SpringDataCuerpoAcademicoMaestroRepository cuerpoAcademicoMaestroRepository,
+            SpringDataProcesoCuerpoAcademicoRepository procesoDocenteRepository,
+            SpringDataProcesoCuerpoAcademicoActividadRepository procesoDocenteActividadRepository,
+            SpringDataInmuebleRepository inmuebleRepository,
+            SpringDataEspacioFisicoRepository espacioFisicoRepository,
+            SpringDataEspacioFisicoActividadCurricularRepository espacioActividadRepository,
+            SpringDataAmbitoPracticaRepository ambitoPracticaRepository,
+            SpringDataAutoevaluacionCarreraAmbitoRepository autoevaluacionAmbitoRepository,
+            SincronizacionBidireccionalPlanService sincronizacionBidireccionalPlanService) {
+        this(procesoRepository, convocatoriaRepository, convocatoriaCarreraPlanRepository,
+                planEstudioRepository, actividadRepository, cuerpoAcademicoMaestroRepository,
+                procesoDocenteRepository, procesoDocenteActividadRepository, inmuebleRepository,
+                espacioFisicoRepository, espacioActividadRepository, ambitoPracticaRepository,
+                autoevaluacionAmbitoRepository, sincronizacionBidireccionalPlanService, null, null);
     }
 
     @Autowired
@@ -79,7 +108,9 @@ public class SincronizacionAutoevaluacionService implements SincronizacionAutoev
             SpringDataEspacioFisicoActividadCurricularRepository espacioActividadRepository,
             SpringDataAmbitoPracticaRepository ambitoPracticaRepository,
             SpringDataAutoevaluacionCarreraAmbitoRepository autoevaluacionAmbitoRepository,
-            SincronizacionBidireccionalPlanService sincronizacionBidireccionalPlanService) {
+            SincronizacionBidireccionalPlanService sincronizacionBidireccionalPlanService,
+            SpringDataPeriodoAcademicoRepository periodoAcademicoRepository,
+            SpringDataSolicitudAsignacionCurricularRepository solicitudAsignacionRepository) {
         this.procesoRepository = procesoRepository;
         this.convocatoriaRepository = convocatoriaRepository;
         this.convocatoriaCarreraPlanRepository = convocatoriaCarreraPlanRepository;
@@ -94,6 +125,8 @@ public class SincronizacionAutoevaluacionService implements SincronizacionAutoev
         this.ambitoPracticaRepository = ambitoPracticaRepository;
         this.autoevaluacionAmbitoRepository = autoevaluacionAmbitoRepository;
         this.sincronizacionBidireccionalPlanService = sincronizacionBidireccionalPlanService;
+        this.periodoAcademicoRepository = periodoAcademicoRepository;
+        this.solicitudAsignacionRepository = solicitudAsignacionRepository;
     }
 
     @Override
@@ -174,49 +207,100 @@ public class SincronizacionAutoevaluacionService implements SincronizacionAutoev
             cargarMapeosExistentes(procesoId, planMasterToCloneMap, actMasterToCloneMap);
         }
 
-        // Paso 2: Cuerpo Académico y Asignaciones
+        // Paso 2: Cuerpo Académico y Asignaciones (Fuente principal: Solicitudes de Designación del período actual; fallback legado si no existen)
         if (secs.contains(SeccionClonacion.CUERPO_ACADEMICO)) {
-            List<CuerpoAcademicoMaestroJpaEntity> masterDocs = cuerpoAcademicoMaestroRepository.findByCarreraId(carreraId);
+            List<SolicitudAsignacionCurricularJpaEntity> asigsDesignacion = obtenerAsignacionesDesdeSolicitudesActuales(carreraId);
             Map<UUID, ProcesoCuerpoAcademicoJpaEntity> docMasterToCloneMap = new HashMap<>();
 
-            for (CuerpoAcademicoMaestroJpaEntity masterDoc : masterDocs) {
-                ProcesoCuerpoAcademicoJpaEntity procDoc = procesoDocenteRepository
-                        .findByProcesoIdAndOrigenMaestroId(procesoId, masterDoc.getId())
-                        .orElse(null);
+            if (!asigsDesignacion.isEmpty()) {
+                for (SolicitudAsignacionCurricularJpaEntity asigDesig : asigsDesignacion) {
+                    SolicitudDocenteDesignacionJpaEntity desig = asigDesig.getDesignacion();
+                    CuerpoAcademicoMaestroJpaEntity masterDoc = desig.getDocente();
+                    if (masterDoc == null || Boolean.FALSE.equals(masterDoc.getActivo())) {
+                        continue;
+                    }
+                    ProcesoCuerpoAcademicoJpaEntity procDoc = docMasterToCloneMap.get(masterDoc.getId());
+                    if (procDoc == null) {
+                        procDoc = procesoDocenteRepository
+                                .findByProcesoIdAndOrigenMaestroId(procesoId, masterDoc.getId())
+                                .orElse(null);
+                        if (procDoc == null) {
+                            procDoc = clonarDocenteDesdeDesignacion(masterDoc, desig, procesoId);
+                            procDoc = procesoDocenteRepository.save(procDoc);
+                            docentesClonados++;
+                        }
+                        docMasterToCloneMap.put(masterDoc.getId(), procDoc);
+                    }
 
-                if (procDoc == null) {
-                    procDoc = clonarDocente(masterDoc, procesoId);
-                    procDoc = procesoDocenteRepository.save(procDoc);
-                    docentesClonados++;
+                    UUID masterPlanId = asigDesig.getPlanEstudio() != null ? asigDesig.getPlanEstudio().getId() : null;
+                    UUID masterActId = asigDesig.getActividadCurricular() != null ? asigDesig.getActividadCurricular().getId() : null;
+                    PlanEstudioFt001JpaEntity clonedPlan = masterPlanId != null ? planMasterToCloneMap.get(masterPlanId) : null;
+                    ActividadCurricularPlanJpaEntity clonedAct = masterActId != null ? actMasterToCloneMap.get(masterActId) : null;
+
+                    if (clonedPlan != null && clonedAct != null) {
+                        Optional<ProcesoCuerpoAcademicoActividadJpaEntity> existingAsig = procesoDocenteActividadRepository
+                                .findByProcesoIdAndDocenteIdAndPlanEstudioIdAndActividadCurricularId(
+                                        procesoId, procDoc.getId(), clonedPlan.getId(), clonedAct.getId());
+                        if (existingAsig.isEmpty()) {
+                            ProcesoCuerpoAcademicoActividadJpaEntity procAsig = new ProcesoCuerpoAcademicoActividadJpaEntity();
+                            procAsig.setProcesoId(procesoId);
+                            procAsig.setDocente(procDoc);
+                            procAsig.setCarreraId(carreraId);
+                            procAsig.setPlanEstudio(clonedPlan);
+                            procAsig.setActividadCurricular(clonedAct);
+                            procAsig.setRolEnCatedra(
+                                    asigDesig.getModalidadParticipacion() != null
+                                            ? asigDesig.getModalidadParticipacion().name()
+                                            : desig.getCargoDocente().getCodigo());
+                            procAsig.setCargaHorariaSemanal(
+                                    asigDesig.getHorasAsignadas() != null ? asigDesig.getHorasAsignadas() : 0);
+                            procAsig.setCreadoEn(Instant.now());
+                            procesoDocenteActividadRepository.save(procAsig);
+                            asignacionesDocentesClonadas++;
+                        }
+                    }
                 }
-                docMasterToCloneMap.put(masterDoc.getId(), procDoc);
+            } else {
+                List<CuerpoAcademicoMaestroJpaEntity> masterDocs = cuerpoAcademicoMaestroRepository.findByCarreraId(carreraId);
+                for (CuerpoAcademicoMaestroJpaEntity masterDoc : masterDocs) {
+                    ProcesoCuerpoAcademicoJpaEntity procDoc = procesoDocenteRepository
+                            .findByProcesoIdAndOrigenMaestroId(procesoId, masterDoc.getId())
+                            .orElse(null);
 
-                if (masterDoc.getAsignaciones() != null) {
-                    for (CuerpoAcademicoActividadMaestroJpaEntity masterAsig : masterDoc.getAsignaciones()) {
-                        UUID masterPlanId = masterAsig.getPlanEstudio() != null ? masterAsig.getPlanEstudio().getId() : null;
-                        UUID masterActId = masterAsig.getActividadCurricular() != null ? masterAsig.getActividadCurricular().getId() : null;
+                    if (procDoc == null) {
+                        procDoc = clonarDocente(masterDoc, procesoId);
+                        procDoc = procesoDocenteRepository.save(procDoc);
+                        docentesClonados++;
+                    }
+                    docMasterToCloneMap.put(masterDoc.getId(), procDoc);
 
-                        PlanEstudioFt001JpaEntity clonedPlan = masterPlanId != null ? planMasterToCloneMap.get(masterPlanId) : null;
-                        ActividadCurricularPlanJpaEntity clonedAct = masterActId != null ? actMasterToCloneMap.get(masterActId) : null;
+                    if (masterDoc.getAsignaciones() != null) {
+                        for (CuerpoAcademicoActividadMaestroJpaEntity masterAsig : masterDoc.getAsignaciones()) {
+                            UUID masterPlanId = masterAsig.getPlanEstudio() != null ? masterAsig.getPlanEstudio().getId() : null;
+                            UUID masterActId = masterAsig.getActividadCurricular() != null ? masterAsig.getActividadCurricular().getId() : null;
 
-                        if (clonedPlan != null && clonedAct != null) {
-                            Optional<ProcesoCuerpoAcademicoActividadJpaEntity> existingAsig = procesoDocenteActividadRepository
-                                    .findByProcesoIdAndDocenteIdAndPlanEstudioIdAndActividadCurricularId(
-                                            procesoId, procDoc.getId(), clonedPlan.getId(), clonedAct.getId());
+                            PlanEstudioFt001JpaEntity clonedPlan = masterPlanId != null ? planMasterToCloneMap.get(masterPlanId) : null;
+                            ActividadCurricularPlanJpaEntity clonedAct = masterActId != null ? actMasterToCloneMap.get(masterActId) : null;
 
-                            if (existingAsig.isEmpty()) {
-                                ProcesoCuerpoAcademicoActividadJpaEntity procAsig = new ProcesoCuerpoAcademicoActividadJpaEntity();
-                                procAsig.setProcesoId(procesoId);
-                                procAsig.setDocente(procDoc);
-                                procAsig.setCarreraId(carreraId);
-                                procAsig.setPlanEstudio(clonedPlan);
-                                procAsig.setActividadCurricular(clonedAct);
-                                procAsig.setRolEnCatedra(masterAsig.getRolEnCatedra());
-                                procAsig.setCargaHorariaSemanal(masterAsig.getCargaHorariaSemanal());
-                                procAsig.setOrigenMaestro(masterAsig);
-                                procAsig.setCreadoEn(Instant.now());
-                                procesoDocenteActividadRepository.save(procAsig);
-                                asignacionesDocentesClonadas++;
+                            if (clonedPlan != null && clonedAct != null) {
+                                Optional<ProcesoCuerpoAcademicoActividadJpaEntity> existingAsig = procesoDocenteActividadRepository
+                                        .findByProcesoIdAndDocenteIdAndPlanEstudioIdAndActividadCurricularId(
+                                                procesoId, procDoc.getId(), clonedPlan.getId(), clonedAct.getId());
+
+                                if (existingAsig.isEmpty()) {
+                                    ProcesoCuerpoAcademicoActividadJpaEntity procAsig = new ProcesoCuerpoAcademicoActividadJpaEntity();
+                                    procAsig.setProcesoId(procesoId);
+                                    procAsig.setDocente(procDoc);
+                                    procAsig.setCarreraId(carreraId);
+                                    procAsig.setPlanEstudio(clonedPlan);
+                                    procAsig.setActividadCurricular(clonedAct);
+                                    procAsig.setRolEnCatedra(masterAsig.getRolEnCatedra());
+                                    procAsig.setCargaHorariaSemanal(masterAsig.getCargaHorariaSemanal());
+                                    procAsig.setOrigenMaestro(masterAsig);
+                                    procAsig.setCreadoEn(Instant.now());
+                                    procesoDocenteActividadRepository.save(procAsig);
+                                    asignacionesDocentesClonadas++;
+                                }
                             }
                         }
                     }
@@ -555,6 +639,42 @@ public class SincronizacionAutoevaluacionService implements SincronizacionAutoev
         clone.setDocenteResponsableNombre(master.getDocenteResponsableNombre());
         clone.setOrigenMaestroId(master.getId());
         clone.setCreadoEn(Instant.now());
+        return clone;
+    }
+
+    private List<SolicitudAsignacionCurricularJpaEntity> obtenerAsignacionesDesdeSolicitudesActuales(UUID carreraId) {
+        if (periodoAcademicoRepository == null || solicitudAsignacionRepository == null) {
+            return List.of();
+        }
+        Optional<PeriodoAcademicoJpaEntity> actual = periodoAcademicoRepository.findFirstByEsActualTrue();
+        if (actual.isEmpty()) {
+            List<PeriodoAcademicoJpaEntity> activos = periodoAcademicoRepository.findByActivoTrueOrderByAnioDescCodigoDesc();
+            if (activos.isEmpty()) {
+                return List.of();
+            }
+            actual = Optional.of(activos.get(0));
+        }
+        return solicitudAsignacionRepository.findVigentesByCarreraIdAndPeriodoId(carreraId, actual.get().getId());
+    }
+
+    private ProcesoCuerpoAcademicoJpaEntity clonarDocenteDesdeDesignacion(
+            CuerpoAcademicoMaestroJpaEntity master,
+            SolicitudDocenteDesignacionJpaEntity desig,
+            UUID procesoId
+    ) {
+        ProcesoCuerpoAcademicoJpaEntity clone = clonarDocente(master, procesoId);
+        if (desig.getCargoDocente() != null) {
+            clone.setCategoriaDocente(desig.getCargoDocente().getCodigo());
+        }
+        if (desig.getTipoDesignacion() != null) {
+            clone.setCaracterDesignacion(desig.getTipoDesignacion().getCodigo());
+        }
+        if (desig.getDedicacionDocente() != null) {
+            clone.setDedicacionDocente(desig.getDedicacionDocente().getCodigo());
+        }
+        if (desig.getHorasDedicacion() != null) {
+            clone.setHorasSemanales(desig.getHorasDedicacion());
+        }
         return clone;
     }
 

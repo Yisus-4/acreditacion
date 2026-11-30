@@ -32,4 +32,13 @@ public interface SpringDataSolicitudDocenteDesignacionRepository extends JpaRepo
             @Param("docenteId") UUID docenteId,
             @Param("periodoId") UUID periodoId
     );
+
+    @Query("""
+            SELECT d FROM SolicitudDocenteDesignacionJpaEntity d
+            WHERE d.docente.id = :docenteId
+            ORDER BY d.solicitud.periodoAcademico.anio DESC, d.solicitud.creadoEn DESC, d.creadoEn DESC
+            """)
+    List<SolicitudDocenteDesignacionJpaEntity> findByDocenteIdOrderByPeriodoDesc(
+            @Param("docenteId") UUID docenteId
+    );
 }

@@ -160,6 +160,36 @@ export interface VistaConsolidadaPeriodo {
   designacionesVigentes: DesignacionDocenteItem[];
 }
 
+export interface HistorialDocenteDesignacion {
+  designacionId: string;
+  solicitudId: string;
+  periodoAcademicoId: string;
+  periodoCodigo: string;
+  periodoDenominacion: string;
+  periodoAnio: number;
+  departamentoAcademicoId: string;
+  departamentoCodigo: string;
+  departamentoDenominacion: string;
+  tipoSolicitud: TipoSolicitudDesignacion;
+  estadoSolicitud: EstadoSolicitudDesignacion;
+  estadoItem: EstadoItemDesignacion;
+  cargoNombre: string;
+  dedicacionNombre: string;
+  horasDedicacion: number;
+  tipoDesignacionNombre: string;
+  nroDesignacionMapuche: string | null;
+  horasClases: number;
+  horasInvestigacion: number;
+  horasExtension: number;
+  horasGestion: number;
+  horasDireccionTesis: number;
+  horasOtras: number;
+  totalHorasDistribuidas: number;
+  horasSinDistribuir: number;
+  tieneAlertaHorasSinDistribuir: boolean;
+  asignaciones: AsignacionCurricularPeriodo[];
+}
+
 export interface GuardarDistribucionHorariaRequest {
   horasClases: number;
   horasInvestigacion: number;

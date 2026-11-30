@@ -152,6 +152,68 @@ public class SolicitudDesignacionService {
     }
 
     @Transactional(readOnly = true)
+    public List<HistorialDocenteDesignacionDto> obtenerHistorialDocente(UUID docenteId) {
+        CuerpoAcademicoMaestroJpaEntity docente = docenteRepository.findById(docenteId)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró el docente ID: " + docenteId));
+        if (docente.getDepartamentoAcademico() != null) {
+            validarAccesoLecturaDepartamento(docente.getDepartamentoAcademico().getId());
+        }
+
+        List<SolicitudDocenteDesignacionJpaEntity> items =
+                designacionRepository.findByDocenteIdOrderByPeriodoDesc(docenteId);
+        if (items.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> itemIds = items.stream().map(SolicitudDocenteDesignacionJpaEntity::getId).toList();
+        Map<UUID, List<SolicitudAsignacionCurricularJpaEntity>> asigsMap =
+                asignacionRepository.findByDesignacionIdInOrderByCreadoEnAsc(itemIds).stream()
+                        .collect(Collectors.groupingBy(a -> a.getDesignacion().getId()));
+
+        return items.stream().map(d -> {
+            SolicitudDesignacionJpaEntity sol = d.getSolicitud();
+            PeriodoAcademicoJpaEntity per = sol.getPeriodoAcademico();
+            DepartamentoAcademicoJpaEntity dep = sol.getDepartamentoAcademico();
+            int dedHoras = d.getHorasDedicacion() != null ? d.getHorasDedicacion() : 0;
+            int distribuidas = d.totalHorasDistribuidas();
+            int sinDistribuir = Math.max(0, dedHoras - distribuidas);
+            boolean alerta = d.getEstadoItem() != EstadoItemDesignacion.EXCLUIDO && sinDistribuir > 0;
+            List<AsignacionCurricularPeriodoDto> asigs = asigsMap.getOrDefault(d.getId(), List.of())
+                    .stream()
+                    .map(this::toAsignacionDto)
+                    .toList();
+            return new HistorialDocenteDesignacionDto(
+                    d.getId(),
+                    sol.getId(),
+                    per.getId(),
+                    per.getCodigo(),
+                    per.getDenominacion(),
+                    per.getAnio(),
+                    dep.getId(),
+                    dep.getCodigo(),
+                    dep.getDenominacion(),
+                    sol.getTipoSolicitud(),
+                    sol.getEstado(),
+                    d.getEstadoItem(),
+                    d.getCargoDocente().getNombre(),
+                    d.getDedicacionDocente().getNombre(),
+                    dedHoras,
+                    d.getTipoDesignacion().getNombre(),
+                    d.getNroDesignacionMapuche(),
+                    d.getHorasClases(),
+                    d.getHorasInvestigacion(),
+                    d.getHorasExtension(),
+                    d.getHorasGestion(),
+                    d.getHorasDireccionTesis(),
+                    d.getHorasOtras(),
+                    distribuidas,
+                    sinDistribuir,
+                    alerta,
+                    asigs
+            );
+        }).toList();
+    }
+
+    @Transactional(readOnly = true)
     public VistaConsolidadaPeriodoDto obtenerVistaConsolidadaPeriodo(UUID departamentoId, UUID periodoId) {
         if (periodoId == null) {
             throw new DomainValidationException("El Período Académico es obligatorio para consultar el consolidado.");

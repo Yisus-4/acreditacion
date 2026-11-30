@@ -16,5 +16,7 @@ public interface SpringDataPeriodoAcademicoRepository extends JpaRepository<Peri
 
     Optional<PeriodoAcademicoJpaEntity> findByCodigoIgnoreCase(String codigo);
 
+    Optional<PeriodoAcademicoJpaEntity> findFirstByEsActualTrue();
+
     boolean existsByCodigoIgnoreCase(String codigo);
 }

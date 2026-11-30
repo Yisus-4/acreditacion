@@ -102,7 +102,8 @@ public class DatosCentralesController {
             @PathVariable UUID id,
             @RequestBody CrearCuerpoAcademicoMaestroRequest.CrearAsignacionCatedraItem item
     ) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(datosCentralesService.agregarAsignacionDocente(id, item));
+        throw new com.undec.acreditacion.domain.exceptions.DomainValidationException(
+                "Las asignaciones de asignaturas y carga horaria por período se gestionan exclusivamente desde Solicitudes de Designación (/academica/solicitudes-designacion) (RF04/RF05/RF06.4).");
     }
 
     @DeleteMapping("/cuerpo-academico/{id}/asignaciones/{asignacionId}")
@@ -111,6 +112,7 @@ public class DatosCentralesController {
             @PathVariable UUID id,
             @PathVariable UUID asignacionId
     ) {
-        return ResponseEntity.ok(datosCentralesService.eliminarAsignacionDocente(id, asignacionId));
+        throw new com.undec.acreditacion.domain.exceptions.DomainValidationException(
+                "Las asignaciones de asignaturas y carga horaria por período se gestionan exclusivamente desde Solicitudes de Designación (/academica/solicitudes-designacion) (RF04/RF05/RF06.4).");
     }
 }

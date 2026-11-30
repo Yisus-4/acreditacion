@@ -9,6 +9,7 @@ import {
   DesignacionDocenteItem,
   GuardarDesignacionDocenteRequest,
   GuardarDistribucionHorariaRequest,
+  HistorialDocenteDesignacion,
   MotivoCambioRequest,
   RevisionSgaRequest,
   SolicitudDesignacionDetalle,
@@ -36,6 +37,10 @@ export class SolicitudDesignacionService {
     let params = new HttpParams().set('periodoId', periodoId);
     if (departamentoId) params = params.set('departamentoId', departamentoId);
     return this.http.get<VistaConsolidadaPeriodo>(`${this.baseUrl}/consolidado`, { params });
+  }
+
+  obtenerHistorialDocente(docenteId: string): Observable<HistorialDocenteDesignacion[]> {
+    return this.http.get<HistorialDocenteDesignacion[]>(`${this.baseUrl}/docentes/${docenteId}/historial`);
   }
 
   listarHistorial(solicitudId: string): Observable<CambioSolicitudDesignacion[]> {

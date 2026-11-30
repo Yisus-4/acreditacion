@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
 import {
   CargoDocente,
@@ -10,9 +11,9 @@ import {
   TipoDesignacionDocente,
 } from '../../../core/designacion/designacion-parametros.models';
 import { DesignacionParametrosService } from '../../../core/designacion/designacion-parametros.service';
+import { HistorialDocenteDesignacion } from '../../../core/designacion/solicitud-designacion.models';
+import { SolicitudDesignacionService } from '../../../core/designacion/solicitud-designacion.service';
 import { EstructuraService, CarreraResponse } from '../../../core/estructura/estructura.service';
-import { PlanEstudioService } from '../../../core/planes-estudio/plan-estudio.service';
-import { ActividadCurricularPlan, PlanEstudioFt001 } from '../../../core/planes-estudio/plan-estudio.models';
 import {
   CuerpoAcademicoMaestro,
   DatosCentralesService,
@@ -22,7 +23,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
 @Component({
   selector: 'app-academica-cuerpo-academico',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, SubnavAcademicaComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, SubnavAcademicaComponent],
   template: `
     <div class="acad-wrap">
       <app-subnav-academica seccionActual="Cuerpo Académico Troncal"></app-subnav-academica>
@@ -33,6 +34,13 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
       @if (successMessage()) {
         <div class="alert success"><span>{{ successMessage() }}</span><button type="button" (click)="successMessage.set(null)">✕</button></div>
       }
+
+      <div class="info-banner">
+        <span>
+          <strong>Fuente única de designaciones:</strong> Los múltiples cargos (tope 50 hs/sem), la distribución en 6 actividades (RF04) y las asignaturas diferenciando <em>Clases</em> vs. <em>Solo exámenes finales</em> (RF05 / RF06.4) se gestionan en <strong>Solicitudes de Designación</strong>.
+        </span>
+        <a routerLink="/academica/solicitudes-designacion" class="btn-sec">Ir a Solicitudes de Designación →</a>
+      </div>
 
       <section class="panel">
         <div class="bar">
@@ -89,7 +97,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
               <th>Cargo / Tipo</th>
               <th>Dedicación</th>
               <th>Estado</th>
-              <th>Asignaciones</th>
+              <th>Designaciones e Historial</th>
               @if (canEdit()) { <th>Acciones</th> }
             </tr>
           </thead>
@@ -133,8 +141,8 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                   </span>
                 </td>
                 <td>
-                  <button type="button" class="btn-link" (click)="abrirModalAsignaciones(d)">
-                    Gestionar ({{ d.asignaciones?.length ?? 0 }})
+                  <button type="button" class="btn-link" (click)="abrirHistorialDocente(d)">
+                    Ver historial (RF01.5)
                   </button>
                 </td>
                 @if (canEdit()) {
@@ -243,69 +251,82 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
         </div>
       }
 
-      @if (docenteAsignando()) {
-        <div class="modal-bg">
-          <div class="modal-box modal-lg">
-            <h3>Asignaciones a Cátedras — {{ docenteAsignando()?.apellido }}, {{ docenteAsignando()?.nombre }}</h3>
-            <ul class="asig-list">
-              @for (a of docenteAsignando()?.asignaciones; track a.id) {
-                <li>
-                  <span>
-                    <strong>{{ a.actividadCurricularNombre || 'Actividad' }}</strong>
-                    ({{ a.carreraNombre || 'Carrera' }} · {{ a.planEstudioNombre || 'Plan' }}) —
-                    {{ a.rolEnCatedra || 'Docente' }} ({{ a.cargaHorariaSemanal ?? 0 }}h/sem)
-                  </span>
-                  @if (canEdit() && a.id) {
-                    <button type="button" class="btn-danger-xs" (click)="quitarAsignacion(a.id!)">Quitar</button>
-                  }
-                </li>
-              } @empty { <li class="empty">Sin asignaciones registradas.</li> }
-            </ul>
+      @if (docenteHistorial(); as docHist) {
+        <div class="modal-bg" (click)="docenteHistorial.set(null)">
+          <div class="modal-box modal-lg" (click)="$event.stopPropagation()">
+            <h3>Designaciones e Historial por Período (RF01.5) — {{ docHist.apellido }}, {{ docHist.nombre }}</h3>
+            <p class="sub" style="margin-bottom: 12px;">
+              Vista de solo lectura sincronizada con <strong>Solicitudes de Designación y Asignación Docente</strong>.
+            </p>
 
-            @if (canEdit()) {
-              <div class="asig-form">
-                <h4>Agregar Asignación</h4>
-                <div class="grid3">
-                  <label>Carrera
-                    <select [ngModel]="asigCarreraId()" (ngModelChange)="onAsigCarreraChange($event)">
-                      <option value="">Seleccione...</option>
-                      @for (c of carreras(); track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
-                    </select>
-                  </label>
-                  <label>Plan de Estudio
-                    <select [ngModel]="asigPlanId()" (ngModelChange)="onAsigPlanChange($event)">
-                      <option value="">Seleccione...</option>
-                      @for (p of asigPlanes(); track p.id) { <option [value]="p.id">{{ p.nombrePlan || p.codigoResolucion || ('Plan ' + p.anioAprobacion) }}</option> }
-                    </select>
-                  </label>
-                  <label>Actividad Curricular
-                    <select [ngModel]="asigActId()" (ngModelChange)="asigActId.set($event)">
-                      <option value="">Seleccione...</option>
-                      @for (a of asigActividades(); track a.id) {
-                        <option [value]="a.id">{{ a.nombre }} @if (a.estadoDictado === 'SOLO_EXAMENES_FINALES') { (Solo Finales) }</option>
+            @if (cargandoHistorial()) {
+              <p class="empty">Cargando historial de designaciones...</p>
+            } @else if (historialItems().length === 0) {
+              <div class="empty">
+                <p>Este docente aún no tiene designaciones registradas en solicitudes por período.</p>
+              </div>
+            } @else {
+              <div class="hist-list">
+                @for (h of historialItems(); track h.designacionId) {
+                  <article class="hist-card" [class.hist-card--excluido]="h.estadoItem === 'EXCLUIDO'">
+                    <div class="hist-card__top">
+                      <div>
+                        <strong>{{ h.periodoDenominacion }} ({{ h.periodoAnio }})</strong>
+                        <span class="sub"> · {{ h.departamentoDenominacion }}</span>
+                      </div>
+                      <div class="sub-tags">
+                        <span class="tag-chip">{{ h.tipoSolicitud }}</span>
+                        <span class="tag-chip">{{ h.estadoSolicitud }}</span>
+                        <span class="tag-chip">{{ h.estadoItem }}</span>
+                      </div>
+                    </div>
+
+                    <div class="hist-card__cargo">
+                      <strong>{{ h.cargoNombre }}</strong> · {{ h.dedicacionNombre }} ({{ h.horasDedicacion }} hs/sem) · {{ h.tipoDesignacionNombre }}
+                      @if (h.nroDesignacionMapuche) { · Mapuche: <code>{{ h.nroDesignacionMapuche }}</code> }
+                    </div>
+
+                    <div class="hist-card__dist">
+                      <span><strong>6 Actividades:</strong> {{ h.totalHorasDistribuidas }} / {{ h.horasDedicacion }} hs</span>
+                      <span>Clases {{ h.horasClases }}h</span>
+                      <span>Inv {{ h.horasInvestigacion }}h</span>
+                      <span>Ext {{ h.horasExtension }}h</span>
+                      <span>Gest {{ h.horasGestion }}h</span>
+                      <span>Tesis {{ h.horasDireccionTesis }}h</span>
+                      <span>Otras {{ h.horasOtras }}h</span>
+                      @if (h.tieneAlertaHorasSinDistribuir) {
+                        <span class="badge warn">⚠ Faltan {{ h.horasSinDistribuir }} hs</span>
                       }
-                    </select>
-                  </label>
-                </div>
-                <div class="grid2">
-                  <label>Rol en Cátedra
-                    <select [ngModel]="asigRol()" (ngModelChange)="asigRol.set($event)">
-                      <option value="PROFESOR_A_CARGO">Profesor a Cargo</option>
-                      <option value="ADJUNTO">Profesor Adjunto</option>
-                      <option value="JTP">Jefe de Trabajos Prácticos</option>
-                      <option value="AUXILIAR">Auxiliar Docente</option>
-                    </select>
-                  </label>
-                  <label>Carga Horaria Semanal (h)
-                    <input type="number" [ngModel]="asigHoras()" (ngModelChange)="asigHoras.set($event)" />
-                  </label>
-                </div>
-                <button type="button" class="btn-pri" (click)="agregarAsignacion()" [disabled]="!asigPlanId() || !asigActId()">+ Asignar Cátedra</button>
+                    </div>
+
+                    @if (h.asignaciones.length > 0) {
+                      <ul class="asig-list" style="margin-top: 8px; margin-bottom: 0;">
+                        @for (a of h.asignaciones; track a.id) {
+                          <li>
+                            <span>
+                              <span class="tag-chip" [class.mapuche]="a.modalidadParticipacion === 'DESARROLLO_CLASES'">
+                                {{ a.modalidadParticipacion === 'DESARROLLO_CLASES' ? 'Clases' : 'Solo Finales' }}
+                              </span>
+                              <strong> {{ a.actividadNombre }}</strong>
+                              ({{ a.carreraSigla || a.carreraNombre }} · {{ a.planEstudioNombre }})
+                              @if (a.horasAsignadas !== null && a.horasAsignadas !== undefined) { — {{ a.horasAsignadas }}h/sem }
+                            </span>
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      <div class="sub" style="margin-top: 6px;">Sin asignaturas asignadas en esta designación.</div>
+                    }
+                  </article>
+                }
               </div>
             }
 
             <div class="m-actions">
-              <button type="button" class="btn-sec" (click)="docenteAsignando.set(null)">Cerrar</button>
+              <a routerLink="/academica/solicitudes-designacion" class="btn-pri" style="text-decoration: none;" (click)="docenteHistorial.set(null)">
+                Gestionar en Solicitudes de Designación →
+              </a>
+              <button type="button" class="btn-sec" (click)="docenteHistorial.set(null)">Cerrar</button>
             </div>
           </div>
         </div>
@@ -314,6 +335,14 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
   `,
   styles: [`
     .acad-wrap { max-width: 1240px; margin: 0 auto; padding: 24px; }
+    .info-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: #f8f5f7; border: 1px solid #e5d8df; color: #3f2b35; border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; font-size: 13px; }
+    .info-banner a { text-decoration: none; white-space: nowrap; }
+    .hist-list { display: flex; flex-direction: column; gap: 12px; }
+    .hist-card { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px 14px; background: #fafafa; }
+    .hist-card--excluido { opacity: 0.6; }
+    .hist-card__top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .hist-card__cargo { font-size: 13px; color: #1f1a1d; margin-bottom: 6px; }
+    .hist-card__dist { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: #4b5563; }
     .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; }
     .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
     .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -357,8 +386,8 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
 export class AcademicaCuerpoAcademicoComponent implements OnInit {
   private readonly datos = inject(DatosCentralesService);
   private readonly parametrosService = inject(DesignacionParametrosService);
+  private readonly solicitudDesignacionService = inject(SolicitudDesignacionService);
   private readonly estructura = inject(EstructuraService);
-  private readonly planService = inject(PlanEstudioService);
   private readonly auth = inject(Auth);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
@@ -379,15 +408,9 @@ export class AcademicaCuerpoAcademicoComponent implements OnInit {
 
   readonly modalDocente = signal(false);
   readonly docenteEditando = signal<CuerpoAcademicoMaestro | null>(null);
-  readonly docenteAsignando = signal<CuerpoAcademicoMaestro | null>(null);
-
-  readonly asigCarreraId = signal('');
-  readonly asigPlanId = signal('');
-  readonly asigActId = signal('');
-  readonly asigRol = signal('PROFESOR_A_CARGO');
-  readonly asigHoras = signal(4);
-  readonly asigPlanes = signal<PlanEstudioFt001[]>([]);
-  readonly asigActividades = signal<ActividadCurricularPlan[]>([]);
+  readonly docenteHistorial = signal<CuerpoAcademicoMaestro | null>(null);
+  readonly historialItems = signal<HistorialDocenteDesignacion[]>([]);
+  readonly cargandoHistorial = signal(false);
 
   readonly canEdit = computed(() =>
     this.auth.hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_DEPARTAMENTO')
@@ -563,72 +586,22 @@ export class AcademicaCuerpoAcademicoComponent implements OnInit {
     });
   }
 
-  abrirModalAsignaciones(d: CuerpoAcademicoMaestro): void {
-    this.docenteAsignando.set(d);
-    this.asigCarreraId.set('');
-    this.asigPlanId.set('');
-    this.asigActId.set('');
-    this.asigPlanes.set([]);
-    this.asigActividades.set([]);
-  }
-
-  onAsigCarreraChange(carreraId: string): void {
-    this.asigCarreraId.set(carreraId);
-    this.asigPlanId.set('');
-    this.asigActId.set('');
-    this.asigActividades.set([]);
-    if (!carreraId) {
-      this.asigPlanes.set([]);
-      return;
-    }
-    this.planService
-      .listarPlanes(carreraId)
+  abrirHistorialDocente(d: CuerpoAcademicoMaestro): void {
+    this.docenteHistorial.set(d);
+    this.historialItems.set([]);
+    this.cargandoHistorial.set(true);
+    this.solicitudDesignacionService
+      .obtenerHistorialDocente(d.id)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((ps) => this.asigPlanes.set(ps.filter((p) => !p.procesoId)));
-  }
-
-  onAsigPlanChange(planId: string): void {
-    this.asigPlanId.set(planId);
-    this.asigActId.set('');
-    if (!planId) {
-      this.asigActividades.set([]);
-      return;
-    }
-    this.planService
-      .listarAsignaturas(planId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((as) => this.asigActividades.set(as.filter((a) => a.estadoDictado !== 'INACTIVA' && a.estadoDictado !== 'NO_SE_DICTA')));
-  }
-
-  agregarAsignacion(): void {
-    const d = this.docenteAsignando();
-    if (!d || !this.asigPlanId() || !this.asigActId()) return;
-    this.datos.agregarAsignacionDocente(d.id, {
-      carreraId: this.asigCarreraId() || undefined,
-      planEstudioId: this.asigPlanId(),
-      actividadCurricularId: this.asigActId(),
-      rolEnCatedra: this.asigRol(),
-      cargaHorariaSemanal: Number(this.asigHoras()) || 4,
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (actualizado) => {
-        this.docenteAsignando.set(actualizado);
-        this.successMessage.set('Asignación a cátedra agregada.');
-        this.cargarDocentes();
-      },
-      error: (err) => this.errorMessage.set('Error al asignar cátedra: ' + (err.error?.error || err.error?.message || err.message)),
-    });
-  }
-
-  quitarAsignacion(asignacionId: string): void {
-    const d = this.docenteAsignando();
-    if (!d) return;
-    this.datos.eliminarAsignacionDocente(d.id, asignacionId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (actualizado) => {
-        this.docenteAsignando.set(actualizado);
-        this.successMessage.set('Asignación eliminada.');
-        this.cargarDocentes();
-      },
-      error: (err) => this.errorMessage.set('Error al eliminar asignación: ' + (err.error?.error || err.error?.message || err.message)),
-    });
+      .subscribe({
+        next: (items) => {
+          this.historialItems.set(items);
+          this.cargandoHistorial.set(false);
+        },
+        error: (err) => {
+          this.cargandoHistorial.set(false);
+          this.errorMessage.set(err?.error?.error || 'No se pudo cargar el historial de designaciones del docente.');
+        },
+      });
   }
 }
