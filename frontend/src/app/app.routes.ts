@@ -175,6 +175,15 @@ export const routes: Routes = [
       ).then((m) => m.AcademicaSolicitudesDesignacionComponent),
   },
   {
+    path: 'academica/reportes-designacion',
+    title: 'Reportes y Comparador de Designaciones — Gestión Académica UNdeC',
+    canActivate: [authGuard],
+    loadComponent: () =>
+      import(
+        './features/academica/academica-reportes-designacion/academica-reportes-designacion.component'
+      ).then((m) => m.AcademicaReportesDesignacionComponent),
+  },
+  {
     path: 'admin/convenios',
     title: 'Convenios Institucionales (RG-007) — Sistema de Acreditación UNdeC',
     canActivate: [authGuard],

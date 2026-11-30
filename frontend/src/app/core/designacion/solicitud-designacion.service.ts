@@ -5,12 +5,15 @@ import {
   AgregarAsignacionCurricularRequest,
   AsignacionCurricularPeriodo,
   CambioSolicitudDesignacion,
+  ComparacionPeriodosDesignacion,
   CrearSolicitudDesignacionRequest,
   DesignacionDocenteItem,
   GuardarDesignacionDocenteRequest,
   GuardarDistribucionHorariaRequest,
   HistorialDocenteDesignacion,
+  ModalidadParticipacionDocente,
   MotivoCambioRequest,
+  ReporteDesignacionConsulta,
   RevisionSgaRequest,
   SolicitudDesignacionDetalle,
   SolicitudDesignacionResumen,
@@ -41,6 +44,46 @@ export class SolicitudDesignacionService {
 
   obtenerHistorialDocente(docenteId: string): Observable<HistorialDocenteDesignacion[]> {
     return this.http.get<HistorialDocenteDesignacion[]>(`${this.baseUrl}/docentes/${docenteId}/historial`);
+  }
+
+  descargarPdf(solicitudId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${solicitudId}/export/pdf`, { responseType: 'blob' });
+  }
+
+  descargarExcel(solicitudId: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${solicitudId}/export/excel`, { responseType: 'blob' });
+  }
+
+  consultarReporte(filtros: {
+    periodoId?: string | null;
+    departamentoId?: string | null;
+    docenteId?: string | null;
+    cargoId?: string | null;
+    dedicacionId?: string | null;
+    carreraId?: string | null;
+    modalidad?: ModalidadParticipacionDocente | '' | null;
+  }): Observable<ReporteDesignacionConsulta> {
+    let params = new HttpParams();
+    if (filtros.periodoId) params = params.set('periodoId', filtros.periodoId);
+    if (filtros.departamentoId) params = params.set('departamentoId', filtros.departamentoId);
+    if (filtros.docenteId) params = params.set('docenteId', filtros.docenteId);
+    if (filtros.cargoId) params = params.set('cargoId', filtros.cargoId);
+    if (filtros.dedicacionId) params = params.set('dedicacionId', filtros.dedicacionId);
+    if (filtros.carreraId) params = params.set('carreraId', filtros.carreraId);
+    if (filtros.modalidad) params = params.set('modalidad', filtros.modalidad);
+    return this.http.get<ReporteDesignacionConsulta>('/api/academica/reportes-designacion/consulta', { params });
+  }
+
+  compararPeriodos(
+    periodoBaseId: string,
+    periodoComparadoId: string,
+    departamentoId?: string | null
+  ): Observable<ComparacionPeriodosDesignacion> {
+    let params = new HttpParams()
+      .set('periodoBaseId', periodoBaseId)
+      .set('periodoComparadoId', periodoComparadoId);
+    if (departamentoId) params = params.set('departamentoId', departamentoId);
+    return this.http.get<ComparacionPeriodosDesignacion>('/api/academica/reportes-designacion/comparar', { params });
   }
 
   listarHistorial(solicitudId: string): Observable<CambioSolicitudDesignacion[]> {

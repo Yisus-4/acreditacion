@@ -3,8 +3,12 @@ package com.undec.acreditacion.infrastructure.designacion;
 import com.undec.acreditacion.domain.exceptions.DomainValidationException;
 import com.undec.acreditacion.domain.exceptions.ResourceNotFoundException;
 import com.undec.acreditacion.infrastructure.designacion.dto.*;
+import com.undec.acreditacion.infrastructure.designacion.service.EmisionSolicitudDesignacionService;
 import com.undec.acreditacion.infrastructure.designacion.service.SolicitudDesignacionService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -20,9 +24,19 @@ import java.util.UUID;
 public class SolicitudDesignacionController {
 
     private final SolicitudDesignacionService service;
+    private final EmisionSolicitudDesignacionService emisionService;
 
     public SolicitudDesignacionController(SolicitudDesignacionService service) {
+        this(service, new EmisionSolicitudDesignacionService(service));
+    }
+
+    @Autowired
+    public SolicitudDesignacionController(
+            SolicitudDesignacionService service,
+            EmisionSolicitudDesignacionService emisionService
+    ) {
         this.service = Objects.requireNonNull(service);
+        this.emisionService = Objects.requireNonNull(emisionService);
     }
 
     @GetMapping
@@ -61,6 +75,26 @@ public class SolicitudDesignacionController {
     @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_DEPARTAMENTO', 'CONSULTA_INSTITUCIONAL', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA')")
     public ResponseEntity<List<CambioSolicitudDesignacionDto>> listarHistorial(@PathVariable UUID solicitudId) {
         return ResponseEntity.ok(service.listarHistorialCambios(solicitudId));
+    }
+
+    @GetMapping("/{solicitudId}/export/pdf")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_DEPARTAMENTO', 'CONSULTA_INSTITUCIONAL', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA')")
+    public ResponseEntity<byte[]> exportarPdf(@PathVariable UUID solicitudId) {
+        byte[] bytes = emisionService.generarPdfSolicitud(solicitudId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"solicitud_designacion_" + solicitudId + ".pdf\"")
+                .contentType(MediaType.APPLICATION_PDF)
+                .body(bytes);
+    }
+
+    @GetMapping("/{solicitudId}/export/excel")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_DEPARTAMENTO', 'CONSULTA_INSTITUCIONAL', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA')")
+    public ResponseEntity<byte[]> exportarExcel(@PathVariable UUID solicitudId) {
+        byte[] bytes = emisionService.generarExcelSolicitud(solicitudId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"solicitud_designacion_" + solicitudId + ".xlsx\"")
+                .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .body(bytes);
     }
 
     @PostMapping

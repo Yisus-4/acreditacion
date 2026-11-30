@@ -190,6 +190,102 @@ export interface HistorialDocenteDesignacion {
   asignaciones: AsignacionCurricularPeriodo[];
 }
 
+export interface ResumenConteoHoras {
+  nombre: string;
+  cantidadDesignaciones: number;
+  totalHorasDedicacion: number;
+}
+
+export interface FilaReporteDesignacion {
+  designacionId: string;
+  solicitudId: string;
+  departamentoDenominacion: string;
+  periodoDenominacion: string;
+  periodoAnio: number;
+  estadoSolicitud: string;
+  docenteId: string;
+  docenteDni: string;
+  docenteApellido: string;
+  docenteNombre: string;
+  cargoNombre: string;
+  dedicacionNombre: string;
+  horasDedicacion: number;
+  tipoDesignacionNombre: string;
+  horasClases: number;
+  horasInvestigacion: number;
+  horasExtension: number;
+  horasGestion: number;
+  horasDireccionTesis: number;
+  horasOtras: number;
+  totalHorasDistribuidas: number;
+  horasSinDistribuir: number;
+  tieneAlertaHorasSinDistribuir: boolean;
+  asignaciones: AsignacionCurricularPeriodo[];
+}
+
+export interface ReporteDesignacionConsulta {
+  totalDocentesUnicos: number;
+  totalDesignacionesActivas: number;
+  totalHorasDedicacion: number;
+  totalHorasClases: number;
+  totalHorasInvestigacion: number;
+  totalHorasExtension: number;
+  totalHorasGestion: number;
+  totalHorasDireccionTesis: number;
+  totalHorasOtras: number;
+  cantidadConAlertaHoras: number;
+  asignacionesClases: number;
+  asignacionesSoloFinales: number;
+  resumenPorCargo: ResumenConteoHoras[];
+  resumenPorDedicacion: ResumenConteoHoras[];
+  filas: FilaReporteDesignacion[];
+}
+
+export interface FilaComparacionDocente {
+  docenteId: string;
+  docenteDni: string;
+  docenteApellido: string;
+  docenteNombre: string;
+  departamentoDenominacion: string;
+  estadoComparacion: 'ALTA' | 'BAJA' | 'MODIFICADO' | 'SIN_CAMBIOS';
+  resumenBase: string;
+  resumenComparado: string;
+  horasBase: number;
+  horasComparado: number;
+  deltaHoras: number;
+}
+
+export interface ComparacionPeriodosDesignacion {
+  periodoBaseId: string;
+  periodoBaseDenominacion: string;
+  periodoBaseAnio: number;
+  periodoComparadoId: string;
+  periodoComparadoDenominacion: string;
+  periodoComparadoAnio: number;
+  docentesBase: number;
+  docentesComparado: number;
+  horasDedicacionBase: number;
+  horasDedicacionComparado: number;
+  deltaHorasDedicacion: number;
+  horasClasesBase: number;
+  horasClasesComparado: number;
+  horasInvestigacionBase: number;
+  horasInvestigacionComparado: number;
+  horasExtensionBase: number;
+  horasExtensionComparado: number;
+  horasGestionBase: number;
+  horasGestionComparado: number;
+  horasTesisBase: number;
+  horasTesisComparado: number;
+  horasOtrasBase: number;
+  horasOtrasComparado: number;
+  cantidadAltas: number;
+  cantidadBajas: number;
+  cantidadModificados: number;
+  cantidadSinCambios: number;
+  detallesDocentes: FilaComparacionDocente[];
+}
+
 export interface GuardarDistribucionHorariaRequest {
   horasClases: number;
   horasInvestigacion: number;

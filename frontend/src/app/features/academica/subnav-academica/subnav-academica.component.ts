@@ -39,6 +39,9 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <a routerLink="/academica/solicitudes-designacion" routerLinkActive="active" class="subnav-tab">
           Solicitudes de Designación
         </a>
+        <a routerLink="/academica/reportes-designacion" routerLinkActive="active" class="subnav-tab">
+          Reportes y Comparador
+        </a>
       </nav>
     </header>
   `,
@@ -123,6 +126,8 @@ export class SubnavAcademicaComponent {
         return '/academica/cuerpo-academico';
       case 'Solicitudes de Designación':
         return '/academica/solicitudes-designacion';
+      case 'Reportes y Comparador':
+        return '/academica/reportes-designacion';
       default:
         return '/academica/planes';
     }

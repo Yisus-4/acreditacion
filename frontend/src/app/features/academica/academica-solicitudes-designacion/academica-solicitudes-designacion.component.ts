@@ -168,6 +168,12 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
             </div>
 
             <div class="detail-actions">
+              <button type="button" class="btn-sec" [disabled]="exportando()" (click)="exportarPdf(detalle)">
+                PDF
+              </button>
+              <button type="button" class="btn-sec" [disabled]="exportando()" (click)="exportarExcel(detalle)">
+                Excel (.xlsx)
+              </button>
               @if (puedeEditarSolicitud(detalle)) {
                 <button type="button" class="btn-sec" (click)="abrirModalDesignacion(null)">
                   + Agregar Cargo / Docente
@@ -1030,6 +1036,7 @@ export class AcademicaSolicitudesDesignacionComponent implements OnInit {
   readonly cargandoLista = signal(false);
   readonly cargandoDetalle = signal(false);
   readonly guardando = signal(false);
+  readonly exportando = signal(false);
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
 
@@ -1806,5 +1813,56 @@ export class AcademicaSolicitudesDesignacionComponent implements OnInit {
   private mostrarError(msg: string): void {
     this.successMessage.set(null);
     this.errorMessage.set(msg);
+  }
+
+  exportarPdf(detalle: SolicitudDesignacionDetalle): void {
+    this.exportando.set(true);
+    this.solicitudService
+      .descargarPdf(detalle.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => {
+          this.exportando.set(false);
+          this.dispararDescarga(
+            blob,
+            `solicitud_designacion_${detalle.departamentoCodigo}_${detalle.periodoCodigo}.pdf`
+          );
+        },
+        error: () => {
+          this.exportando.set(false);
+          this.mostrarError('No se pudo generar el PDF de la solicitud.');
+        },
+      });
+  }
+
+  exportarExcel(detalle: SolicitudDesignacionDetalle): void {
+    this.exportando.set(true);
+    this.solicitudService
+      .descargarExcel(detalle.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => {
+          this.exportando.set(false);
+          this.dispararDescarga(
+            blob,
+            `solicitud_designacion_${detalle.departamentoCodigo}_${detalle.periodoCodigo}.xlsx`
+          );
+        },
+        error: () => {
+          this.exportando.set(false);
+          this.mostrarError('No se pudo generar la planilla Excel (.xlsx) de la solicitud.');
+        },
+      });
+  }
+
+  private dispararDescarga(blob: Blob, filename: string): void {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
   }
 }
