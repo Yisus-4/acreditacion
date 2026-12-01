@@ -1,0 +1,16 @@
+# ---------------------------------------------------------------------------
+# Perfil "prod" -- endurecimiento de respuestas HTTP y logs en producción.
+# Se combina con el perfil "postgres": SPRING_PROFILES_ACTIVE=postgres,prod
+# ---------------------------------------------------------------------------
+server:
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+    include-exception: false
+
+logging:
+  level:
+    org.springframework: WARN
+    org.hibernate.SQL: WARN
+    com.undec.acreditacion: INFO
