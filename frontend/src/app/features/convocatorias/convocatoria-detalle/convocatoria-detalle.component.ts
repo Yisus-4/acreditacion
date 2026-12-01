@@ -32,6 +32,7 @@ import {
   TipoAccesoAtenea,
 } from '../../../core/convocatorias/models/usuarios-atenea.model';
 import { NormativaDetalleComponent } from '../../normativa/normativa-detalle/normativa-detalle.component';
+import { HistorialMovimientosConvocatoriaComponent } from '../historial-movimientos-convocatoria/historial-movimientos-convocatoria.component';
 import { NormativaService } from '../../../core/normativa/services/normativa.service';
 import {
   BadgePlazoDto,
@@ -64,6 +65,7 @@ export interface SiguientePasoInfo {
     FormsModule,
     RouterLink,
     NormativaDetalleComponent,
+    HistorialMovimientosConvocatoriaComponent,
   ],
   templateUrl: './convocatoria-detalle.component.html',
   styleUrls: ['./convocatoria-detalle.component.scss', './convocatoria-detalle-ext.scss'],
@@ -87,7 +89,8 @@ export class ConvocatoriaDetalleComponent implements OnInit, OnDestroy {
   readonly loading = signal<boolean>(false);
   readonly error = signal<string | null>(null);
 
-  readonly tabActiva = signal<'ACTIVIDADES' | 'PLAN_TRABAJO' | 'COMISION_AUTOEVALUACION' | 'USUARIOS_ATENEA' | 'SEGUIMIENTO'>('ACTIVIDADES');
+  readonly tabActiva = signal<'ACTIVIDADES' | 'PLAN_TRABAJO' | 'COMISION_AUTOEVALUACION' | 'USUARIOS_ATENEA' | 'SEGUIMIENTO' | 'HISTORIAL'>('ACTIVIDADES');
+  readonly tabEscuela = signal<'CARRERAS' | 'HISTORIAL'>('CARRERAS');
 
   // RG-003: Usuarios y permisos ATENEA
   readonly usuariosAteneaDesbloqueado = computed(() => {
@@ -1598,7 +1601,7 @@ export class ConvocatoriaDetalleComponent implements OnInit, OnDestroy {
     });
   }
 
-  seleccionarTab(tab: 'ACTIVIDADES' | 'PLAN_TRABAJO' | 'COMISION_AUTOEVALUACION' | 'USUARIOS_ATENEA' | 'SEGUIMIENTO'): void {
+  seleccionarTab(tab: 'ACTIVIDADES' | 'PLAN_TRABAJO' | 'COMISION_AUTOEVALUACION' | 'USUARIOS_ATENEA' | 'SEGUIMIENTO' | 'HISTORIAL'): void {
     if (tab === 'USUARIOS_ATENEA' && !this.usuariosAteneaDesbloqueado()) {
       return;
     }
@@ -1703,7 +1706,9 @@ export class ConvocatoriaDetalleComponent implements OnInit, OnDestroy {
   actualizarActividadCronograma(indexEnFiltradas: number, campo: keyof ItemActividadPlanRequest, valor: any): void {
     const act = this.cronogramaActividadesFiltradas()[indexEnFiltradas];
     if (!act) return;
-    const indexReal = this.cronogramaActividades().findIndex((a) => a.codigoActividad === act.codigoActividad);
+    const indexReal = this.cronogramaActividades().findIndex(
+      (a) => a.codigoActividad === act.codigoActividad && a.hoja === act.hoja
+    );
     if (indexReal === -1) return;
     this.cronogramaActividades.update((prev) => {
       const clon = [...prev];

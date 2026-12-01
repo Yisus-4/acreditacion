@@ -40,6 +40,17 @@ public class UsuariosAteneaController {
         this.authenticatedUserProvider = authenticatedUserProvider;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.ConvocatoriaMovimientoService movimientoService;
+
+    private void registrarMovimiento(UUID procesoId, UUID entidadId, String tipoEvento, String resumen,
+                                     String estadoAnt, Object estadoNuevo, String detalle) {
+        if (movimientoService != null) {
+            movimientoService.registrar(null, procesoId, null, "USUARIOS_ATENEA", "REGISTRO_ATENEA",
+                    entidadId, tipoEvento, resumen, estadoAnt, estadoNuevo != null ? estadoNuevo.toString() : null, null, detalle);
+        }
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION') or hasAuthority('CONVOCATORIA_READ')")
     public ResponseEntity<RegistroUsuariosAteneaDto> consultar(@PathVariable UUID procesoId) {
@@ -55,6 +66,9 @@ public class UsuariosAteneaController {
     ) {
         UUID usuarioId = resolverUsuarioAutenticadoId();
         RegistroUsuariosAteneaDto dto = guardarUseCase.guardar(procesoId, usuarioId, request.usuarios(), request.matrizPermisos());
+        registrarMovimiento(procesoId, dto.id(), "ATENEA_BORRADOR_GUARDADO",
+                "Registro de usuarios y matriz ATENEA (RG-003) guardado (" + (dto.usuarios() != null ? dto.usuarios().size() : 0) + " usuario(s))",
+                null, dto.estado(), null);
         return ResponseEntity.ok(dto);
     }
 
@@ -68,8 +82,14 @@ public class UsuariosAteneaController {
         RegistroUsuariosAteneaDto dto;
         if (nuevaFechaLimite != null) {
             dto = guardarUseCase.extenderPlazoFecha(procesoId, nuevaFechaLimite);
+            registrarMovimiento(procesoId, dto.id(), "ATENEA_PLAZO_EXTENDIDO",
+                    "Plazo de Usuarios ATENEA (RG-003) extendido al " + nuevaFechaLimite,
+                    null, dto.estado(), null);
         } else {
             dto = guardarUseCase.actualizarPlazo(procesoId, diasHabiles != null ? diasHabiles : 2);
+            registrarMovimiento(procesoId, dto.id(), "ATENEA_PLAZO_EXTENDIDO",
+                    "Plazo de Usuarios ATENEA (RG-003) actualizado a " + (diasHabiles != null ? diasHabiles : 2) + " días hábiles",
+                    null, dto.estado(), null);
         }
         return ResponseEntity.ok(dto);
     }
@@ -79,6 +99,9 @@ public class UsuariosAteneaController {
     public ResponseEntity<RegistroUsuariosAteneaDto> finalizar(@PathVariable UUID procesoId) {
         UUID usuarioId = resolverUsuarioAutenticadoId();
         RegistroUsuariosAteneaDto dto = finalizarUseCase.finalizar(procesoId, usuarioId);
+        registrarMovimiento(procesoId, dto.id(), "ATENEA_FINALIZADO",
+                "Registro de usuarios y permisos ATENEA (RG-003) finalizado y PDF emitido",
+                "EN_DEFINICION", dto.estado(), null);
         return ResponseEntity.ok(dto);
     }
 

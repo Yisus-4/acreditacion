@@ -468,9 +468,9 @@
     border-color: #d8ccd3;
   }
   &.estado-autoevaluacion {
-    background: #eff6ff;
-    color: #1e40af;
-    border-color: #bfdbfe;
+    background: #f5f0f2;
+    color: #6a4d5a;
+    border-color: #d9ccd2;
   }
   &.estado-finalizado {
     background: #f0fdf4;
@@ -760,9 +760,9 @@
     border-color: #fecaca;
   }
   &.progreso {
-    background: #eff6ff;
-    color: #1d4ed8;
-    border-color: #bfdbfe;
+    background: #f5f0f2;
+    color: #6a4d5a;
+    border-color: #d9ccd2;
   }
 }
 
@@ -1215,8 +1215,8 @@
             font-weight: 700;
             padding: 1px 6px;
             border-radius: 4px;
-            background: #e0f2fe;
-            color: #0369a1;
+            background: #f5f0f2;
+            color: #6a4d5a;
           }
         }
       }
@@ -1520,7 +1520,7 @@
   .badge-hoja {
     background: #e2e8f0;
     color: #334155;
-    &.badge-hoja-coneau { background: #e0f2fe; color: #0369a1; }
+    &.badge-hoja-coneau { background: #f5f0f2; color: #6a4d5a; }
   }
 
   .col-nombre {
@@ -2177,8 +2177,8 @@
   letter-spacing: 0.06em;
   padding: 0.2rem 0.6rem;
   border-radius: 4px;
-  background: #eef2ff;
-  color: #1e40af;
+  background: #f5f0f2;
+  color: #6a4d5a;
   border: 1px solid #c7d2fe;
 }
 
@@ -2412,9 +2412,9 @@
 }
 
 .aviso-orientacion-de {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  color: #1e40af;
+  background: #f5f0f2;
+  border: 1px solid #d9ccd2;
+  color: #6a4d5a;
   padding: 0.875rem 1rem;
   border-radius: var(--radius-sm, 6px);
   font-size: 0.875rem;
@@ -2520,8 +2520,8 @@
   }
 
   .badge-tag-sugerida {
-    background: #e0f2fe;
-    color: #0369a1;
+    background: #f5f0f2;
+    color: #6a4d5a;
     font-weight: 600;
     padding: 0.25rem 0.6rem;
     border-radius: 9999px;

@@ -77,21 +77,20 @@
               type="button"
               class="btn-reiniciar-test"
               (click)="abrirModalReiniciarTest()"
-              title="Reiniciar proceso completo para pruebas">
+              title="Reiniciar confirmación de carreras">
               <svg viewBox="0 0 20 20" fill="currentColor" class="icon-reiniciar-test">
                 <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0111.601 2.566 1 1 0 11-1.885.666A5.002 5.002 0 005.999 7H9a1 1 0 010 2H4a1 1 0 01-1-1V3a1 1 0 011-1zm.008 9.057a1 1 0 011.276.61A5.002 5.002 0 0014.001 13H11a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0v-2.101a7.002 7.002 0 01-11.601-2.566 1 1 0 01.61-1.276z" clip-rule="evenodd" />
               </svg>
-              <span>Reiniciar Proceso (Modo Test)</span>
-              <span class="badge-solo-test">SOLO TEST</span>
+              <span>Reiniciar confirmación</span>
             </button>
             <button
               type="button"
               class="btn-reiniciar-test"
-              style="border-color: #fecaca; background: #fef2f2; color: #b91c1c;"
+              style="border-color: #fecaca; background: #fef2f2; color: #991b1b;"
               (click)="confirmarReinicio()"
               [disabled]="reiniciando()"
-              title="Eliminar convocatoria completa y sus procesos asociados (Modo Desarrollo)">
-              <span>🗑 {{ reiniciando() ? 'Eliminando...' : 'Eliminar Convocatoria (Dev)' }}</span>
+              title="Eliminar convocatoria y sus procesos asociados">
+              <span>{{ reiniciando() ? 'Eliminando...' : 'Eliminar convocatoria' }}</span>
             </button>
             }
             <a routerLink="/acreditacion/convocatorias" class="btn-volver-link">
@@ -107,7 +106,32 @@
         </div>
       }
 
-      @if (c.estado === 'PENDIENTE_DIRECTOR_ESCUELA') {
+      <div style="display: flex; gap: 20px; border-bottom: 1px solid #e5e7eb; margin: 12px 0 18px;">
+        <button
+          type="button"
+          (click)="tabEscuela.set('CARRERAS')"
+          [style.borderBottom]="tabEscuela() === 'CARRERAS' ? '3px solid #e5b115' : '3px solid transparent'"
+          [style.color]="tabEscuela() === 'CARRERAS' ? '#6a4d5a' : '#5a4a53'"
+          [style.fontWeight]="tabEscuela() === 'CARRERAS' ? '600' : '500'"
+          style="background: none; border: none; padding: 8px 0 10px; font-size: 14px; cursor: pointer; margin-bottom: -1px;"
+        >
+          Carreras de la Convocatoria
+        </button>
+        <button
+          type="button"
+          (click)="tabEscuela.set('HISTORIAL')"
+          [style.borderBottom]="tabEscuela() === 'HISTORIAL' ? '3px solid #e5b115' : '3px solid transparent'"
+          [style.color]="tabEscuela() === 'HISTORIAL' ? '#6a4d5a' : '#5a4a53'"
+          [style.fontWeight]="tabEscuela() === 'HISTORIAL' ? '600' : '500'"
+          style="background: none; border: none; padding: 8px 0 10px; font-size: 14px; cursor: pointer; margin-bottom: -1px;"
+        >
+          Historial de Movimientos
+        </button>
+      </div>
+
+      @if (tabEscuela() === 'HISTORIAL') {
+        <app-historial-movimientos-convocatoria [convocatoriaOProcesoId]="c.id" />
+      } @else if (c.estado === 'PENDIENTE_DIRECTOR_ESCUELA') {
         <!-- CASO 1: PENDIENTE DE CONFIRMACIÓN POR EL DIRECTOR DE ESCUELA -->
         <section class="seccion-de-card">
           <div class="seccion-de-header">
@@ -313,7 +337,7 @@
     <header class="carrera-header-figma">
       <div class="carrera-header-main">
         <div class="carrera-header-text">
-          <p class="escuela-subtitulo">{{ c.unidadAcademicaNombre || 'Escuela de Ingeniería' }}</p>
+          <p class="escuela-subtitulo">{{ c.unidadAcademicaNombre || 'Unidad Académica' }}</p>
           <h1 class="carrera-titulo-figma">{{ c.carreraNombre }} · {{ c.codigo }}</h1>
           <p class="carrera-meta-figma">
             Grado · {{ c.tipoProceso === 'EN_FUNCIONAMIENTO' ? 'En funcionamiento' : 'Nueva' }}
@@ -321,6 +345,15 @@
         </div>
 
         <div class="carrera-header-actions">
+          <button
+            type="button"
+            class="btn-figma-outline"
+            [style.borderColor]="tabActiva() === 'HISTORIAL' ? '#6a4d5a' : '#d1d5db'"
+            [style.background]="tabActiva() === 'HISTORIAL' ? '#f5f0f2' : '#ffffff'"
+            (click)="seleccionarTab(tabActiva() === 'HISTORIAL' ? 'ACTIVIDADES' : 'HISTORIAL')"
+          >
+            {{ tabActiva() === 'HISTORIAL' ? 'Volver a Etapas' : 'Historial de Movimientos' }}
+          </button>
           @if (c.convocatoriaEscuelaId) {
             <a [routerLink]="['/acreditacion/convocatorias', c.convocatoriaEscuelaId]" class="btn-figma-outline">
               &larr; Volver a carreras
@@ -334,12 +367,12 @@
             <button
               type="button"
               class="btn-reiniciar-convocatoria-figma"
-              style="padding: 0.45rem 0.75rem; width: auto; color: #b91c1c; border-color: #fecaca; background: #fef2f2; font-size: 0.78rem; font-weight: 600;"
+              style="padding: 0.45rem 0.75rem; width: auto; color: #991b1b; border-color: #fecaca; background: #fef2f2; font-size: 0.78rem; font-weight: 600;"
               (click)="confirmarReinicio()"
               [disabled]="reiniciando()"
-              title="Eliminar y reiniciar datos de prueba para comenzar desde cero"
+              title="Eliminar este proceso de acreditación"
             >
-              🗑 {{ reiniciando() ? 'Eliminando...' : 'Eliminar (Dev)' }}
+              {{ reiniciando() ? 'Eliminando...' : 'Eliminar proceso' }}
             </button>
           }
         </div>
@@ -473,6 +506,12 @@
         <span class="etapa-estado">{{ conteoTotal() }} actividades</span>
       </button>
     </div>
+
+    @if (tabActiva() === 'HISTORIAL') {
+      <div style="margin-top: 16px;">
+        <app-historial-movimientos-convocatoria [convocatoriaOProcesoId]="c.id" />
+      </div>
+    }
 
     <!-- PESTAÑA 1: FORMALIZACIÓN Y NORMATIVA DE LA CARRERA (Figma 07 - nodo 33:136) -->
     @if (tabActiva() === 'ACTIVIDADES') {
@@ -1216,7 +1255,7 @@
             <section class="card seccion-bloque-rg001">
               <div class="bloque-header-principal">
                 <div class="header-titulo-estado">
-                  <h2 class="bloque-titulo-nombre">[carga formulario rg-001] Formulario Oficial RG-001</h2>
+                  <h2 class="bloque-titulo-nombre">Formulario Oficial RG-001</h2>
                   <span
                     class="badge-estado-envio"
                     [class.badge-enviado]="esRg001Enviado()"
@@ -1404,12 +1443,12 @@
             </section>
 
             <!-- ============================================================= -->
-            <!-- BLOQUE 2: [cargar plan de trabajo]                            -->
+            <!-- BLOQUE 2:                            -->
             <!-- ============================================================= -->
             <section class="card seccion-bloque-plantrabajo mt-lg">
               <div class="bloque-header-principal">
                 <div class="header-titulo-estado">
-                  <h2 class="bloque-titulo-nombre">[cargar plan de trabajo] Plan de Trabajo (PT-001)</h2>
+                  <h2 class="bloque-titulo-nombre">Plan de Trabajo (PT-001)</h2>
                   <span
                     class="badge-estado-envio"
                     [class.badge-enviado]="esPlanEnviado()"
@@ -2416,8 +2455,7 @@
                 <button
                   type="button"
                   class="btn-figma-success"
-                  disabled
-                  [disabled]="true"
+                  (click)="descargarPdfRg003()"
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 16px; height: 16px;">
                     <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -3379,9 +3417,13 @@
                       <div class="drawer-acciones-box mt-md">
                         <a
                           class="btn-primario-accion w-full"
-                          style="display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; background: #6b4c5b;"
+                          style="display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; background: #6a4d5a;"
                           [routerLink]="['/autoevaluacion/infraestructura']"
-                          [queryParams]="{ procesoId: convocatoria()?.id, carreraId: convocatoria()?.carreraId }"
+                          [queryParams]="{
+                            procesoId: convocatoria()?.id,
+                            carreraId: convocatoria()?.carreraId,
+                            actividad: actDrawer.codigoActividad === '4.2' || actDrawer.nombre.toLowerCase().includes('higiene') ? 'HIGIENE_SEGURIDAD' : 'INFRAESTRUCTURA'
+                          }"
                           (click)="cerrarDrawer()"
                         >
                           <span>Gestionar en Autoevaluación (RG-005 / GT-003) &rarr;</span>
@@ -3391,7 +3433,7 @@
                       <div class="drawer-acciones-box mt-md">
                         <a
                           class="btn-primario-accion w-full"
-                          style="display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; background: #6b4c5b;"
+                          style="display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; background: #6a4d5a;"
                           [routerLink]="['/autoevaluacion/ambitos-formacion']"
                           [queryParams]="{
                             procesoId: convocatoria()?.id,
@@ -3411,30 +3453,46 @@
                       <div class="drawer-acciones-box mt-md">
                         <a
                           class="btn-primario-accion w-full"
-                          style="display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; background: #6b4c5b;"
+                          style="display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; background: #6a4d5a;"
                           [routerLink]="['/autoevaluacion/estructura-curricular']"
                           [queryParams]="{
                             procesoId: convocatoria()?.id,
                             carreraId: convocatoria()?.carreraId,
                             actividad: actDrawer.codigoActividad === '8.3' ? 'PLAN_FT001' :
-                                       actDrawer.codigoActividad === '8.4' ? 'PROGRAMAS_84' : 'ESTRUCTURA_FT003'
+                                       actDrawer.codigoActividad === '8.4' ? 'PROGRAMAS_84' : 'FT_003'
                           }"
                           (click)="cerrarDrawer()"
                         >
                           <span>Gestionar en Estructura Curricular (FT-001 / FT-003) &rarr;</span>
                         </a>
                       </div>
+                    } @else if (actDrawer.codigoActividad === '10.1' || actDrawer.codigoActividad === '10.6' || actDrawer.nombre.toLowerCase().includes('cuerpo académico') || actDrawer.nombre.toLowerCase().includes('vinculaciones docentes')) {
+                      <div class="drawer-acciones-box mt-md">
+                        <a
+                          class="btn-primario-accion w-full"
+                          style="display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; background: #6a4d5a;"
+                          [routerLink]="['/autoevaluacion/cuerpo-academico']"
+                          [queryParams]="{ procesoId: convocatoria()?.id, carreraId: convocatoria()?.carreraId }"
+                          (click)="cerrarDrawer()"
+                        >
+                          <span>Gestionar en Cuerpo Académico (RG-010) &rarr;</span>
+                        </a>
+                      </div>
                     } @else if (actDrawer.codigoActividad === '5.1' || actDrawer.codigoActividad === '5.2' || actDrawer.codigoActividad === '5.3' || actDrawer.nombre.toLowerCase().includes('convenio')) {
                       <div class="drawer-acciones-box mt-md">
                         <a
                           class="btn-primario-accion w-full"
-                          style="display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; background: #6b4c5b;"
+                          style="display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; background: #6a4d5a;"
                           [routerLink]="['/admin/convenios']"
                           (click)="cerrarDrawer()"
                         >
                           <span>Gestionar en Maestro de Convenios (RG-007) &rarr;</span>
                         </a>
                       </div>
+                    }
+
+                    @if (actDrawer.id) {
+                      <app-historial-movimientos-convocatoria [actividadId]="actDrawer.id" [compacto]="true" />
                     }
 
                     @if (canManage() && actDrawer.estado !== 'COMPLETADA') {

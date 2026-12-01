@@ -59,6 +59,9 @@ public class FormalizacionController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.undec.acreditacion.infrastructure.security.AuthenticatedUserProvider authenticatedUserProvider;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.ConvocatoriaMovimientoService movimientoService;
+
     public FormalizacionController(
             ProcesoAcreditacionRepositoryPort procesoRepository,
             CarreraRepositoryPort carreraRepository,
@@ -82,6 +85,13 @@ public class FormalizacionController {
         this.userRepository = userRepository;
         this.unidadAcademicaRepository = unidadAcademicaRepository;
         this.sedeRepository = sedeRepository;
+    }
+
+    private void registrarMovimiento(UUID procesoId, UUID actId, String etapa, String entidadTipo, UUID entidadId,
+                                     String tipoEvento, String resumen, String estadoAnt, String estadoNuevo, String motivo, String detalle) {
+        if (movimientoService != null) {
+            movimientoService.registrar(null, procesoId, actId, etapa, entidadTipo, entidadId, tipoEvento, resumen, estadoAnt, estadoNuevo, motivo, detalle);
+        }
     }
 
     // =========================================================================
@@ -141,6 +151,10 @@ public class FormalizacionController {
             act.cambiarEstado(EstadoActividad.EN_PROGRESO);
             planTrabajoRepository.saveActividad(act);
         }
+        registrarMovimiento(procesoId, actividadId, "SEGUIMIENTO", "DOCUMENTO_ACREDITACION", saved.getId(),
+                "ACTIVIDAD_DOCUMENTO_SUBIDO",
+                "Documento de interés cargado: " + saved.getNombreOriginal(),
+                null, null, null, clasificacionNorm);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(mapearDocumentoResponse(procesoId, actividadId, saved));
     }
@@ -162,6 +176,10 @@ public class FormalizacionController {
                     .warn("No se pudo eliminar el archivo '{}' del almacenamiento externo: {}", doc.getStoragePath(), ex.getMessage());
         }
         documentoRepository.deleteById(documentoId);
+        registrarMovimiento(procesoId, actividadId, "SEGUIMIENTO", "DOCUMENTO_ACREDITACION", documentoId,
+                "ACTIVIDAD_DOCUMENTO_ELIMINADO",
+                "Documento de interés eliminado: " + doc.getNombreOriginal(),
+                null, null, null, null);
         return ResponseEntity.noContent().build();
     }
 
@@ -214,6 +232,10 @@ public class FormalizacionController {
         UUID usuarioId = resolverUsuarioAutenticadoId();
         actividad.completarDocumentacionInteres(fuentes, observaciones, usuarioId);
         ActividadPlanTrabajo saved = planTrabajoRepository.saveActividad(actividad);
+        registrarMovimiento(procesoId, actividad.getId(), "SEGUIMIENTO", "ACTIVIDAD_PLAN_TRABAJO", actividad.getId(),
+                "ACTIVIDAD_COMPLETADA",
+                "Actividad " + actividad.getCodigoActividad() + " (Documentación de interés) completada",
+                "EN_PROGRESO", "COMPLETADA", observaciones, null);
 
         return ResponseEntity.ok(mapearActividadResponse(saved, usuarioId));
     }
@@ -257,6 +279,9 @@ public class FormalizacionController {
         entity.setSolicitadoEn(Instant.now());
         entity.setUpdatedAt(Instant.now());
         FichaFormalizacionFt012JpaEntity saved = fichaRepository.save(entity);
+        registrarMovimiento(procesoId, null, "FORMALIZACION", "FICHA_FT012", saved.getId(),
+                "FT012_SOLICITADA", "Ficha de formalización FT-012 solicitada a Dirección de Carrera",
+                null, saved.getEstado(), null, null);
 
         PlanTrabajo plan = consultarPlanTrabajoUseCase.obtenerPorProcesoId(procesoId);
         plan.getActividades().stream()
@@ -293,6 +318,7 @@ public class FormalizacionController {
 
         aplicarCambiosFicha(entity, request);
 
+        String estadoPrevio = entity.getEstado();
         boolean enviar = Boolean.TRUE.equals(request.enviar());
         if (enviar) {
             validarFichaCompletaParaRemitir(entity);
@@ -305,6 +331,10 @@ public class FormalizacionController {
         entity.setUpdatedAt(Instant.now());
 
         FichaFormalizacionFt012JpaEntity saved = fichaRepository.save(entity);
+        registrarMovimiento(procesoId, null, "FORMALIZACION", "FICHA_FT012", saved.getId(),
+                enviar ? "FT012_REMITIDA" : "FT012_BORRADOR_GUARDADO",
+                enviar ? "Ficha de formalización FT-012 remitida formalmente" : "Borrador de Ficha de formalización FT-012 guardado",
+                estadoPrevio, saved.getEstado(), null, null);
 
         PlanTrabajo plan = consultarPlanTrabajoUseCase.obtenerPorProcesoId(procesoId);
         plan.getActividades().stream()
@@ -392,6 +422,10 @@ public class FormalizacionController {
         Instant fechaInstant = fechaFormalizacion.atStartOfDay(ZONA_ARGENTINA).toInstant();
         act6.completarFormalizacionElectronica(fechaInstant, observaciones, usuarioId);
         planTrabajoRepository.saveActividad(act6);
+        registrarMovimiento(procesoId, act6.getId(), "FORMALIZACION", "FICHA_FT012", savedFicha.getId(),
+                "CONEAU_FORMALIZADA",
+                "Formalización electrónica completada en CONEAU Global (" + fechaFormalizacion + ")",
+                "REMITIDA_POR_DC", "FORMALIZADA_EN_CONEAU", observaciones, nombreOriginal);
 
         return ResponseEntity.ok(mapearFichaResponse(savedFicha));
     }

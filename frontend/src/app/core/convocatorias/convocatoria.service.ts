@@ -247,4 +247,26 @@ export class ConvocatoriaService {
   cancelarRegistroMiembroCa(procesoId: string, miembroId: string): Observable<RegistroCaDto> {
     return this.http.post<RegistroCaDto>(`/api/convocatorias/${procesoId}/comision-autoevaluacion/miembros/${miembroId}/cancelar-registro`, {});
   }
+
+  listarMovimientosConvocatoria(
+    convocatoriaOProcesoId: string,
+    etapa?: string,
+    q?: string
+  ): Observable<import('./models/convocatoria.model').ConvocatoriaMovimientoDto[]> {
+    let params = new HttpParams();
+    if (etapa) params = params.set('etapa', etapa);
+    if (q && q.trim()) params = params.set('q', q.trim());
+    return this.http.get<import('./models/convocatoria.model').ConvocatoriaMovimientoDto[]>(
+      `/api/convocatorias/${convocatoriaOProcesoId}/movimientos`,
+      { params }
+    );
+  }
+
+  listarMovimientosActividad(
+    actividadId: string
+  ): Observable<import('./models/convocatoria.model').ConvocatoriaMovimientoDto[]> {
+    return this.http.get<import('./models/convocatoria.model').ConvocatoriaMovimientoDto[]>(
+      `/api/actividades/${actividadId}/movimientos`
+    );
+  }
 }

@@ -109,6 +109,22 @@ public class ActividadController {
         this.registroUsuariosAteneaRepository = registroUsuariosAteneaRepository;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.ConvocatoriaMovimientoService movimientoService;
+
+    private void registrarMovimientoActividad(ActividadPlanTrabajo actividad, String tipoEvento, String resumen,
+                                              String estadoAnt, String estadoNuevo, String motivo, String detalle) {
+        if (movimientoService == null || actividad == null) return;
+        UUID procesoId = null;
+        if (planTrabajoRepository != null && actividad.getPlanTrabajoId() != null) {
+            procesoId = planTrabajoRepository.findById(actividad.getPlanTrabajoId())
+                    .map(PlanTrabajo::getProcesoId)
+                    .orElse(null);
+        }
+        movimientoService.registrar(null, procesoId, actividad.getId(), "SEGUIMIENTO", "ACTIVIDAD_PLAN_TRABAJO",
+                actividad.getId(), tipoEvento, resumen, estadoAnt, estadoNuevo, motivo, detalle);
+    }
+
     @PostMapping(value = "/{id}/completar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasRole('AEA') or hasAuthority('ACTIVIDAD_MANAGE')")
     public ResponseEntity<ActividadDetalleResponse> completarActividad(
@@ -188,6 +204,9 @@ public class ActividadController {
         );
 
         ActividadPlanTrabajo actividad = completarActividadUseCase.completar(command);
+        registrarMovimientoActividad(actividad, "ACTIVIDAD_COMPLETADA",
+                "Actividad " + actividad.getCodigoActividad() + " — " + actividad.getNombre() + " completada",
+                "EN_PROGRESO", "COMPLETADA", observacionesFinales, nombreArchivo);
 
         List<DocumentoAcreditacion> docs = documentoRepository.findByActividadId(actividad.getId());
         List<DocumentoAcreditacionResponse> docsDto = docs.stream().map(d ->
@@ -218,7 +237,8 @@ public class ActividadController {
     public ResponseEntity<ActividadDetalleResponse> extenderPlazo(
             @PathVariable UUID id,
             @RequestParam(value = "fecha", required = false) String fechaStr,
-            @RequestParam(value = "nuevaFechaLimite", required = false) String nuevaFechaLimiteStr
+            @RequestParam(value = "nuevaFechaLimite", required = false) String nuevaFechaLimiteStr,
+            @RequestParam(value = "motivo", required = false) String motivo
     ) {
         if (planTrabajoRepository == null) {
             throw new IllegalStateException("planTrabajoRepository no está inicializado");
@@ -238,11 +258,15 @@ public class ActividadController {
             throw new DomainValidationException("Formato inválido de fecha para extender plazo (use YYYY-MM-DD): " + inputStr);
         }
 
+        LocalDate plazoAnterior = actividad.getFechaFinEstimada();
         actividad.agregarPlazoExtendido(nuevaFechaLimite);
         ActividadPlanTrabajo guardada = planTrabajoRepository.saveActividad(actividad);
         if (guardada != null) {
             actividad = guardada;
         }
+        registrarMovimientoActividad(actividad, "ACTIVIDAD_PLAZO_EXTENDIDO",
+                "Plazo extendido para actividad " + actividad.getCodigoActividad() + " (" + actividad.getNombre() + ") al " + nuevaFechaLimite,
+                plazoAnterior != null ? plazoAnterior.toString() : null, nuevaFechaLimite.toString(), motivo, null);
 
         UUID usuarioId = resolverUsuarioAutenticadoId();
         final ActividadPlanTrabajo actRef = actividad;
@@ -315,9 +339,13 @@ public class ActividadController {
         }
 
         UUID usuarioId = resolverUsuarioAutenticadoId();
+        String estadoAnterior = actividad.getEstado() != null ? actividad.getEstado().name() : null;
         actividad.completar(usuarioId, "Participación registrada y completada por AEA");
         ActividadPlanTrabajo guardada = planTrabajoRepository.saveActividad(actividad);
         final ActividadPlanTrabajo actResultado = guardada != null ? guardada : actividad;
+        registrarMovimientoActividad(actResultado, "ACTIVIDAD_COMPLETADA",
+                "Actividad " + actResultado.getCodigoActividad() + " — " + actResultado.getNombre() + " marcada como completada",
+                estadoAnterior, "COMPLETADA", null, null);
 
         List<DocumentoAcreditacion> docs = documentoRepository.findByActividadId(actResultado.getId());
         List<DocumentoAcreditacionResponse> docsDto = docs.stream().map(d ->

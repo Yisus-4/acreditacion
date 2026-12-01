@@ -96,6 +96,16 @@ public class ConvocatoriaController {
         this.reiniciarConvocatoriaEscuelaTestUseCase = reiniciarConvocatoriaEscuelaTestUseCase;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.ConvocatoriaMovimientoService movimientoService;
+
+    private void registrarMovimiento(UUID convId, UUID procId, UUID actId, String etapa, String entidadTipo, UUID entidadId,
+                                     String tipoEvento, String resumen, String estadoAnt, String estadoNuevo, String motivo, String detalle) {
+        if (movimientoService != null) {
+            movimientoService.registrar(convId, procId, actId, etapa, entidadTipo, entidadId, tipoEvento, resumen, estadoAnt, estadoNuevo, motivo, detalle);
+        }
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('AEA') or hasAuthority('CONVOCATORIA_WRITE')")
     @Transactional
@@ -125,6 +135,12 @@ public class ConvocatoriaController {
 
             Convocatoria conv = iniciarConvocatoriaEscuelaUseCase.iniciar(command);
             ConvocatoriaEscuelaDetalleDto detalle = consultarConvocatoriaEscuelaUseCase.obtenerPorId(conv.getId());
+            registrarMovimiento(conv.getId(), null, null, "CONVOCATORIA", "CONVOCATORIA", conv.getId(),
+                    "CONVOCATORIA_APERTURADA",
+                    "Apertura de convocatoria " + detalle.codigo() + " (" + detalle.unidadAcademicaNombre() + ")",
+                    null, detalle.estado() != null ? detalle.estado().name() : "PENDIENTE_DIRECTOR_ESCUELA",
+                    request.observaciones(),
+                    "Carreras incluidas: " + (detalle.carreras() != null ? detalle.carreras().size() : 0));
             return ResponseEntity.status(HttpStatus.CREATED).body(construirDetalleResponseDesdeEscuela(detalle));
         }
 
@@ -140,6 +156,11 @@ public class ConvocatoriaController {
         );
 
         ProcesoAcreditacion proceso = iniciarConvocatoriaUseCase.iniciar(command);
+        registrarMovimiento(null, proceso.getId(), null, "CONVOCATORIA", "PROCESO_ACREDITACION", proceso.getId(),
+                "PROCESO_INICIADO",
+                "Inicio de proceso de acreditación " + proceso.getCodigo(),
+                null, proceso.getEstado() != null ? proceso.getEstado().name() : "INICIADO",
+                request.observaciones(), null);
         ConvocatoriaDetalleResponse response = construirDetalleResponse(proceso);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -170,6 +191,11 @@ public class ConvocatoriaController {
 
         confirmarConvocatoriaDirectorEscuelaUseCase.confirmar(command);
         ConvocatoriaEscuelaDetalleDto detalle = consultarConvocatoriaEscuelaUseCase.obtenerPorId(id);
+        registrarMovimiento(id, null, null, "CONVOCATORIA", "CONVOCATORIA", id,
+                "CONVOCATORIA_CONFIRMADA_DE",
+                "Convocatoria " + detalle.codigo() + " confirmada por Dirección de Escuela",
+                "PENDIENTE_DIRECTOR_ESCUELA", "CONFIRMADA_DIRECTOR_ESCUELA",
+                null, "Carreras confirmadas: " + (request.carrerasSeleccionadas() != null ? request.carrerasSeleccionadas().size() : 0));
         return ResponseEntity.ok(construirDetalleResponseDesdeEscuela(detalle));
     }
 
@@ -355,6 +381,10 @@ public class ConvocatoriaController {
     public ResponseEntity<ConvocatoriaDetalleResponse> reiniciarConvocatoriaTest(@PathVariable UUID id) {
         reiniciarConvocatoriaEscuelaTestUseCase.reiniciar(id);
         ConvocatoriaEscuelaDetalleDto detalle = consultarConvocatoriaEscuelaUseCase.obtenerPorId(id);
+        registrarMovimiento(id, null, null, "CONVOCATORIA", "CONVOCATORIA", id,
+                "CONVOCATORIA_REINICIADA",
+                "Convocatoria " + detalle.codigo() + " reiniciada a estado pendiente de confirmación DE",
+                "CONFIRMADA_DIRECTOR_ESCUELA", "PENDIENTE_DIRECTOR_ESCUELA", null, null);
         return ResponseEntity.ok(construirDetalleResponseDesdeEscuela(detalle));
     }
 
@@ -484,12 +514,18 @@ public class ConvocatoriaController {
             }
         }
 
+        String estadoPrevio = registro.getEstadoRg001();
         if (enviar) {
             registro.marcarComoEnviado();
         } else {
             registro.marcarComoBorrador();
         }
         RegistroConvocatoria guardado = registroRepository.save(registro);
+        registrarMovimiento(null, procesoId, null, "PLAN_TRABAJO", "REGISTRO_CONVOCATORIA", guardado.getId(),
+                enviar ? "RG001_ENVIADO" : "RG001_BORRADOR_GUARDADO",
+                enviar ? "Formulario RG-001 enviado formalmente" : "Borrador del formulario RG-001 guardado",
+                estadoPrevio, guardado.getEstadoRg001(), null,
+                guardado.getFechaLimitePresentacionConeau() != null ? "Fecha límite CONEAU: " + guardado.getFechaLimitePresentacionConeau() : null);
 
         return ResponseEntity.ok(new RegistroConvocatoriaResponse(
                 guardado.getId(),
@@ -568,8 +604,14 @@ public class ConvocatoriaController {
                     .orElse(null);
         }
 
+        String estadoPrevioPlan = plan.getEstadoEnvio();
         plan.guardarCronograma(actividadesCronograma, fechaLimite, enviar);
         PlanTrabajo guardado = planTrabajoRepository.save(plan);
+        registrarMovimiento(null, procesoId, null, "PLAN_TRABAJO", "PLAN_TRABAJO", guardado.getId(),
+                enviar ? "PLAN_TRABAJO_ENVIADO" : "PLAN_TRABAJO_BORRADOR_GUARDADO",
+                enviar ? "Cronograma Plan de Trabajo (PT-001) enviado formalmente" : "Borrador del Plan de Trabajo (PT-001) guardado",
+                estadoPrevioPlan, guardado.getEstadoEnvio(), null,
+                "Actividades en cronograma: " + actividadesCronograma.size());
 
         return ResponseEntity.ok(mapearPlanTrabajoResponse(guardado));
     }
@@ -596,6 +638,10 @@ public class ConvocatoriaController {
         UUID usuarioId = resolverUsuarioAutenticadoId();
         plan.finalizarActividadElaboracionPlan(usuarioId);
         planTrabajoRepository.save(plan);
+        registrarMovimiento(null, id, null, "PLAN_TRABAJO", "PLAN_TRABAJO", plan.getId(),
+                "ACTIVIDAD_PLAN_FINALIZADA",
+                "Actividad Elaborar Plan de Trabajo (PT-001) finalizada",
+                "EN_PROGRESO", "COMPLETADA", null, null);
 
         ProcesoAcreditacion proceso = consultarConvocatoriaUseCase.obtenerPorId(id);
         return ResponseEntity.ok(construirDetalleResponse(proceso));

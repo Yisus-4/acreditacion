@@ -538,3 +538,23 @@ export interface GuardarRegistroCaBorradorRequest {
   coincideCurricular: boolean;
   miembros: MiembroCaDto[];
 }
+
+export interface ConvocatoriaMovimientoDto {
+  id: string;
+  convocatoriaId?: string | null;
+  procesoId?: string | null;
+  actividadId?: string | null;
+  etapa: string;
+  entidadTipo: string;
+  entidadId?: string | null;
+  tipoEvento: string;
+  resumen: string;
+  estadoAnterior?: string | null;
+  estadoNuevo?: string | null;
+  motivo?: string | null;
+  detalle?: string | null;
+  usuarioId?: string | null;
+  usuarioNombre: string;
+  usuarioRol?: string | null;
+  ocurridoEn: string;
+}

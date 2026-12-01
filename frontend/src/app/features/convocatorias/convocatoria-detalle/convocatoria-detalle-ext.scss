@@ -172,7 +172,7 @@
     gap: 0.5rem;
     width: 100%;
     padding: 0.625rem 1rem;
-    background: #0284c7;
+    background: #6a4d5a;
     color: #ffffff;
     border: none;
     cursor: pointer;
@@ -184,7 +184,7 @@
     transition: background 0.2s;
 
     &:hover {
-      background: #0369a1;
+      background: #6a4d5a;
     }
 
     .flecha {
@@ -480,9 +480,9 @@
   }
 
   &.badge-enviado {
-    color: #0369a1;
+    color: #6a4d5a;
     background: #f0f9ff;
-    border: 1px solid #bae6fd;
+    border: 1px solid #d9ccd2;
   }
 }
 
@@ -929,9 +929,9 @@
     border: 1px solid #d1d5db;
   }
   &.badge-estado-solicitada_a_dc {
-    background: #eff6ff;
-    color: #1d4ed8;
-    border: 1px solid #bfdbfe;
+    background: #f5f0f2;
+    color: #6a4d5a;
+    border: 1px solid #d9ccd2;
   }
   &.badge-estado-en_carga_borrador {
     background: #fffbeb;
@@ -1281,9 +1281,9 @@
   font-size: 0.6875rem;
   font-weight: 600;
   border-radius: 3px;
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background: #f5f0f2;
+  color: #6a4d5a;
+  border: 1px solid #d9ccd2;
 }
 
 .cargo-tag {

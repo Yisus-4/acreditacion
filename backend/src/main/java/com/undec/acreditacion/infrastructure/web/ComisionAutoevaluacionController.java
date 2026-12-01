@@ -69,6 +69,17 @@ public class ComisionAutoevaluacionController {
         this.objectMapper = objectMapper;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.ConvocatoriaMovimientoService movimientoService;
+
+    private void registrarMovimiento(UUID procesoId, UUID entidadId, String tipoEvento, String resumen,
+                                     String estadoAnt, Object estadoNuevo, String motivo, String detalle) {
+        if (movimientoService != null) {
+            movimientoService.registrar(null, procesoId, null, "COMISION_AUTOEVALUACION", "REGISTRO_CA",
+                    entidadId, tipoEvento, resumen, estadoAnt, estadoNuevo != null ? estadoNuevo.toString() : null, motivo, detalle);
+        }
+    }
+
     @GetMapping
     @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_CARRERA', 'DIRECTOR_ESCUELA') or hasAuthority('CONVOCATORIA_READ')")
     public ResponseEntity<RegistroCaDto> consultar(@PathVariable UUID procesoId) {
@@ -87,10 +98,19 @@ public class ComisionAutoevaluacionController {
         RegistroCaDto res;
         if (nuevaFechaLimite != null) {
             res = solicitarConformacionCaUseCase.extenderPlazoFecha(procesoId, usuarioId, nuevaFechaLimite);
+            registrarMovimiento(procesoId, res.id(), "CA_PLAZO_EXTENDIDO",
+                    "Plazo de conformación de Comisión de Autoevaluación extendido al " + nuevaFechaLimite,
+                    null, res.estado(), null, null);
         } else if (diasPlazo != null) {
             res = solicitarConformacionCaUseCase.solicitar(procesoId, usuarioId, diasPlazo);
+            registrarMovimiento(procesoId, res.id(), "CA_SOLICITADA",
+                    "Conformación de Comisión de Autoevaluación solicitada (plazo " + diasPlazo + " días)",
+                    null, res.estado(), null, null);
         } else {
             res = solicitarConformacionCaUseCase.solicitar(procesoId, usuarioId);
+            registrarMovimiento(procesoId, res.id(), "CA_SOLICITADA",
+                    "Conformación de Comisión de Autoevaluación solicitada a Dirección de Carrera",
+                    null, res.estado(), null, null);
         }
         return ResponseEntity.ok(res);
     }
@@ -122,6 +142,9 @@ public class ComisionAutoevaluacionController {
         RegistroCaDto res = guardarRegistroCaBorradorUseCase.guardarBorrador(
                 procesoId, usuarioId, req.coincideCurricular(), req.miembros()
         );
+        registrarMovimiento(procesoId, res.id(), "CA_BORRADOR_GUARDADO",
+                "Borrador de Comisión de Autoevaluación guardado (" + (res.miembros() != null ? res.miembros().size() : 0) + " miembro(s))",
+                null, res.estado(), null, null);
         return ResponseEntity.ok(res);
     }
 
@@ -145,6 +168,10 @@ public class ComisionAutoevaluacionController {
         RegistroCaDto res = remitirRegistroCaUseCase.remitir(
                 procesoId, usuarioId, coincideCurricular, miembros, resolucionBytes, resolucionNombre
         );
+        registrarMovimiento(procesoId, res.id(), "CA_REMITIDA",
+                "Nómina de Comisión de Autoevaluación remitida a AEA (" + miembros.size() + " miembro(s))",
+                "EN_CARGA_BORRADOR", res.estado(), null,
+                resolucionNombre != null ? "Resolución adjunta: " + resolucionNombre : null);
         return ResponseEntity.ok(res);
     }
 
@@ -158,6 +185,9 @@ public class ComisionAutoevaluacionController {
         byte[] resolucionBytes = (resolucion != null && !resolucion.isEmpty()) ? resolucion.getBytes() : null;
         String resolucionNombre = (resolucion != null && !resolucion.isEmpty()) ? resolucion.getOriginalFilename() : null;
         RegistroCaDto res = remitirRegistroCaUseCase.adjuntarResolucion(procesoId, usuarioId, resolucionBytes, resolucionNombre);
+        registrarMovimiento(procesoId, res.id(), "CA_RESOLUCION_ADJUNTADA",
+                "Resolución de designación de CA adjuntada: " + (resolucionNombre != null ? resolucionNombre : "PDF"),
+                null, res.estado(), null, resolucionNombre);
         return ResponseEntity.ok(res);
     }
 
@@ -166,6 +196,9 @@ public class ComisionAutoevaluacionController {
     public ResponseEntity<RegistroCaDto> aprobar(@PathVariable UUID procesoId) {
         UUID usuarioId = resolverUsuarioAutenticadoId();
         RegistroCaDto res = aprobarRegistroCaUseCase.aprobar(procesoId, usuarioId);
+        registrarMovimiento(procesoId, res.id(), "CA_APROBADA",
+                "Comisión de Autoevaluación (RG-002) aprobada por AEA",
+                "REMITIDA_A_AEA", res.estado(), null, null);
         return ResponseEntity.ok(res);
     }
 
@@ -177,6 +210,9 @@ public class ComisionAutoevaluacionController {
     ) {
         UUID usuarioId = resolverUsuarioAutenticadoId();
         RegistroCaDto res = observarRegistroCaUseCase.observar(procesoId, usuarioId, req.observaciones());
+        registrarMovimiento(procesoId, res.id(), "CA_OBSERVADA",
+                "Comisión de Autoevaluación observada y devuelta por AEA",
+                "REMITIDA_A_AEA", res.estado(), req.observaciones(), null);
         return ResponseEntity.ok(res);
     }
 
@@ -188,6 +224,9 @@ public class ComisionAutoevaluacionController {
     ) {
         UUID usuarioId = resolverUsuarioAutenticadoId();
         RegistroCaDto res = confirmarRegistroMiembroCaUseCase.confirmarRegistro(procesoId, miembroId, usuarioId);
+        registrarMovimiento(procesoId, miembroId, "CA_MIEMBRO_CONFIRMADO",
+                "Alta de nuevo miembro de Comisión de Autoevaluación confirmada en el sistema",
+                null, null, null, null);
         return ResponseEntity.ok(res);
     }
 
@@ -199,6 +238,9 @@ public class ComisionAutoevaluacionController {
     ) {
         UUID usuarioId = resolverUsuarioAutenticadoId();
         RegistroCaDto res = cancelarRegistroMiembroCaUseCase.cancelarRegistro(procesoId, miembroId, usuarioId);
+        registrarMovimiento(procesoId, miembroId, "CA_MIEMBRO_RECHAZADO",
+                "Solicitud de alta de miembro de Comisión de Autoevaluación cancelada",
+                null, null, null, null);
         return ResponseEntity.ok(res);
     }
 

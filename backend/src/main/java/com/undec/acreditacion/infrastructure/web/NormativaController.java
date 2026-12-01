@@ -65,6 +65,17 @@ public class NormativaController {
         this.authenticatedUserProvider = authenticatedUserProvider;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.ConvocatoriaMovimientoService movimientoService;
+
+    private void registrarMovimiento(UUID procesoId, UUID actId, UUID entidadId, String tipoEvento,
+                                     String resumen, String estadoAnt, String estadoNuevo, String motivo, String detalle) {
+        if (movimientoService != null) {
+            movimientoService.registrar(null, procesoId, actId, "NORMATIVA", "SOLICITUD_NORMATIVA",
+                    entidadId, tipoEvento, resumen, estadoAnt, estadoNuevo, motivo, detalle);
+        }
+    }
+
     @PostMapping({"/api/v1/procesos/{procesoId}/normativa", "/api/convocatorias/{procesoId}/normativa"})
     @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<NormativaDetalleResponse> solicitarNormativa(
@@ -79,6 +90,11 @@ public class NormativaController {
         NormativaDetalleDto detalle = solicitarNormativaUseCase.ejecutar(
                 new SolicitarNormativaCommand(procesoId, usuarioId, obs, plazoDias, nuevaFecha)
         );
+        registrarMovimiento(procesoId, detalle.actividadId(), detalle.id(),
+                nuevaFecha != null ? "NORMATIVA_PLAZO_EXTENDIDO" : "NORMATIVA_SOLICITADA",
+                nuevaFecha != null ? "Plazo de entrega de normativa extendido al " + nuevaFecha : "Solicitud formal de normativa emitida a Dirección de Carrera",
+                null, detalle.estado().name(), obs,
+                detalle.fechaLimiteEntrega() != null ? "Fecha límite: " + detalle.fechaLimiteEntrega() : null);
         return ResponseEntity.status(HttpStatus.CREATED).body(mapearDetalleResponse(detalle));
     }
 
@@ -121,6 +137,9 @@ public class NormativaController {
         );
 
         DocumentoNormativaDto dto = guardarDocumentoBorradorUseCase.ejecutar(command);
+        registrarMovimiento(procesoId, null, dto.id(), "NORMATIVA_DOCUMENTO_SUBIDO",
+                "Documento normativo cargado: " + tipoDocumento.name() + " (" + command.nombreOriginal() + ")",
+                null, "EN_CARGA_BORRADOR", null, command.nombreOriginal());
         return ResponseEntity.status(HttpStatus.CREATED).body(mapearDocumentoResponse(dto, true));
     }
 
@@ -132,6 +151,8 @@ public class NormativaController {
     ) {
         UUID usuarioId = resolverUsuarioAutenticadoId();
         eliminarDocumentoBorradorUseCase.ejecutar(new EliminarDocumentoBorradorCommand(procesoId, documentoId, usuarioId));
+        registrarMovimiento(procesoId, null, documentoId, "NORMATIVA_DOCUMENTO_ELIMINADO",
+                "Documento borrador de normativa eliminado", null, null, null, null);
         return ResponseEntity.noContent().build();
     }
 
@@ -140,6 +161,10 @@ public class NormativaController {
     public ResponseEntity<NormativaDetalleResponse> enviarDefinitiva(@PathVariable UUID procesoId) {
         UUID usuarioId = resolverUsuarioAutenticadoId();
         NormativaDetalleDto detalle = enviarNormativaDefinitivaUseCase.ejecutar(new EnviarNormativaDefinitivaCommand(procesoId, usuarioId));
+        registrarMovimiento(procesoId, detalle.actividadId(), detalle.id(), "NORMATIVA_ENVIADA_REVISION",
+                "Documentación normativa enviada a revisión de AEA",
+                "EN_CARGA_BORRADOR", detalle.estado().name(), null,
+                "Documentos enviados: " + (detalle.documentos() != null ? detalle.documentos().size() : 0));
         return ResponseEntity.ok(mapearDetalleResponse(detalle));
     }
 
@@ -174,6 +199,11 @@ public class NormativaController {
                 request.observaciones(),
                 request.documentosObservados()
         ));
+        boolean aprobada = decision == DecisionRevisionNormativa.APROBAR;
+        registrarMovimiento(procesoId, detalle.actividadId(), detalle.id(),
+                aprobada ? "NORMATIVA_APROBADA" : "NORMATIVA_OBSERVADA",
+                aprobada ? "Normativa de carrera aprobada por AEA" : "Normativa observada y devuelta para corrección por AEA",
+                "ENVIADA_A_REVISION", detalle.estado().name(), request.observaciones(), null);
 
         return ResponseEntity.ok(mapearDetalleResponse(detalle));
     }
@@ -231,19 +261,14 @@ public class NormativaController {
                 .map(d -> mapearDocumentoResponse(d, requeridos.contains(d.tipoDocumento())))
                 .toList();
 
-        long cargadosRequeridos = listaDocs.stream()
-                .map(DocumentoNormativaDto::tipoDocumento)
-                .filter(requeridos::contains)
-                .distinct()
-                .count();
-
-        double avance = requeridos.isEmpty() ? 100.0 : ((double) cargadosRequeridos / requeridos.size()) * 100.0;
-
         List<String> faltantes = MatrizNormativa.obtenerFaltantes(
                 listaDocs.stream().map(DocumentoNormativaDto::tipoDocumento).toList(),
                 dto.carreraEsNueva(),
                 dto.carreraTieneHistorial()
         ).stream().map(Enum::name).toList();
+
+        int cargadosRequeridos = Math.max(0, requeridos.size() - faltantes.size());
+        double avance = requeridos.isEmpty() ? 100.0 : ((double) cargadosRequeridos / requeridos.size()) * 100.0;
 
         return new NormativaDetalleResponse(
                 dto.id(),
