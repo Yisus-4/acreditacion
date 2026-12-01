@@ -17,7 +17,7 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
   minio:
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest
     container_name: acreditacion_storage
     command: server /data --console-address ":9001"
     env_file:

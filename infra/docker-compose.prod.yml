@@ -21,7 +21,7 @@ services:
     restart: always
 
   minio:
-    image: minio/minio:latest
+    image: cgr.dev/chainguard/minio:latest
     container_name: acreditacion_storage
     command: server /data
     environment:
