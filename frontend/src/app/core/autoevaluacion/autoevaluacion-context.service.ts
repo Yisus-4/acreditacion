@@ -136,32 +136,25 @@ export class AutoevaluacionContextService {
     return this.convocatorias().find((c) => c.id === convId) || null;
   });
 
-  // Permisos reactivos según roles del usuario para cada actividad de autoevaluación
+  // Permisos reactivos según roles PRG-002 para cada actividad de autoevaluación
   readonly puedeEditarInfraestructura = computed<boolean>(() => {
-    return this.auth.hasAnyRole(
-      'AEA',
-      'INFRAESTRUCTURA',
-      'BEDELIA',
-      'HIGIENE_SEGURIDAD',
-      'DIRECTOR_CARRERA',
-      'COMISION_AUTOEVALUACION'
-    );
+    return this.auth.hasAnyRole('AEA', 'INFRAESTRUCTURA', 'BEDELIA', 'HIGIENE_SEGURIDAD');
   });
 
   readonly puedeEditarBiblioteca = computed<boolean>(() => {
-    return this.auth.hasAnyRole('AEA', 'BIBLIOTECA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION');
+    return this.auth.hasAnyRole('AEA', 'BIBLIOTECA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION');
   });
 
   readonly puedeEditarAmbitosYConvenios = computed<boolean>(() => {
-    return this.auth.hasAnyRole('AEA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION');
+    return this.auth.hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION');
   });
 
   readonly puedeEditarPlanesEstudio = computed<boolean>(() => {
-    return this.auth.hasAnyRole('AEA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION');
+    return this.auth.hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION');
   });
 
   readonly puedeEditarProgramasAnaliticos = computed<boolean>(() => {
-    return this.auth.hasAnyRole('AEA', 'DOCENTE', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION');
+    return this.auth.hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION', 'DOCENTE');
   });
 
   /**

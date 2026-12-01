@@ -287,12 +287,13 @@ public class PlanEstudioController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION', 'DOCENTE') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION')")
     @Transactional
     public ResponseEntity<PlanEstudioFt001Dto> crear(@RequestBody PlanEstudioFt001Dto dto) {
         if (dto.carreraId() == null) {
             throw new DomainValidationException("El ID de la carrera es obligatorio");
         }
+        validarPermisoEscrituraPlan(dto.procesoId() == null);
         CarreraJpaEntity carrera = carreraRepository.findById(dto.carreraId())
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró la carrera con ID: " + dto.carreraId()));
 
@@ -356,11 +357,12 @@ public class PlanEstudioController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION', 'DOCENTE') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION')")
     @Transactional
     public ResponseEntity<PlanEstudioFt001Dto> actualizar(@PathVariable UUID id, @RequestBody PlanEstudioFt001Dto dto) {
         PlanEstudioFt001JpaEntity plan = planRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró el plan de estudio con ID: " + id));
+        validarPermisoEscrituraPlan(Boolean.TRUE.equals(plan.getEsMaestro()) || plan.getProcesoId() == null);
 
         mapearDatosPlan(plan, dto);
         if (plan.getProcesoId() != null && procesoRepository.findById(plan.getProcesoId()).isEmpty()) {
@@ -381,50 +383,54 @@ public class PlanEstudioController {
     }
 
     @PostMapping("/{planId}/asignaturas")
-    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION', 'DOCENTE') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION')")
     @Transactional
     public ResponseEntity<ActividadCurricularPlanDto> crearAsignatura(
             @PathVariable UUID planId,
             @RequestBody CrearAsignaturaRequest request
     ) {
+        validarPermisoEscrituraPlanPorId(planId);
         ActividadCurricularPlanDto dto = crearAsignaturaPlanService.ejecutar(planId, request);
         sincronizarCompletitudAutomaticaActividad83(planId);
         return ResponseEntity.status(HttpStatus.CREATED).body(dto);
     }
 
     @PutMapping("/{planId}/asignaturas/{asigId}")
-    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION', 'DOCENTE') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION')")
     @Transactional
     public ResponseEntity<ActividadCurricularPlanDto> actualizarAsignatura(
             @PathVariable UUID planId,
             @PathVariable UUID asigId,
             @RequestBody ActualizarAsignaturaRequest request
     ) {
+        validarPermisoEscrituraPlanPorId(planId);
         ActividadCurricularPlanDto dto = actualizarAsignaturaPlanService.ejecutar(planId, asigId, request);
         sincronizarCompletitudAutomaticaActividad83(planId);
         return ResponseEntity.ok(dto);
     }
 
     @DeleteMapping("/{planId}/asignaturas/{asigId}")
-    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION', 'DOCENTE') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION')")
     @Transactional
     public ResponseEntity<Void> eliminarAsignatura(
             @PathVariable UUID planId,
             @PathVariable UUID asigId
     ) {
+        validarPermisoEscrituraPlanPorId(planId);
         eliminarAsignaturaPlanService.ejecutar(planId, asigId);
         sincronizarCompletitudAutomaticaActividad83(planId);
         return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/{planId}/asignaturas/{asigId}/estado-dictado")
-    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION')")
     @Transactional
     public ResponseEntity<ActividadCurricularPlanDto> cambiarEstadoDictado(
             @PathVariable UUID planId,
             @PathVariable UUID asigId,
             @RequestBody java.util.Map<String, String> body
     ) {
+        validarPermisoEscrituraPlanPorId(planId);
         ActividadCurricularPlanJpaEntity asig = asignaturaRepository.findById(asigId)
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró la asignatura con ID: " + asigId));
         if (!asig.getPlanEstudio().getId().equals(planId)) {
@@ -476,7 +482,7 @@ public class PlanEstudioController {
     }
 
     @PutMapping("/{planId}/asignaturas/{asigId}/ficha-estandar")
-    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION', 'DOCENTE') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION', 'DOCENTE')")
     @Transactional
     public ResponseEntity<FichaEstandarActividadDto> guardarFichaEstandar(
             @PathVariable UUID planId,
@@ -492,7 +498,7 @@ public class PlanEstudioController {
     }
 
     @PatchMapping("/{planId}/asignaturas/{asigId}/docente-responsable")
-    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION')")
     @Transactional
     public ResponseEntity<ActividadCurricularPlanDto> designarDocenteResponsable(
             @PathVariable UUID planId,
@@ -513,6 +519,31 @@ public class PlanEstudioController {
                 ? actividadEstandarFichaService.calcularEstadosCompletitud(plan, List.of(actualizada)).get(actualizada.getId())
                 : null;
         return ResponseEntity.ok(toActividadDto(actualizada, planId, estado));
+    }
+
+    private void validarPermisoEscrituraPlanPorId(UUID planId) {
+        if (authenticatedUserProvider == null || planId == null) {
+            return;
+        }
+        planRepository.findById(planId).ifPresent(plan ->
+                validarPermisoEscrituraPlan(Boolean.TRUE.equals(plan.getEsMaestro()) || plan.getProcesoId() == null));
+    }
+
+    private void validarPermisoEscrituraPlan(boolean esPlanMaestro) {
+        if (!esPlanMaestro || authenticatedUserProvider == null) {
+            return;
+        }
+        var userOpt = authenticatedUserProvider.getAuthenticatedUser();
+        if (userOpt.isEmpty()) {
+            return;
+        }
+        boolean autorizado = userOpt.get().getRoles() != null && userOpt.get().getRoles().stream()
+                .anyMatch(r -> r != null && ("AEA".equalsIgnoreCase(r.getCode()) || "SECRETARIA_ACADEMICA".equalsIgnoreCase(r.getCode())));
+        if (!autorizado) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo AEA o Secretaría Académica pueden modificar planes de estudio maestros.");
+        }
     }
 
     private record EvaluacionCompletitud83(

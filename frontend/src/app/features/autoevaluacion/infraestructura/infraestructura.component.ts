@@ -110,7 +110,7 @@ export class InfraestructuraComponent implements OnInit {
   readonly puedeEditarInfraestructura = computed(() => this.esAdmin() || this.auth.hasAnyRole('INFRAESTRUCTURA'));
   readonly puedeEditarBedelia = computed(() => this.esAdmin() || this.auth.hasAnyRole('BEDELIA'));
   readonly puedeModificarHigieneSeguridad = computed(() => this.esAdmin() || this.auth.hasAnyRole('HIGIENE_SEGURIDAD'));
-  readonly puedeGestionarAlgunoEnInmueble = computed(() => this.puedeEditarInfraestructura() || this.puedeEditarBedelia() || this.puedeModificarHigieneSeguridad());
+  readonly puedeGestionarAlgunoEnInmueble = computed(() => this.puedeEditarInfraestructura() || this.puedeEditarBedelia());
   readonly puedeGestionarInfraestructura = computed(() => this.puedeEditarInfraestructura());
 
   readonly esRolHigiene = computed(() => {

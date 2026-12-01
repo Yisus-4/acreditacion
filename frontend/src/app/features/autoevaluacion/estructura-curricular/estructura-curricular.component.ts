@@ -130,7 +130,6 @@ export class EstructuraCurricularComponent implements OnInit {
       'AEA',
       'DIRECTOR_CARRERA',
       'DIRECTOR_ESCUELA',
-      'DIRECTOR_DEPARTAMENTO',
       'COMISION_AUTOEVALUACION'
     )
   );

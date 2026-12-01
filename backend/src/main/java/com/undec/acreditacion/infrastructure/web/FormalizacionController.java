@@ -798,12 +798,9 @@ public class FormalizacionController {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() != null) {
             String principal = auth.getPrincipal().toString();
-            Optional<User> userOpt = userRepository.findByEmail(principal);
-            if (userOpt.isPresent()) {
-                return userOpt;
-            }
+            return userRepository.findByEmail(principal);
         }
-        return userRepository.findByEmail("admin@undec.edu.ar");
+        return Optional.empty();
     }
 
     private boolean tienePermisoGlobal(Optional<User> userOpt) {

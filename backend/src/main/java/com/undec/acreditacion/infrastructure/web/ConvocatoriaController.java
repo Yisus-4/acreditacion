@@ -145,7 +145,7 @@ public class ConvocatoriaController {
     }
 
     @PostMapping("/{id}/confirmar-de")
-    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA') or hasAuthority('CONVOCATORIA_WRITE')")
+    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_ESCUELA')")
     @Transactional
     public ResponseEntity<ConvocatoriaDetalleResponse> confirmarConvocatoriaDirectorEscuela(
             @PathVariable UUID id,
@@ -174,7 +174,7 @@ public class ConvocatoriaController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'BEDELIA', 'INFRAESTRUCTURA', 'HIGIENE_SEGURIDAD', 'BIBLIOTECA', 'DOCENTE', 'COMISION_AUTOEVALUACION') or hasAuthority('CONVOCATORIA_READ') or hasAuthority('AUTOEVALUACION_READ')")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'BEDELIA', 'INFRAESTRUCTURA', 'HIGIENE_SEGURIDAD', 'BIBLIOTECA', 'DOCENTE', 'COMISION_AUTOEVALUACION')")
     public ResponseEntity<List<ConvocatoriaResumenResponse>> listarConvocatorias(
             @RequestParam(required = false) UUID carreraId,
             @RequestParam(required = false) UUID unidadAcademicaId,
@@ -318,14 +318,14 @@ public class ConvocatoriaController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'BEDELIA', 'INFRAESTRUCTURA', 'HIGIENE_SEGURIDAD', 'BIBLIOTECA', 'DOCENTE', 'COMISION_AUTOEVALUACION') or hasAuthority('CONVOCATORIA_READ') or hasAuthority('AUTOEVALUACION_READ')")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'BEDELIA', 'INFRAESTRUCTURA', 'HIGIENE_SEGURIDAD', 'BIBLIOTECA', 'DOCENTE', 'COMISION_AUTOEVALUACION')")
     public ResponseEntity<ConvocatoriaDetalleResponse> obtenerPorId(@PathVariable UUID id) {
         Optional<Convocatoria> convOpt = convocatoriaEscuelaRepository.findById(id);
+        Optional<User> usuarioActualOpt = resolverUsuarioAutenticado();
         if (convOpt.isPresent()) {
             ConvocatoriaEscuelaDetalleDto detalle = consultarConvocatoriaEscuelaUseCase.obtenerPorId(id);
 
             // Control de visibilidad por escuela para detalle
-            Optional<User> usuarioActualOpt = resolverUsuarioAutenticado();
             if (!tienePermisoGlobal(usuarioActualOpt)) {
                 UUID userEscuelaId = usuarioActualOpt.map(User::getUnidadAcademicaId).orElse(null);
                 if (userEscuelaId == null || !userEscuelaId.equals(detalle.unidadAcademicaId())) {
@@ -337,6 +337,15 @@ public class ConvocatoriaController {
         }
 
         ProcesoAcreditacion proceso = consultarConvocatoriaUseCase.obtenerPorId(id);
+        if (!tienePermisoGlobal(usuarioActualOpt)) {
+            UUID userEscuelaId = usuarioActualOpt.map(User::getUnidadAcademicaId).orElse(null);
+            UUID procesoUaId = carreraRepository.findById(proceso.getCarreraId())
+                    .map(Carrera::getUnidadAcademicaId)
+                    .orElse(null);
+            if (procesoUaId != null && (userEscuelaId == null || !userEscuelaId.equals(procesoUaId))) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).build();
+            }
+        }
         return ResponseEntity.ok(construirDetalleResponse(proceso));
     }
 
@@ -797,12 +806,9 @@ public class ConvocatoriaController {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth != null && auth.getPrincipal() != null) {
             String principal = auth.getPrincipal().toString();
-            Optional<User> userOpt = userRepository.findByEmail(principal);
-            if (userOpt.isPresent()) {
-                return userOpt;
-            }
+            return userRepository.findByEmail(principal);
         }
-        return userRepository.findByEmail("admin@undec.edu.ar");
+        return Optional.empty();
     }
 
     private boolean tienePermisoGlobal(Optional<User> userOpt) {
@@ -812,16 +818,18 @@ public class ConvocatoriaController {
         }
         if (auth.getAuthorities() != null && auth.getAuthorities().stream().anyMatch(a ->
                 a.getAuthority().equals("ROLE_AEA")
+                        || a.getAuthority().equals("ROLE_SECRETARIA_ACADEMICA")
                         || a.getAuthority().equals("ROLE_INFRAESTRUCTURA") || a.getAuthority().equals("ROLE_BEDELIA")
                         || a.getAuthority().equals("ROLE_HIGIENE_SEGURIDAD") || a.getAuthority().equals("ROLE_BIBLIOTECA")
                         || a.getAuthority().equals("AEA")
+                        || a.getAuthority().equals("SECRETARIA_ACADEMICA")
                         || a.getAuthority().equals("INFRAESTRUCTURA") || a.getAuthority().equals("BEDELIA")
-                        || a.getAuthority().equals("HIGIENE_SEGURIDAD") || a.getAuthority().equals("BIBLIOTECA")
-                        || a.getAuthority().equals("AUTOEVALUACION_READ"))) {
+                        || a.getAuthority().equals("HIGIENE_SEGURIDAD") || a.getAuthority().equals("BIBLIOTECA"))) {
             return true;
         }
         return userOpt.map(u -> u.getRoles().stream()
                 .anyMatch(r -> "AEA".equals(r.getCode())
+                        || "SECRETARIA_ACADEMICA".equals(r.getCode())
                         || "INFRAESTRUCTURA".equals(r.getCode()) || "BEDELIA".equals(r.getCode())
                         || "HIGIENE_SEGURIDAD".equals(r.getCode()) || "BIBLIOTECA".equals(r.getCode())))
                 .orElse(false);

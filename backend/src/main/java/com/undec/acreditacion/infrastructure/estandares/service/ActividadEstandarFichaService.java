@@ -47,13 +47,17 @@ public class ActividadEstandarFichaService {
 
     private record AreaMeta(UUID id, TipoSeccionCargaHoraria tipoSeccion, String codigo) {}
 
-    private static final Set<String> ROLES_GESTORES = Set.of(
+    private static final Set<String> ROLES_GESTORES_PROCESO = Set.of(
             "AEA",
             "SECRETARIA_ACADEMICA",
             "DIRECTOR_ESCUELA",
             "DIRECTOR_CARRERA",
-            "DIRECTOR_DEPARTAMENTO",
             "COMISION_AUTOEVALUACION"
+    );
+
+    private static final Set<String> ROLES_GESTORES_MAESTRO = Set.of(
+            "AEA",
+            "SECRETARIA_ACADEMICA"
     );
 
     private final SpringDataPlanEstudioFt001Repository planRepository;
@@ -961,8 +965,12 @@ public class ActividadEstandarFichaService {
     }
 
     private boolean esGestor(User user) {
+        return tieneAlgunRol(user, ROLES_GESTORES_PROCESO);
+    }
+
+    private boolean tieneAlgunRol(User user, Set<String> rolesPermitidos) {
         return user.getRoles() != null && user.getRoles().stream()
-                .anyMatch(r -> r != null && r.getCode() != null && ROLES_GESTORES.contains(r.getCode().toUpperCase(Locale.ROOT)));
+                .anyMatch(r -> r != null && r.getCode() != null && rolesPermitidos.contains(r.getCode().toUpperCase(Locale.ROOT)));
     }
 
     private boolean tieneRol(User user, String code) {

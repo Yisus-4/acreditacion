@@ -254,7 +254,12 @@ export class ConvocatoriaDetalleComponent implements OnInit, OnDestroy {
     return this.actividadPlanFinalizada() || (this.esRg001Enviado() && this.esPlanEnviado());
   });
 
+  readonly puedeOperarEtapasConvocatoria = computed(() =>
+    this.auth.hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA')
+  );
+
   readonly puedeEditarCa = computed(() => {
+    if (!this.puedeOperarEtapasConvocatoria()) return false;
     if (!this.conformacionCaDesbloqueada()) return false;
     const est = this.registroCa()?.estado || 'PENDIENTE_SOLICITUD';
     if (est === 'APROBADA') return false;
@@ -770,7 +775,7 @@ export class ConvocatoriaDetalleComponent implements OnInit, OnDestroy {
     if (this.esFt012Enviada()) {
       return this.canManage(); // Solo AEA puede editar una vez remitida
     }
-    return true; // DC y otros pueden editar mientras esté en borrador
+    return this.puedeOperarEtapasConvocatoria();
   });
 
   readonly planTrabajoDesbloqueado = computed(() => {
@@ -795,7 +800,7 @@ export class ConvocatoriaDetalleComponent implements OnInit, OnDestroy {
 
   readonly puedeEditarRg001 = computed(() => {
     if (!this.planTrabajoDesbloqueado()) return false;
-    if (!this.esRg001Enviado()) return true;
+    if (!this.esRg001Enviado()) return this.puedeOperarEtapasConvocatoria();
     return this.canManage();
   });
 
@@ -809,7 +814,7 @@ export class ConvocatoriaDetalleComponent implements OnInit, OnDestroy {
 
   readonly puedeEditarPlan = computed(() => {
     if (!this.planTrabajoDesbloqueado()) return false;
-    if (!this.esPlanEnviado()) return true;
+    if (!this.esPlanEnviado()) return this.puedeOperarEtapasConvocatoria();
     return this.canManage();
   });
 
@@ -819,7 +824,7 @@ export class ConvocatoriaDetalleComponent implements OnInit, OnDestroy {
   });
 
   readonly puedeFinalizarActividadPlan = computed(() => {
-    return this.esRg001Enviado() && this.esPlanEnviado() && !this.actividadPlanFinalizada();
+    return this.puedeOperarEtapasConvocatoria() && this.esRg001Enviado() && this.esPlanEnviado() && !this.actividadPlanFinalizada();
   });
 
   readonly conteoPlanInfo = computed(() => {

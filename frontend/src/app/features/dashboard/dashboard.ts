@@ -20,6 +20,10 @@ export class Dashboard implements OnInit {
   readonly cargandoConvocatorias = signal<boolean>(true);
 
   ngOnInit(): void {
+    if (!this.canAccessAcreditacion) {
+      this.cargandoConvocatorias.set(false);
+      return;
+    }
     this.convocatoriaService.listarConvocatorias().subscribe({
       next: (list) => {
         const activas = list.filter((c) => c.estado !== 'FINALIZADA' && c.estado !== 'CANCELADA');
@@ -28,6 +32,22 @@ export class Dashboard implements OnInit {
       },
       error: () => this.cargandoConvocatorias.set(false),
     });
+  }
+
+  get canAccessAcreditacion(): boolean {
+    const allowed = [
+      'AEA',
+      'SECRETARIA_ACADEMICA',
+      'DIRECTOR_ESCUELA',
+      'DIRECTOR_CARRERA',
+      'COMISION_AUTOEVALUACION',
+      'DOCENTE',
+      'INFRAESTRUCTURA',
+      'BEDELIA',
+      'HIGIENE_SEGURIDAD',
+      'BIBLIOTECA',
+    ];
+    return this.user?.roleCodes?.some((role) => allowed.includes(role)) ?? false;
   }
 
   get session() {

@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   DestroyRef,
   inject,
   OnInit,
@@ -16,6 +17,8 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
+
+import { Auth } from '../../../core/auth/auth';
 
 import {
   CarreraResponse,
@@ -36,10 +39,13 @@ import { SubnavAcademicaComponent } from '../../academica/subnav-academica/subna
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CarrerasComponent implements OnInit {
+  private readonly auth = inject(Auth);
   private readonly estructuraService = inject(EstructuraService);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly canManage = computed(() => this.auth.hasRole('AEA'));
 
   readonly carreras = signal<CarreraResponse[]>([]);
   readonly unidades = signal<UnidadAcademicaResponse[]>([]);

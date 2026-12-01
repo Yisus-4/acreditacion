@@ -31,7 +31,6 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/unidades-academicas")
-@PreAuthorize("hasRole('AEA')")
 public class UnidadAcademicaController {
 
     private final RegistrarUnidadAcademicaUseCase registrarUnidadAcademicaUseCase;
@@ -53,6 +52,7 @@ public class UnidadAcademicaController {
     }
 
     @GetMapping
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<UnidadAcademicaResponse>> listar(
             @RequestParam(required = false) UUID institucionId
     ) {
@@ -68,6 +68,7 @@ public class UnidadAcademicaController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<UnidadAcademicaResponse> registrar(
             @RequestBody RegistrarUnidadAcademicaRequest request
     ) {
@@ -83,6 +84,7 @@ public class UnidadAcademicaController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<UnidadAcademicaResponse> actualizar(
             @PathVariable UUID id,
             @RequestBody ActualizarUnidadAcademicaRequest request
@@ -99,6 +101,7 @@ public class UnidadAcademicaController {
     }
 
     @PatchMapping("/{id}/estado")
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<UnidadAcademicaResponse> cambiarEstado(
             @PathVariable UUID id,
             @RequestBody CambiarEstadoRequest request
@@ -108,6 +111,7 @@ public class UnidadAcademicaController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<Void> eliminar(@PathVariable UUID id) {
         eliminarUnidadAcademicaUseCase.eliminar(id);
         return ResponseEntity.noContent().build();

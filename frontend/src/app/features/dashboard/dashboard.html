@@ -3,72 +3,78 @@
     <h1 class="inicio-title">Bienvenido, {{ user?.displayName || 'admin' }}</h1>
 
     <!-- Sección Convocatorias en curso -->
-    <section class="inicio-section">
-      <h2 class="section-title">Convocatorias en curso</h2>
+    @if (canAccessAcreditacion) {
+      <section class="inicio-section">
+        <h2 class="section-title">Convocatorias en curso</h2>
 
-      @if (cargandoConvocatorias()) {
-        <div class="convocatoria-card loading-card">
-          <p class="text-muted">Cargando convocatorias en curso...</p>
-        </div>
-      } @else if (convocatoriasEnCurso().length > 0) {
-        @for (c of convocatoriasEnCurso(); track c.id) {
-          <a class="convocatoria-card" [routerLink]="['/acreditacion/convocatorias', c.id]">
-            <div class="convocatoria-info">
-              <h3 class="convocatoria-nombre">
-                {{ c.codigo }}@if (c.escuelaNombre) { · {{ c.escuelaNombre }} }
-              </h3>
-              <p class="convocatoria-detalles">
-                @if (c.cantidadCarreras !== undefined && c.cantidadCarreras !== null) {
-                  {{ c.cantidadCarreras }} {{ c.cantidadCarreras === 1 ? 'carrera' : 'carreras' }} ·
-                }
-                @if (c.nroResolucionConeau) {
-                  Resolución {{ c.nroResolucionConeau }} ·
-                }
-                Plazo: {{ c.fechaInicio }} &rarr; {{ c.fechaCierre }}
-              </p>
-            </div>
-            <span class="btn-link-action">Ver convocatoria &rarr;</span>
-          </a>
+        @if (cargandoConvocatorias()) {
+          <div class="convocatoria-card loading-card">
+            <p class="text-muted">Cargando convocatorias en curso...</p>
+          </div>
+        } @else if (convocatoriasEnCurso().length > 0) {
+          @for (c of convocatoriasEnCurso(); track c.id) {
+            <a class="convocatoria-card" [routerLink]="['/acreditacion/convocatorias', c.id]">
+              <div class="convocatoria-info">
+                <h3 class="convocatoria-nombre">
+                  {{ c.codigo }}@if (c.escuelaNombre) { · {{ c.escuelaNombre }} }
+                </h3>
+                <p class="convocatoria-detalles">
+                  @if (c.cantidadCarreras !== undefined && c.cantidadCarreras !== null) {
+                    {{ c.cantidadCarreras }} {{ c.cantidadCarreras === 1 ? 'carrera' : 'carreras' }} ·
+                  }
+                  @if (c.nroResolucionConeau) {
+                    Resolución {{ c.nroResolucionConeau }} ·
+                  }
+                  Plazo: {{ c.fechaInicio }} &rarr; {{ c.fechaCierre }}
+                </p>
+              </div>
+              <span class="btn-link-action">Ver convocatoria &rarr;</span>
+            </a>
+          }
+        } @else {
+          <div class="convocatoria-card empty-card">
+            <p class="text-muted">No hay convocatorias activas en este momento.</p>
+            <a routerLink="/acreditacion/convocatorias" class="btn-link-action">Ir a Convocatorias &rarr;</a>
+          </div>
         }
-      } @else {
-        <div class="convocatoria-card empty-card">
-          <p class="text-muted">No hay convocatorias activas en este momento.</p>
-          <a routerLink="/acreditacion/convocatorias" class="btn-link-action">Ir a Convocatorias &rarr;</a>
-        </div>
-      }
-    </section>
+      </section>
+    }
 
     <!-- Fila 1: Actividades de Acreditación y Gestión Docente -->
-    <section class="inicio-section">
-      <h2 class="section-title">Actividades de Acreditación y Gestión Docente</h2>
-      <div class="modulos-grid">
-        <a class="modulo-card" routerLink="/acreditacion/convocatorias">
-          <h3 class="modulo-title">Convocatorias y Plan de Trabajo</h3>
-          <p class="modulo-desc">
-            Apertura formal de convocatorias, formalización, normativa, cronograma y Comisión de Autoevaluación.
-          </p>
-          <span class="btn-link-action">Acceder &rarr;</span>
-        </a>
+    @if (canAccessAcreditacion || canAccessDesignaciones) {
+      <section class="inicio-section">
+        <h2 class="section-title">Actividades de Acreditación y Gestión Docente</h2>
+        <div class="modulos-grid">
+          @if (canAccessAcreditacion) {
+            <a class="modulo-card" routerLink="/acreditacion/convocatorias">
+              <h3 class="modulo-title">Convocatorias y Plan de Trabajo</h3>
+              <p class="modulo-desc">
+                Apertura formal de convocatorias, formalización, normativa, cronograma y Comisión de Autoevaluación.
+              </p>
+              <span class="btn-link-action">Acceder &rarr;</span>
+            </a>
 
-        <a class="modulo-card" routerLink="/autoevaluacion">
-          <h3 class="modulo-title">Autoevaluación Institucional</h3>
-          <p class="modulo-desc">
-            Gestión de dimensiones, infraestructura, estructura curricular, programas analíticos y estándares.
-          </p>
-          <span class="btn-link-action">Acceder &rarr;</span>
-        </a>
+            <a class="modulo-card" routerLink="/autoevaluacion">
+              <h3 class="modulo-title">Autoevaluación Institucional</h3>
+              <p class="modulo-desc">
+                Gestión de dimensiones, infraestructura, estructura curricular, programas analíticos y estándares.
+              </p>
+              <span class="btn-link-action">Acceder &rarr;</span>
+            </a>
+          }
 
-        @if (canAccessDesignaciones) {
-          <a class="modulo-card" routerLink="/designaciones">
-            <h3 class="modulo-title">Designación y Asignación Docente</h3>
-            <p class="modulo-desc">
-              Solicitudes anuales y extraordinarias por período académico, carga horaria de actividades, asignaturas y reportes.
-            </p>
-            <span class="btn-link-action">Acceder &rarr;</span>
-          </a>
-        }
-      </div>
-    </section>
+          @if (canAccessDesignaciones) {
+            <a class="modulo-card" routerLink="/designaciones">
+              <h3 class="modulo-title">Designación y Asignación Docente</h3>
+              <p class="modulo-desc">
+                Solicitudes anuales y extraordinarias por período académico, carga horaria de actividades, asignaturas y reportes.
+              </p>
+              <span class="btn-link-action">Acceder &rarr;</span>
+            </a>
+          }
+        </div>
+      </section>
+    }
 
     <!-- Fila 2: Gestión y Administración -->
     @if (isAdmin || canManageInstitutions || canAccessDatosCentrales) {

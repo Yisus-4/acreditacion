@@ -1,6 +1,39 @@
 import { Routes } from '@angular/router';
 
 import { authGuard } from './core/auth/guards/auth.guard';
+import { roleGuard } from './core/auth/guards/role.guard';
+
+const ROLES_ADMIN = ['AEA'];
+const ROLES_ACADEMICA = [
+  'AEA',
+  'SECRETARIA_ACADEMICA',
+  'DIRECTOR_DEPARTAMENTO',
+  'CONSULTA_INSTITUCIONAL',
+  'DIRECTOR_ESCUELA',
+  'DIRECTOR_CARRERA',
+  'INFRAESTRUCTURA',
+  'BEDELIA',
+];
+const ROLES_DESIGNACIONES = [
+  'AEA',
+  'SECRETARIA_ACADEMICA',
+  'DIRECTOR_DEPARTAMENTO',
+  'CONSULTA_INSTITUCIONAL',
+  'DIRECTOR_ESCUELA',
+  'DIRECTOR_CARRERA',
+];
+const ROLES_ACREDITACION = [
+  'AEA',
+  'SECRETARIA_ACADEMICA',
+  'DIRECTOR_ESCUELA',
+  'DIRECTOR_CARRERA',
+  'COMISION_AUTOEVALUACION',
+  'DOCENTE',
+  'INFRAESTRUCTURA',
+  'BEDELIA',
+  'HIGIENE_SEGURIDAD',
+  'BIBLIOTECA',
+];
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'dashboard' },
@@ -20,14 +53,14 @@ export const routes: Routes = [
   {
     path: 'admin/users',
     title: 'Administración de Usuarios — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ADMIN)],
     loadComponent: () =>
       import('./features/admin/users/users').then((m) => m.UserManagement),
   },
   {
     path: 'admin/instituciones',
     title: 'Administrar Instituciones — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ADMIN)],
     loadComponent: () =>
       import(
         './features/instituciones/institucion-list/institucion-list.component'
@@ -36,7 +69,7 @@ export const routes: Routes = [
   {
     path: 'admin/instituciones/:id/editar',
     title: 'Editar Institución — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ADMIN)],
     loadComponent: () =>
       import(
         './features/instituciones/institucion-register/institucion-register.component'
@@ -45,7 +78,7 @@ export const routes: Routes = [
   {
     path: 'admin/instituciones/nueva',
     title: 'Registrar Institución — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ADMIN)],
     loadComponent: () =>
       import(
         './features/instituciones/institucion-register/institucion-register.component'
@@ -54,7 +87,7 @@ export const routes: Routes = [
   {
     path: 'admin/estructura',
     title: 'Administración Institucional y Académica — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ADMIN)],
     loadComponent: () =>
       import(
         './features/estructura/panel-administracion/panel-administracion.component'
@@ -63,7 +96,7 @@ export const routes: Routes = [
   {
     path: 'admin/unidades-academicas-coneau',
     title: 'Unidades Académicas — CONEAU Global UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ADMIN)],
     loadComponent: () =>
       import(
         './features/estructura/unidades-academicas-coneau/unidades-academicas-coneau.component'
@@ -72,7 +105,7 @@ export const routes: Routes = [
   {
     path: 'admin/unidades-academicas',
     title: 'Escuelas — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ADMIN)],
     loadComponent: () =>
       import(
         './features/estructura/unidades-academicas/unidades-academicas.component'
@@ -81,7 +114,7 @@ export const routes: Routes = [
   {
     path: 'admin/sedes',
     title: 'Sedes y Localizaciones — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ADMIN)],
     loadComponent: () =>
       import(
         './features/estructura/sedes/sedes.component'
@@ -95,7 +128,7 @@ export const routes: Routes = [
   {
     path: 'admin/infraestructura',
     title: 'Infraestructura Maestra — Gestión Institucional UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard('AEA', 'INFRAESTRUCTURA', 'BEDELIA', 'HIGIENE_SEGURIDAD')],
     data: { modoMaestro: true },
     loadComponent: () =>
       import(
@@ -105,7 +138,7 @@ export const routes: Routes = [
   {
     path: 'admin/ambitos-practica',
     title: 'Ámbitos de Práctica y Convenios — Gestión Institucional UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ADMIN)],
     loadComponent: () =>
       import(
         './features/estructura/admin-ambitos-practica/admin-ambitos-practica.component'
@@ -114,7 +147,7 @@ export const routes: Routes = [
   {
     path: 'academica',
     title: 'Gestión Académica — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACADEMICA)],
     loadComponent: () =>
       import(
         './features/academica/panel-academica/panel-academica.component'
@@ -123,7 +156,7 @@ export const routes: Routes = [
   {
     path: 'academica/carreras',
     title: 'Carreras de Grado — Gestión Académica UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACADEMICA)],
     loadComponent: () =>
       import(
         './features/estructura/carreras/carreras.component'
@@ -132,7 +165,7 @@ export const routes: Routes = [
   {
     path: 'academica/estandares',
     title: 'Estándares por Carrera — Gestión Académica UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACADEMICA)],
     loadComponent: () =>
       import(
         './features/academica/academica-estandares/academica-estandares.component'
@@ -141,7 +174,7 @@ export const routes: Routes = [
   {
     path: 'academica/planes',
     title: 'Planes de Estudio y Actividades Curriculares — Gestión Académica UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACADEMICA)],
     loadComponent: () =>
       import(
         './features/academica/academica-planes/academica-planes.component'
@@ -150,7 +183,7 @@ export const routes: Routes = [
   {
     path: 'academica/departamentos-parametros',
     title: 'Departamentos y Parámetros Docentes — Gestión Académica UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACADEMICA)],
     loadComponent: () =>
       import(
         './features/academica/academica-departamentos-parametros/academica-departamentos-parametros.component'
@@ -159,7 +192,7 @@ export const routes: Routes = [
   {
     path: 'academica/cuerpo-academico',
     title: 'Cuerpo Académico Troncal — Gestión Académica UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACADEMICA)],
     loadComponent: () =>
       import(
         './features/academica/academica-cuerpo-academico/academica-cuerpo-academico.component'
@@ -168,7 +201,7 @@ export const routes: Routes = [
   {
     path: 'designaciones',
     title: 'Designación y Asignación Docente — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_DESIGNACIONES)],
     loadComponent: () =>
       import(
         './features/academica/academica-solicitudes-designacion/academica-solicitudes-designacion.component'
@@ -182,7 +215,7 @@ export const routes: Routes = [
   {
     path: 'academica/reportes-designacion',
     title: 'Reportes y Comparador de Designaciones — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_DESIGNACIONES)],
     data: { initialTab: 'REPORTES' },
     loadComponent: () =>
       import(
@@ -192,7 +225,7 @@ export const routes: Routes = [
   {
     path: 'admin/convenios',
     title: 'Convenios Institucionales (RG-007) — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ADMIN)],
     loadComponent: () =>
       import(
         './features/estructura/convenios/convenios.component'
@@ -201,7 +234,7 @@ export const routes: Routes = [
   {
     path: 'acreditacion/convocatorias',
     title: 'Convocatorias de Acreditación — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACREDITACION)],
     loadComponent: () =>
       import(
         './features/convocatorias/convocatoria-list/convocatoria-list.component'
@@ -210,7 +243,7 @@ export const routes: Routes = [
   {
     path: 'acreditacion/convocatorias/nueva',
     title: 'Iniciar Convocatoria — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ADMIN)],
     loadComponent: () =>
       import(
         './features/convocatorias/convocatoria-form/convocatoria-form.component'
@@ -219,7 +252,7 @@ export const routes: Routes = [
   {
     path: 'acreditacion/convocatorias/:id',
     title: 'Detalle de Convocatoria y Plan de Trabajo — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACREDITACION)],
     loadComponent: () =>
       import(
         './features/convocatorias/convocatoria-detalle/convocatoria-detalle.component'
@@ -228,7 +261,7 @@ export const routes: Routes = [
   {
     path: 'acreditacion/convocatorias/:id/normativa',
     title: 'Gestión de Normativa de Carrera — Sistema de Acreditación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACREDITACION)],
     loadComponent: () =>
       import(
         './features/normativa/normativa-detalle/normativa-detalle.component'
@@ -238,7 +271,7 @@ export const routes: Routes = [
     path: 'autoevaluacion',
     pathMatch: 'full',
     title: 'Autoevaluación Institucional por Convocatorias — UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACREDITACION)],
     loadComponent: () =>
       import(
         './features/autoevaluacion/convocatorias-hub/autoevaluacion-convocatorias-hub.component'
@@ -247,7 +280,7 @@ export const routes: Routes = [
   {
     path: 'autoevaluacion/infraestructura',
     title: 'Infraestructura, Equipamiento y Biblioteca — Autoevaluación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACREDITACION)],
     loadComponent: () =>
       import(
         './features/autoevaluacion/infraestructura/infraestructura.component'
@@ -256,7 +289,7 @@ export const routes: Routes = [
   {
     path: 'autoevaluacion/ambitos-formacion',
     title: 'Ámbitos de Formación Práctica (RG-006) — Autoevaluación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACREDITACION)],
     loadComponent: () =>
       import(
         './features/autoevaluacion/ambitos-practica/ambitos-practica.component'
@@ -265,7 +298,7 @@ export const routes: Routes = [
   {
     path: 'autoevaluacion/estructura-curricular',
     title: 'Estructura Curricular y Programas Analíticos (FT-001) — UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACREDITACION)],
     loadComponent: () =>
       import(
         './features/autoevaluacion/estructura-curricular/estructura-curricular.component'
@@ -274,7 +307,7 @@ export const routes: Routes = [
   {
     path: 'autoevaluacion/cuerpo-academico',
     title: 'Cuerpo Académico (RG-010) — Autoevaluación UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACREDITACION)],
     loadComponent: () =>
       import(
         './features/autoevaluacion/cuerpo-academico/autoevaluacion-cuerpo-academico.component'
@@ -283,7 +316,7 @@ export const routes: Routes = [
   {
     path: 'autoevaluacion/:dimension',
     title: 'Autoevaluación y Gestión de Información — UNdeC',
-    canActivate: [authGuard],
+    canActivate: [authGuard, roleGuard(...ROLES_ACREDITACION)],
     loadComponent: () =>
       import(
         './features/autoevaluacion/dimension-detalle/dimension-detalle.component'

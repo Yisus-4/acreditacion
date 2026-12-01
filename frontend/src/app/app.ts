@@ -45,6 +45,38 @@ export class App {
     return ROL_LABELS[roles[0]] || roles[0];
   });
 
+  readonly puedeVerAutoevaluacion = computed(() => {
+    const roles = this.user()?.roleCodes ?? [];
+    return roles.some((r) =>
+      [
+        'AEA',
+        'SECRETARIA_ACADEMICA',
+        'DIRECTOR_ESCUELA',
+        'DIRECTOR_CARRERA',
+        'COMISION_AUTOEVALUACION',
+        'DOCENTE',
+        'INFRAESTRUCTURA',
+        'BEDELIA',
+        'HIGIENE_SEGURIDAD',
+        'BIBLIOTECA',
+      ].includes(r)
+    );
+  });
+
+  readonly puedeVerDesignaciones = computed(() => {
+    const roles = this.user()?.roleCodes ?? [];
+    return roles.some((r) =>
+      [
+        'AEA',
+        'SECRETARIA_ACADEMICA',
+        'DIRECTOR_DEPARTAMENTO',
+        'CONSULTA_INSTITUCIONAL',
+        'DIRECTOR_ESCUELA',
+        'DIRECTOR_CARRERA',
+      ].includes(r)
+    );
+  });
+
   toggleMenuUsuario(): void {
     this.menuUsuarioAbierto.update((v) => !v);
   }

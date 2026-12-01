@@ -711,15 +711,15 @@ public class EstandarService {
             return;
         }
         User user = userOpt.get();
-        boolean esAea = tieneRol(user, "AEA");
-        if (esAea) {
+        boolean esAeaOSga = tieneRol(user, "AEA") || tieneRol(user, "SECRETARIA_ACADEMICA");
+        if (esAeaOSga) {
             return;
         }
         boolean esDirectorEscuela = tieneRol(user, "DIRECTOR_ESCUELA");
         if (!esDirectorEscuela) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
-                    "Solo usuarios AEA o Directores de Escuela pueden gestionar estándares.");
+                    "Solo usuarios AEA, Secretaría Académica o Directores de Escuela pueden gestionar estándares.");
         }
         UUID userUaId = user.getUnidadAcademicaId();
         UUID carreraUaId = carrera.getUnidadAcademica() != null ? carrera.getUnidadAcademica().getId() : null;

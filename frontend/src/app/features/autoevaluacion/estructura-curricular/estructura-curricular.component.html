@@ -175,14 +175,16 @@
             <span class="stat-value">180 hs</span>
             <span class="stat-label">Trabajo Final</span>
           </div>
-          <button
-            type="button"
-            class="btn-modo-activo"
-            style="padding: 8px 14px; border-radius: 6px; font-size: 13px; cursor: pointer;"
-            (click)="mostrarEditorPlan.set(!mostrarEditorPlan())"
-          >
-            {{ mostrarEditorPlan() ? 'Ocultar Ficha Técnica' : 'Editar Ficha FT-001' }}
-          </button>
+          @if (puedeDesignarDocente()) {
+            <button
+              type="button"
+              class="btn-modo-activo"
+              style="padding: 8px 14px; border-radius: 6px; font-size: 13px; cursor: pointer;"
+              (click)="mostrarEditorPlan.set(!mostrarEditorPlan())"
+            >
+              {{ mostrarEditorPlan() ? 'Ocultar Ficha Técnica' : 'Editar Ficha FT-001' }}
+            </button>
+          }
           @if (actividad83Completada()) {
             <span
               style="padding: 7px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; background: #eef5f0; color: #2d5a3d; border: 1px solid #c6dccd; white-space: nowrap;"
@@ -219,15 +221,17 @@
             </span>
           </div>
         </div>
-        <button
-          type="button"
-          class="btn-guardar"
-          style="white-space: nowrap; padding: 10px 18px; font-size: 13.5px; background: #6b4c5b; color: #ffffff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;"
-          [disabled]="copiandoPlanesMaestros()"
-          (click)="copiarPlanesMaestrosAConvocatoria()"
-        >
-          {{ copiandoPlanesMaestros() ? 'Sincronizando...' : 'Sincronizar desde Académica' }}
-        </button>
+        @if (puedeDesignarDocente()) {
+          <button
+            type="button"
+            class="btn-guardar"
+            style="white-space: nowrap; padding: 10px 18px; font-size: 13.5px; background: #6b4c5b; color: #ffffff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600;"
+            [disabled]="copiandoPlanesMaestros()"
+            (click)="copiarPlanesMaestrosAConvocatoria()"
+          >
+            {{ copiandoPlanesMaestros() ? 'Sincronizando...' : 'Sincronizar desde Académica' }}
+          </button>
+        }
       </div>
     }
 
@@ -364,17 +368,19 @@
         <span class="stats-count-figma">
           {{ asignaturasFiltradas().length }} de {{ asignaturas().length }} asignaturas
         </span>
-        <button
-          type="button"
-          class="btn-nuevo-figma"
-          style="background: #6b4c5b; display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; color: #ffffff; border: none;"
-          (click)="abrirModalNuevaAsignatura()"
-        >
-          <svg style="width: 16px; height: 16px;" viewBox="0 0 20 20" fill="currentColor">
-            <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
-          </svg>
-          <span>+ Nueva Asignatura</span>
-        </button>
+        @if (puedeDesignarDocente()) {
+          <button
+            type="button"
+            class="btn-nuevo-figma"
+            style="background: #6b4c5b; display: inline-flex; align-items: center; gap: 6px; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; color: #ffffff; border: none;"
+            (click)="abrirModalNuevaAsignatura()"
+          >
+            <svg style="width: 16px; height: 16px;" viewBox="0 0 20 20" fill="currentColor">
+              <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+            </svg>
+            <span>+ Nueva Asignatura</span>
+          </button>
+        }
       </div>
     </div>
 
@@ -396,14 +402,16 @@
         <p style="color: #64748b; font-size: 14px; margin: 0 0 16px 0;">
           Comience cargando las asignaturas del plan para habilitar los ámbitos de formación (6.1–6.5) y programas analíticos (8.4).
         </p>
-        <button
-          type="button"
-          class="btn-nuevo-figma"
-          style="background: #6b4c5b; padding: 8px 20px; font-size: 14px; cursor: pointer; color: #ffffff; border: none; border-radius: 6px; font-weight: 600;"
-          (click)="abrirModalNuevaAsignatura()"
-        >
-          + Cargar Primera Asignatura
-        </button>
+        @if (puedeDesignarDocente()) {
+          <button
+            type="button"
+            class="btn-nuevo-figma"
+            style="background: #6b4c5b; padding: 8px 20px; font-size: 14px; cursor: pointer; color: #ffffff; border: none; border-radius: 6px; font-weight: 600;"
+            (click)="abrirModalNuevaAsignatura()"
+          >
+            + Cargar Primera Asignatura
+          </button>
+        }
       </div>
     } @else if (asignaturasFiltradas().length === 0) {
       <div class="tabla-figma-wrapper" style="padding: 32px; text-align: center; color: var(--color-text-muted);">
@@ -565,7 +573,7 @@
           }
         </div>
 
-        @if (!planActivo() && !loading()) {
+        @if (!planActivo() && !loading() && puedeDesignarDocente()) {
           <div class="plan-header-right">
             <button
               type="button"
@@ -599,17 +607,19 @@
           <div class="progreso-bar-fill" [style.width.%]="porcentajeProgramas()"></div>
         </div>
 
-        <button
-          type="button"
-          class="btn-validar-84"
-          [disabled]="asignaturas().length === 0 || programasCargadosCount() < asignaturas().length"
-          [style.opacity]="asignaturas().length === 0 || programasCargadosCount() < asignaturas().length ? '0.6' : '1'"
-          [style.cursor]="asignaturas().length === 0 || programasCargadosCount() < asignaturas().length ? 'not-allowed' : 'pointer'"
-          [title]="asignaturas().length === 0 ? 'Primero debe cargar las asignaturas del plan de estudios (FT-001)' : (programasCargadosCount() < asignaturas().length ? 'Debe cargar los programas analíticos de todas las asignaturas antes de completar la actividad' : 'Validar y Completar Actividad 8.4')"
-          (click)="validarYCompletar84()"
-        >
-          Validar y Completar Actividad 8.4
-        </button>
+        @if (puedeDesignarDocente()) {
+          <button
+            type="button"
+            class="btn-validar-84"
+            [disabled]="asignaturas().length === 0 || programasCargadosCount() < asignaturas().length"
+            [style.opacity]="asignaturas().length === 0 || programasCargadosCount() < asignaturas().length ? '0.6' : '1'"
+            [style.cursor]="asignaturas().length === 0 || programasCargadosCount() < asignaturas().length ? 'not-allowed' : 'pointer'"
+            [title]="asignaturas().length === 0 ? 'Primero debe cargar las asignaturas del plan de estudios (FT-001)' : (programasCargadosCount() < asignaturas().length ? 'Debe cargar los programas analíticos de todas las asignaturas antes de completar la actividad' : 'Validar y Completar Actividad 8.4')"
+            (click)="validarYCompletar84()"
+          >
+            Validar y Completar Actividad 8.4
+          </button>
+        }
       </div>
     </div>
 

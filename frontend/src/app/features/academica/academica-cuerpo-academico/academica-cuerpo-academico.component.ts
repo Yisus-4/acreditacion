@@ -30,12 +30,14 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
         <div class="alert success alert-floating"><span>{{ successMessage() }}</span><button type="button" (click)="successMessage.set(null)">✕</button></div>
       }
 
-      <div class="info-banner">
-        <span>
-          <strong>Fuente única de designaciones:</strong> Los múltiples cargos (tope 50 hs/sem), la distribución en 6 actividades y las asignaturas diferenciando <em>Clases</em> vs. <em>Solo exámenes finales</em> se gestionan en <strong>Solicitudes de Designación</strong>.
-        </span>
-        <a routerLink="/designaciones" class="btn-sec">Ir a Solicitudes de Designación →</a>
-      </div>
+      @if (canAccessDesignaciones()) {
+        <div class="info-banner">
+          <span>
+            <strong>Fuente única de designaciones:</strong> Los múltiples cargos (tope 50 hs/sem), la distribución en 6 actividades y las asignaturas diferenciando <em>Clases</em> vs. <em>Solo exámenes finales</em> se gestionan en <strong>Solicitudes de Designación</strong>.
+          </span>
+          <a routerLink="/designaciones" class="btn-sec">Ir a Solicitudes de Designación →</a>
+        </div>
+      }
 
       <section class="panel">
         <div class="bar">
@@ -136,9 +138,13 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                   </span>
                 </td>
                 <td>
-                  <button type="button" class="btn-link" (click)="abrirHistorialDocente(d)">
-                    Ver historial
-                  </button>
+                  @if (canAccessDesignaciones()) {
+                    <button type="button" class="btn-link" (click)="abrirHistorialDocente(d)">
+                      Ver historial
+                    </button>
+                  } @else {
+                    <span class="sub">—</span>
+                  }
                 </td>
                 @if (canEdit()) {
                   <td class="acciones">
@@ -380,6 +386,17 @@ export class AcademicaCuerpoAcademicoComponent implements OnInit {
 
   readonly canEdit = computed(() =>
     this.auth.hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_DEPARTAMENTO')
+  );
+
+  readonly canAccessDesignaciones = computed(() =>
+    this.auth.hasAnyRole(
+      'AEA',
+      'SECRETARIA_ACADEMICA',
+      'DIRECTOR_DEPARTAMENTO',
+      'CONSULTA_INSTITUCIONAL',
+      'DIRECTOR_ESCUELA',
+      'DIRECTOR_CARRERA'
+    )
   );
 
   readonly esDirectorDeptoRestringido = computed(() => {

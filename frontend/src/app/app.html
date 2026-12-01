@@ -15,11 +15,13 @@
 
       <!-- Derecha: Notificaciones + Usuario ▾ -->
       <div class="header-actions">
-        <!-- Notificaciones -->
-        <div class="notificaciones-wrapper">
-          <app-notificaciones-campana />
-          <span class="notificaciones-label">Notificaciones</span>
-        </div>
+        <!-- Notificaciones (solo AEA) -->
+        @if (user()?.roleCodes?.includes('AEA')) {
+          <div class="notificaciones-wrapper">
+            <app-notificaciones-campana />
+            <span class="notificaciones-label">Notificaciones</span>
+          </div>
+        }
 
         <!-- Usuario con dropdown -->
         <div class="user-menu-wrapper">
@@ -51,9 +53,17 @@
                 <span>Inicio / Tablero</span>
               </a>
 
-              <a routerLink="/autoevaluacion" class="user-panel-item" (click)="cerrarMenuUsuario()">
-                <span>Autoevaluación Institucional</span>
-              </a>
+              @if (puedeVerAutoevaluacion()) {
+                <a routerLink="/autoevaluacion" class="user-panel-item" (click)="cerrarMenuUsuario()">
+                  <span>Autoevaluación Institucional</span>
+                </a>
+              }
+
+              @if (puedeVerDesignaciones()) {
+                <a routerLink="/designaciones" class="user-panel-item" (click)="cerrarMenuUsuario()">
+                  <span>Designación y Asignación Docente</span>
+                </a>
+              }
 
               @if (user()?.roleCodes?.includes('AEA')) {
                 <a routerLink="/admin/users" class="user-panel-item" (click)="cerrarMenuUsuario()">

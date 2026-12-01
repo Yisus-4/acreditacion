@@ -47,9 +47,11 @@
       <span class="stats-count-figma">
         {{ filteredCarreras().length }} {{ filteredCarreras().length === 1 ? 'carrera' : 'carreras' }}
       </span>
-      <button class="btn-nuevo-figma" type="button" (click)="toggleForm()">
-        + Nueva carrera
-      </button>
+      @if (canManage()) {
+        <button class="btn-nuevo-figma" type="button" (click)="toggleForm()">
+          + Nueva carrera
+        </button>
+      }
     </div>
   </div>
 
@@ -72,7 +74,9 @@
             <th>Escuela</th>
             <th style="width: 140px;">Modalidad</th>
             <th style="width: 100px;">Estado</th>
-            <th class="col-acciones" style="width: 180px;">Acciones</th>
+            @if (canManage()) {
+              <th class="col-acciones" style="width: 180px;">Acciones</th>
+            }
           </tr>
         </thead>
         <tbody>
@@ -98,32 +102,34 @@
                   {{ c.activo ? 'Activa' : 'Inactiva' }}
                 </span>
               </td>
-              <td class="col-acciones">
-                <button
-                  class="btn-accion-icono"
-                  type="button"
-                  (click)="iniciarEdicion(c)"
-                  title="Editar carrera"
-                >
-                  Editar
-                </button>
-                <button
-                  class="btn-accion-icono"
-                  type="button"
-                  (click)="cambiarEstado(c)"
-                  [title]="c.activo ? 'Desactivar carrera' : 'Activar carrera'"
-                >
-                  {{ c.activo ? 'Desactivar' : 'Activar' }}
-                </button>
-                <button
-                  class="btn-accion-icono btn-peligro"
-                  type="button"
-                  (click)="eliminar(c)"
-                  title="Eliminar carrera"
-                >
-                  ✕
-                </button>
-              </td>
+              @if (canManage()) {
+                <td class="col-acciones">
+                  <button
+                    class="btn-accion-icono"
+                    type="button"
+                    (click)="iniciarEdicion(c)"
+                    title="Editar carrera"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    class="btn-accion-icono"
+                    type="button"
+                    (click)="cambiarEstado(c)"
+                    [title]="c.activo ? 'Desactivar carrera' : 'Activar carrera'"
+                  >
+                    {{ c.activo ? 'Desactivar' : 'Activar' }}
+                  </button>
+                  <button
+                    class="btn-accion-icono btn-peligro"
+                    type="button"
+                    (click)="eliminar(c)"
+                    title="Eliminar carrera"
+                  >
+                    ✕
+                  </button>
+                </td>
+              }
             </tr>
           }
         </tbody>
@@ -132,7 +138,7 @@
   }
 
   <!-- Panel Lateral Deslizante (Drawer) Figma Frame 8:201 -->
-  @if (showForm()) {
+  @if (showForm() && canManage()) {
     <div class="drawer-backdrop" (click)="cancelarFormulario()"></div>
 
     <aside class="drawer-panel-figma" role="dialog" aria-modal="true" style="width: 480px;">

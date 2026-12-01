@@ -31,7 +31,6 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/sedes-localizaciones")
-@PreAuthorize("hasRole('AEA')")
 public class SedeLocalizacionController {
 
     private final RegistrarSedeLocalizacionUseCase registrarSedeLocalizacionUseCase;
@@ -53,6 +52,7 @@ public class SedeLocalizacionController {
     }
 
     @GetMapping
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<SedeLocalizacionResponse>> listar(
             @RequestParam(required = false) UUID institucionId
     ) {
@@ -68,6 +68,7 @@ public class SedeLocalizacionController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<SedeLocalizacionResponse> registrar(
             @RequestBody RegistrarSedeLocalizacionRequest request
     ) {
@@ -90,6 +91,7 @@ public class SedeLocalizacionController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<SedeLocalizacionResponse> actualizar(
             @PathVariable UUID id,
             @RequestBody ActualizarSedeLocalizacionRequest request
@@ -113,6 +115,7 @@ public class SedeLocalizacionController {
     }
 
     @PatchMapping("/{id}/estado")
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<SedeLocalizacionResponse> cambiarEstado(
             @PathVariable UUID id,
             @RequestBody CambiarEstadoRequest request
@@ -122,6 +125,7 @@ public class SedeLocalizacionController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<Void> eliminar(@PathVariable UUID id) {
         eliminarSedeLocalizacionUseCase.eliminar(id);
         return ResponseEntity.noContent().build();

@@ -66,7 +66,7 @@ public class NormativaController {
     }
 
     @PostMapping({"/api/v1/procesos/{procesoId}/normativa", "/api/convocatorias/{procesoId}/normativa"})
-    @PreAuthorize("@normativaSecurity.canAccess(authentication, #procesoId)")
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<NormativaDetalleResponse> solicitarNormativa(
             @PathVariable UUID procesoId,
             @RequestBody(required = false) SolicitarNormativaRequest request

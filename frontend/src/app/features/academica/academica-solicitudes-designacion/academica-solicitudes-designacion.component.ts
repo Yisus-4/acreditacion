@@ -315,7 +315,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
                   } @else if (detalle.designaciones.length === 0) {
                     <div class="empty-box">
                       <p>Esta solicitud aún no tiene designaciones docentes cargadas.</p>
-                      @if (canManage() && detalle.editable) {
+                      @if (puedeEditarSolicitud(detalle)) {
                         <button type="button" class="btn-pri" (click)="abrirModalDesignacion(null)">
                           + Agregar primera designación
                         </button>

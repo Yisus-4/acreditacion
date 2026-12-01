@@ -149,9 +149,9 @@ interface AreaDraft {
                 </td>
                 <td class="acciones">
                   <button type="button" class="btn-sec" (click)="abrirDetalle(e.id)">
-                    {{ canManage() && e.editable ? 'Editar' : 'Ver detalle' }}
+                    {{ canManageEstandar(e) && e.editable ? 'Editar' : 'Ver detalle' }}
                   </button>
-                  @if (canManage()) {
+                  @if (canManageEstandar(e)) {
                     <button type="button" class="btn-xs" (click)="crearNuevaVersion(e)" [disabled]="procesando()">
                       Crear nueva versión
                     </button>
@@ -583,17 +583,25 @@ export class AcademicaEstandaresComponent implements OnInit {
   readonly soloLectura = signal(false);
 
   readonly canManage = computed(() =>
-    this.auth.hasAnyRole('AEA', 'DIRECTOR_ESCUELA')
+    this.auth.hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA')
   );
 
   readonly carrerasGestionables = computed(() => {
     const all = this.carreras();
-    if (this.auth.hasRole('AEA')) return all;
+    if (this.auth.hasAnyRole('AEA', 'SECRETARIA_ACADEMICA')) return all;
     const uaId = this.auth.currentSession?.user?.unidadAcademicaId;
-    if (!uaId) return all;
-    const filtradas = all.filter((c) => c.unidadAcademicaId === uaId);
-    return filtradas.length > 0 ? filtradas : all;
+    if (!uaId) return [];
+    return all.filter((c) => c.unidadAcademicaId === uaId);
   });
+
+  canManageEstandar(estandar: EstandarResumen): boolean {
+    if (this.auth.hasAnyRole('AEA', 'SECRETARIA_ACADEMICA')) return true;
+    if (!this.auth.hasRole('DIRECTOR_ESCUELA')) return false;
+    const uaId = this.auth.currentSession?.user?.unidadAcademicaId;
+    if (!uaId) return false;
+    const carrera = this.carreras().find((c) => c.id === estandar.carreraId);
+    return carrera?.unidadAcademicaId === uaId;
+  }
 
   // Editor draft fields
   draftCarreraId = '';

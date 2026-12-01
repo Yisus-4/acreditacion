@@ -68,6 +68,9 @@ export class NormativaDetalleComponent implements OnInit, OnChanges {
   });
 
   readonly puedeEditarBorradores = computed(() => {
+    if (!this.auth.hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA')) {
+      return false;
+    }
     const d = this.detalle();
     if (!d) return true;
     const estadosEditables = ['SOLICITADA', 'EN_CARGA_BORRADOR', 'OBSERVADA', 'PENDIENTE_SOLICITUD'];

@@ -128,7 +128,7 @@ public class ProgramaAnaliticoController {
     }
 
     @PostMapping("/proceso/{procesoId}/inicializar")
-    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION', 'DOCENTE') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION')")
     @Transactional
     public ResponseEntity<List<ProgramaAnaliticoAsignaturaDto>> inicializarDesdePlan(@PathVariable UUID procesoId) {
         ProcesoAcreditacionJpaEntity proceso = procesoRepository.findById(procesoId)
@@ -170,7 +170,7 @@ public class ProgramaAnaliticoController {
     }
 
     @PostMapping(value = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION', 'DOCENTE') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION', 'DOCENTE')")
     @Transactional
     public ResponseEntity<ProgramaAnaliticoAsignaturaDto> subirPrograma(
             @RequestParam("archivo") MultipartFile archivo,
@@ -260,7 +260,7 @@ public class ProgramaAnaliticoController {
     }
 
     @PostMapping(value = "/proceso/{procesoId}/cargar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION', 'DOCENTE') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION', 'DOCENTE')")
     @Transactional
     public ResponseEntity<ProgramaAnaliticoAsignaturaDto> cargarPrograma(
             @PathVariable UUID procesoId,
@@ -276,6 +276,7 @@ public class ProgramaAnaliticoController {
 
         Optional<ProgramaAnaliticoAsignaturaJpaEntity> progOpt = programaRepository.findByProcesoIdAndNombreAsignatura(procesoId, nombreAsignatura.trim());
         ProgramaAnaliticoAsignaturaJpaEntity entity = progOpt.orElseGet(ProgramaAnaliticoAsignaturaJpaEntity::new);
+        validarPermisoDocenteDesignado(entity);
 
         Instant now = Instant.now();
         if (entity.getId() == null) {
@@ -333,7 +334,7 @@ public class ProgramaAnaliticoController {
     }
 
     @PostMapping("/validar-completar-8-4")
-    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION', 'DOCENTE') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION')")
     @Transactional
     public ResponseEntity<Map<String, Object>> validarYCompletar84(
             @RequestParam(required = false) UUID procesoId,
@@ -421,7 +422,7 @@ public class ProgramaAnaliticoController {
     }
 
     @PostMapping("/proceso/{procesoId}/completar-actividad-8-4")
-    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_CARRERA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION', 'DOCENTE') or hasAuthority('CONVOCATORIA_MANAGE')")
+    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA', 'COMISION_AUTOEVALUACION')")
     @Transactional
     public ResponseEntity<Map<String, Object>> completarActividad84(@PathVariable UUID procesoId) {
         long total = programaRepository.countByProcesoId(procesoId);
@@ -457,7 +458,7 @@ public class ProgramaAnaliticoController {
     }
 
     @GetMapping("/docentes-disponibles")
-    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_CARRERA', 'DIRECTOR_ESCUELA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION')")
+    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_CARRERA', 'DIRECTOR_ESCUELA', 'COMISION_AUTOEVALUACION')")
     public ResponseEntity<List<Map<String, Object>>> listarDocentesDisponibles() {
         if (userRepository == null) {
             return ResponseEntity.ok(List.of());
@@ -481,7 +482,7 @@ public class ProgramaAnaliticoController {
     }
 
     @PatchMapping("/asignatura/{asignaturaPlanId}/designar-docente")
-    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_CARRERA', 'DIRECTOR_ESCUELA', 'DIRECTOR_DEPARTAMENTO', 'COMISION_AUTOEVALUACION')")
+    @PreAuthorize("hasAnyRole('AEA', 'DIRECTOR_CARRERA', 'DIRECTOR_ESCUELA', 'COMISION_AUTOEVALUACION')")
     @Transactional
     public ResponseEntity<ProgramaAnaliticoAsignaturaDto> designarDocente(
             @PathVariable UUID asignaturaPlanId,

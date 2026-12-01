@@ -19,7 +19,7 @@
               Gestione las carreras de grado que dependen de cada escuela de la institución.
             </p>
             <a class="btn btn--primary" routerLink="/academica/carreras">
-              Administrar carreras
+              {{ canManageCarreras() ? 'Administrar carreras' : 'Consultar carreras' }}
             </a>
           </div>
         </div>
@@ -34,7 +34,7 @@
               Configure la plantilla normativa vigente por carrera para los criterios de Sección 2.2 (competencias, ejes o bloques) y Sección 3 (carga horaria) que heredan los planes de estudio.
             </p>
             <a class="btn btn--primary" routerLink="/academica/estandares">
-              Administrar estándares
+              {{ canManageEstandares() ? 'Administrar estándares' : 'Consultar estándares' }}
             </a>
           </div>
         </div>
@@ -49,7 +49,7 @@
               Administre los planes de estudio por carrera (vigente / no vigente), carga horaria semanal y total, y las 3 situaciones curriculares de cada asignatura (Activa, Solo exámenes finales o Inactiva).
             </p>
             <a class="btn btn--primary" routerLink="/academica/planes">
-              Administrar planes y actividades curriculares
+              {{ canManagePlanes() ? 'Administrar planes y actividades curriculares' : 'Consultar planes y actividades curriculares' }}
             </a>
           </div>
         </div>
@@ -64,7 +64,7 @@
               Administre los Departamentos Académicos, cargos docentes, dedicaciones horarias (40/20/10 hs), tipos de designación y períodos académicos.
             </p>
             <a class="btn btn--primary" routerLink="/academica/departamentos-parametros">
-              Administrar departamentos y parámetros
+              {{ canManageParametros() ? 'Administrar departamentos y parámetros' : 'Consultar departamentos y parámetros' }}
             </a>
           </div>
         </div>
@@ -79,7 +79,7 @@
               Gestione el padrón institucional de docentes por Departamento Académico (legajo, referencia SIU-Mapuche y datos personales).
             </p>
             <a class="btn btn--primary" routerLink="/academica/cuerpo-academico">
-              Administrar cuerpo académico
+              {{ canManageCuerpoAcademico() ? 'Administrar cuerpo académico' : 'Consultar cuerpo académico' }}
             </a>
           </div>
         </div>
