@@ -34,7 +34,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
         <span>
           <strong>Fuente única de designaciones:</strong> Los múltiples cargos (tope 50 hs/sem), la distribución en 6 actividades y las asignaturas diferenciando <em>Clases</em> vs. <em>Solo exámenes finales</em> se gestionan en <strong>Solicitudes de Designación</strong>.
         </span>
-        <a routerLink="/academica/solicitudes-designacion" class="btn-sec">Ir a Solicitudes de Designación →</a>
+        <a routerLink="/designaciones" class="btn-sec">Ir a Solicitudes de Designación →</a>
       </div>
 
       <section class="panel">
@@ -290,7 +290,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
             }
 
             <div class="m-actions">
-              <a routerLink="/academica/solicitudes-designacion" class="btn-pri" style="text-decoration: none;" (click)="docenteHistorial.set(null)">
+              <a routerLink="/designaciones" class="btn-pri" style="text-decoration: none;" (click)="docenteHistorial.set(null)">
                 Gestionar en Solicitudes de Designación →
               </a>
               <button type="button" class="btn-sec" (click)="docenteHistorial.set(null)">Cerrar</button>

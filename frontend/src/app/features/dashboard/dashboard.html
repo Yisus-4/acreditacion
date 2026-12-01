@@ -38,14 +38,14 @@
       }
     </section>
 
-    <!-- Fila 1: Actividades de Acreditación -->
+    <!-- Fila 1: Actividades de Acreditación y Gestión Docente -->
     <section class="inicio-section">
-      <h2 class="section-title">Actividades de Acreditación</h2>
+      <h2 class="section-title">Actividades de Acreditación y Gestión Docente</h2>
       <div class="modulos-grid">
         <a class="modulo-card" routerLink="/acreditacion/convocatorias">
           <h3 class="modulo-title">Convocatorias y Plan de Trabajo</h3>
           <p class="modulo-desc">
-            Apertura formal de convocatorias CONEAU, formalización, normativa, cronograma y Comisión de Autoevaluación.
+            Apertura formal de convocatorias, formalización, normativa, cronograma y Comisión de Autoevaluación.
           </p>
           <span class="btn-link-action">Acceder &rarr;</span>
         </a>
@@ -53,10 +53,20 @@
         <a class="modulo-card" routerLink="/autoevaluacion">
           <h3 class="modulo-title">Autoevaluación Institucional</h3>
           <p class="modulo-desc">
-            Gestión de dimensiones, infraestructura (RG-005), estructura curricular, programas analíticos y estándares.
+            Gestión de dimensiones, infraestructura, estructura curricular, programas analíticos y estándares.
           </p>
           <span class="btn-link-action">Acceder &rarr;</span>
         </a>
+
+        @if (canAccessDesignaciones) {
+          <a class="modulo-card" routerLink="/designaciones">
+            <h3 class="modulo-title">Designación y Asignación Docente</h3>
+            <p class="modulo-desc">
+              Solicitudes anuales y extraordinarias por período académico, carga horaria de actividades, asignaturas y reportes.
+            </p>
+            <span class="btn-link-action">Acceder &rarr;</span>
+          </a>
+        }
       </div>
     </section>
 

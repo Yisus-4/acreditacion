@@ -166,8 +166,8 @@ export const routes: Routes = [
       ).then((m) => m.AcademicaCuerpoAcademicoComponent),
   },
   {
-    path: 'academica/solicitudes-designacion',
-    title: 'Solicitudes de Designación Docente — Gestión Académica UNdeC',
+    path: 'designaciones',
+    title: 'Designación y Asignación Docente — Sistema de Acreditación UNdeC',
     canActivate: [authGuard],
     loadComponent: () =>
       import(
@@ -175,13 +175,19 @@ export const routes: Routes = [
       ).then((m) => m.AcademicaSolicitudesDesignacionComponent),
   },
   {
+    path: 'academica/solicitudes-designacion',
+    redirectTo: 'designaciones',
+    pathMatch: 'full',
+  },
+  {
     path: 'academica/reportes-designacion',
-    title: 'Reportes y Comparador de Designaciones — Gestión Académica UNdeC',
+    title: 'Reportes y Comparador de Designaciones — Sistema de Acreditación UNdeC',
     canActivate: [authGuard],
+    data: { initialTab: 'REPORTES' },
     loadComponent: () =>
       import(
-        './features/academica/academica-reportes-designacion/academica-reportes-designacion.component'
-      ).then((m) => m.AcademicaReportesDesignacionComponent),
+        './features/academica/academica-solicitudes-designacion/academica-solicitudes-designacion.component'
+      ).then((m) => m.AcademicaSolicitudesDesignacionComponent),
   },
   {
     path: 'admin/convenios',

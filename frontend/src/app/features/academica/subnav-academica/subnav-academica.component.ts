@@ -36,12 +36,6 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <a routerLink="/academica/cuerpo-academico" routerLinkActive="active" class="subnav-tab">
           Cuerpo Académico Troncal
         </a>
-        <a routerLink="/academica/solicitudes-designacion" routerLinkActive="active" class="subnav-tab">
-          Solicitudes de Designación
-        </a>
-        <a routerLink="/academica/reportes-designacion" routerLinkActive="active" class="subnav-tab">
-          Reportes y Comparador
-        </a>
       </nav>
     </header>
   `,

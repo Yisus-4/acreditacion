@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Auth } from '../../../core/auth/auth';
@@ -26,8 +26,10 @@ type TabReporte = 'CONSULTA' | 'COMPARADOR';
   standalone: true,
   imports: [CommonModule, FormsModule, SubnavAcademicaComponent],
   template: `
-    <div class="acad-wrap">
-      <app-subnav-academica seccionActual="Reportes y Comparador"></app-subnav-academica>
+    <div [class.acad-wrap]="!embedded()">
+      @if (!embedded()) {
+        <app-subnav-academica seccionActual="Reportes y Comparador"></app-subnav-academica>
+      }
 
       @if (errorMessage()) {
         <div class="alert error">
@@ -310,49 +312,54 @@ type TabReporte = 'CONSULTA' | 'COMPARADOR';
     </div>
   `,
   styles: [`
-    .acad-wrap { max-width: 1340px; margin: 0 auto; padding: 20px 24px 48px; }
-    .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; }
-    .alert { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 14px; }
+    .acad-wrap { max-width: 1280px; margin: 0 auto; padding: 24px 24px 48px; }
+    .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px 22px; }
+    .alert { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; border-radius: 6px; margin-bottom: 14px; font-size: 13px; }
     .alert.error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
     .alert button { background: none; border: none; cursor: pointer; font-weight: 700; color: inherit; }
-    .inner-tabs { display: flex; gap: 8px; border-bottom: 1px solid #e5e7eb; margin-bottom: 16px; }
-    .itab { background: none; border: none; padding: 8px 14px; font-size: 14px; font-weight: 600; color: #5a4a53; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-    .itab.on { color: #6b4c5b; border-bottom-color: #e5b115; }
-    .filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-bottom: 18px; align-items: end; }
+    .inner-tabs { display: flex; gap: 24px; border-bottom: 1px solid #e5e7eb; margin-bottom: 18px; }
+    .itab { background: none; border: none; padding: 8px 0 10px; font-size: 14px; font-weight: 500; color: #5a4a53; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+    .itab:hover { color: #1f1a1d; }
+    .itab.on { color: #6a4d5a; font-weight: 600; border-bottom-color: #e5b115; }
+    .filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 18px; align-items: end; }
     .filters-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: #5a4a53; }
-    .filters-grid select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; }
+    .filters-grid select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; background: #fff; color: #1f1a1d; }
     .comp-btn-wrap { display: flex; align-items: flex-end; }
-    .btn-pri { background: #6b4c5b; color: #fff; border: none; border-radius: 8px; padding: 9px 16px; font-weight: 600; font-size: 14px; cursor: pointer; }
+    .btn-pri { background: #6a4d5a; color: #fff; border: none; border-radius: 6px; padding: 9px 16px; font-weight: 600; font-size: 13px; cursor: pointer; }
+    .btn-pri:hover:not(:disabled) { background: #563c49; }
     .btn-pri:disabled { opacity: .55; cursor: not-allowed; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-bottom: 14px; }
-    .kpi-card { background: #faf8f9; border: 1px solid #e5e7eb; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
-    .kpi-card--warn { background: #fffbeb; border-color: #fcd34d; }
-    .kpi-label { font-size: 12px; color: #5a4a53; }
-    .kpi-val { font-size: 18px; color: #1f1a1d; }
-    .act-strip { display: flex; flex-wrap: wrap; gap: 14px; background: #f8f5f7; border-radius: 8px; padding: 10px 14px; font-size: 13px; color: #3f2b35; margin-bottom: 16px; }
-    .breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 16px; }
-    .bd-box { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px 14px; }
-    .bd-box h4 { margin: 0 0 8px; font-size: 14px; color: #4a3741; }
-    .bd-row { display: flex; justify-content: space-between; font-size: 13px; padding: 4px 0; border-bottom: 1px solid #f3f4f6; }
-    .table-wrap { overflow-x: auto; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .kpi-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+    .kpi-card--warn { border-top: 3px solid #e5b115; }
+    .kpi-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; color: #5a4a53; }
+    .kpi-val { font-size: 20px; font-weight: 700; color: #1f1a1d; }
+    .act-strip { display: flex; flex-wrap: wrap; gap: 16px; background: #f5f5f6; border: 1px solid #e5e7eb; border-radius: 6px; padding: 10px 14px; font-size: 13px; color: #1f1a1d; margin-bottom: 16px; }
+    .breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .bd-box { border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px 16px; background: #fff; }
+    .bd-box h4 { margin: 0 0 10px; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em; color: #5a4a53; }
+    .bd-row { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px solid #f3f4f6; color: #1f1a1d; }
+    .table-wrap { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 6px; }
     .tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .tabla th { text-align: left; padding: 10px 12px; background: #f8f5f7; border-bottom: 1px solid #e5e7eb; color: #4a3741; }
-    .tabla td { padding: 10px 12px; border-bottom: 1px solid #f1f1f4; vertical-align: top; }
-    .sub { font-size: 12px; color: #6b7280; margin-top: 2px; }
+    .tabla th { text-align: left; padding: 10px 12px; background: #f5f5f6; border-bottom: 1px solid #e5e7eb; color: #5a4a53; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; }
+    .tabla td { padding: 11px 12px; border-bottom: 1px solid #e5e7eb; vertical-align: top; color: #1f1a1d; }
+    .tabla tbody tr:last-child td { border-bottom: none; }
+    .sub { font-size: 12px; color: #5a4a53; margin-top: 2px; }
     .asig-line { font-size: 12px; margin-bottom: 4px; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
-    .badge.warn { background: #fef3c7; color: #92400e; }
-    .badge.clases { background: #dbeafe; color: #1e40af; }
-    .badge.finales { background: #fef3c7; color: #92400e; }
-    .badge.comp-alta { background: #d1fae5; color: #065f46; }
-    .badge.comp-baja { background: #fee2e2; color: #991b1b; }
-    .badge.comp-modificado { background: #fef3c7; color: #92400e; }
-    .badge.comp-sin_cambios { background: #f3f4f6; color: #4b5563; }
-    .muted, .empty { color: #6b7280; text-align: center; padding: 18px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; border: 1px solid transparent; }
+    .badge.warn { background: #fdf8e7; color: #854d0e; border-color: #e5b115; }
+    .badge.clases { background: #f5f0f2; color: #6a4d5a; border-color: #d9ccd2; }
+    .badge.finales { background: #fdf8e7; color: #854d0e; border-color: #e5b115; }
+    .badge.comp-alta { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+    .badge.comp-baja { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+    .badge.comp-modificado { background: #fdf8e7; color: #854d0e; border-color: #e5b115; }
+    .badge.comp-sin_cambios { background: #f5f5f6; color: #5a4a53; border-color: #d1d5db; }
+    .muted, .empty { color: #5a4a53; text-align: center; padding: 20px; font-size: 13px; }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AcademicaReportesDesignacionComponent implements OnInit {
+  readonly embedded = input<boolean>(false);
+
   private readonly auth = inject(Auth);
   private readonly destroyRef = inject(DestroyRef);
   private readonly parametrosService = inject(DesignacionParametrosService);

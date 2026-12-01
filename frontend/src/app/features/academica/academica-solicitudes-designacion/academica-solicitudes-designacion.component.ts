@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
 import {
   CargoDocente,
@@ -28,19 +29,17 @@ import {
   DatosCentralesService,
   PlanEstudioMaestro,
 } from '../../../core/services/datos-centrales.service';
-import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.component';
+import { AcademicaReportesDesignacionComponent } from '../academica-reportes-designacion/academica-reportes-designacion.component';
 
-type TabDetalle = 'DESIGNACIONES' | 'CONSOLIDADO' | 'HISTORIAL';
+type TabDetalle = 'DESIGNACIONES' | 'CONSOLIDADO' | 'REPORTES' | 'HISTORIAL';
 type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
 
 @Component({
   selector: 'app-academica-solicitudes-designacion',
   standalone: true,
-  imports: [CommonModule, FormsModule, SubnavAcademicaComponent],
+  imports: [CommonModule, FormsModule, RouterLink, AcademicaReportesDesignacionComponent],
   template: `
-    <div class="acad-wrap">
-      <app-subnav-academica seccionActual="Solicitudes de Designación"></app-subnav-academica>
-
+    <div class="desig-page">
       @if (errorMessage()) {
         <div class="alert error alert-floating">
           <span>{{ errorMessage() }}</span>
@@ -54,404 +53,502 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
         </div>
       }
 
-      <!-- Barra de filtros y creación -->
-      <section class="panel">
-        <div class="filters-bar">
-          <div class="filter-group">
-            <label for="filtro-periodo">Período Académico</label>
-            <select
-              id="filtro-periodo"
-              [ngModel]="filtroPeriodoId()"
-              (ngModelChange)="filtroPeriodoId.set($event); cargarSolicitudes()"
-            >
-              <option value="">Todos los períodos</option>
-              @for (p of periodos(); track p.id) {
-                <option [value]="p.id">{{ p.denominacion }} ({{ p.codigo }})</option>
-              }
-            </select>
-          </div>
+      <!-- Encabezado institucional sobre blanco -->
+      <header class="module-header-strip">
+        <div class="module-header-inner">
+          <nav class="breadcrumb-nav" aria-label="Ruta de navegación">
+            <a routerLink="/dashboard" class="breadcrumb-link">Inicio</a>
+            <span class="breadcrumb-sep">/</span>
+            <span class="breadcrumb-current">Designación y Asignación Docente</span>
+          </nav>
 
-          <div class="filter-group">
-            <label for="filtro-depto">Departamento Académico</label>
-            <select
-              id="filtro-depto"
-              [ngModel]="filtroDepartamentoId()"
-              (ngModelChange)="filtroDepartamentoId.set($event); cargarSolicitudes()"
-              [disabled]="esSoloDirectorDepto()"
-            >
-              @if (!esSoloDirectorDepto()) {
-                <option value="">Todos los departamentos</option>
-              }
-              @for (d of departamentos(); track d.id) {
-                <option [value]="d.id">{{ d.denominacion }} ({{ d.codigo }})</option>
-              }
-            </select>
-          </div>
-
-          <div class="filter-actions">
-            @if (canManage()) {
-              <button type="button" class="btn-pri" (click)="abrirModalNuevaSolicitud()">
-                + Nueva Solicitud
-              </button>
-            }
-          </div>
-        </div>
-
-        <!-- Listado de solicitudes -->
-        @if (cargandoLista()) {
-          <p class="muted">Cargando solicitudes de designación...</p>
-        } @else if (solicitudes().length === 0) {
-          <div class="empty-box">
-            <p>No hay solicitudes de designación registradas para los filtros seleccionados.</p>
-            @if (canManage()) {
-              <button type="button" class="btn-pri" (click)="abrirModalNuevaSolicitud()">
-                Crear primera solicitud
-              </button>
-            }
-          </div>
-        } @else {
-          <div class="solicitudes-grid">
-            @for (sol of solicitudes(); track sol.id) {
-              <button
-                type="button"
-                class="sol-card"
-                [class.selected]="solicitudSeleccionada()?.id === sol.id"
-                (click)="seleccionarSolicitud(sol.id)"
-              >
-                <div class="sol-card__top">
-                  <span class="badge badge--tipo">{{ sol.tipoSolicitud }}</span>
-                  <span class="badge" [class]="'badge--estado-' + sol.estado.toLowerCase()">
-                    {{ etiquetaEstado(sol.estado) }}
-                  </span>
-                </div>
-                <strong class="sol-card__depto">{{ sol.departamentoDenominacion }}</strong>
-                <span class="sol-card__periodo">{{ sol.periodoDenominacion }} · {{ sol.periodoAnio }}</span>
-                <div class="sol-card__meta">
-                  <span>{{ sol.cantidadDesignaciones }} designación(es) activa(s)</span>
-                  @if (sol.cantidadConAlertaHoras > 0) {
-                    <span class="badge badge--warn">
-                      ⚠ {{ sol.cantidadConAlertaHoras }} con hs sin distribuir
-                    </span>
-                  }
-                </div>
-              </button>
-            }
-          </div>
-        }
-      </section>
-
-      <!-- Detalle de solicitud seleccionada -->
-      @if (solicitudSeleccionada(); as detalle) {
-        <section class="panel detail-panel">
-          <header class="detail-header">
-            <div>
-              <div class="detail-badges">
-                <span class="badge badge--tipo">{{ detalle.tipoSolicitud }}</span>
-                <span class="badge" [class]="'badge--estado-' + detalle.estado.toLowerCase()">
-                  {{ etiquetaEstado(detalle.estado) }}
-                </span>
-                @if (detalle.solicitudOrigenId) {
-                  <span class="badge badge--origen" title="Generada o vinculada a solicitud anterior">
-                    ⇄ Con solicitud base vinculada
-                  </span>
-                }
-                @if (!detalle.editable) {
-                  <span class="badge badge--muted">Solo lectura</span>
-                }
-              </div>
-              <h2 class="detail-title">
-                {{ detalle.departamentoDenominacion }} — {{ detalle.periodoDenominacion }}
-              </h2>
-              @if (detalle.observacionesDepartamento) {
-                <p class="sub-desc">{{ detalle.observacionesDepartamento }}</p>
-              }
+          <div class="header-title-row">
+            <div class="header-title-block">
+              <h1 class="module-title">Designación y Asignación Docente</h1>
+              <p class="module-subtitle">{{ subtituloContexto() }}</p>
             </div>
 
-            <div class="detail-actions">
-              <button type="button" class="btn-sec" [disabled]="exportando()" (click)="exportarPdf(detalle)">
-                PDF
-              </button>
-              <button type="button" class="btn-sec" [disabled]="exportando()" (click)="exportarExcel(detalle)">
-                Excel (.xlsx)
-              </button>
-              @if (puedeEditarSolicitud(detalle)) {
-                <button type="button" class="btn-sec" (click)="abrirModalDesignacion(null)">
-                  + Agregar Cargo / Docente
+            <div class="header-actions">
+              @if (solicitudSeleccionada(); as sel) {
+                <button type="button" class="btn-sec" [disabled]="exportando()" (click)="exportarExcel(sel)">
+                  Exportar Excel
                 </button>
-                <button
-                  type="button"
-                  class="btn-pri"
-                  [disabled]="guardando()"
-                  (click)="presentarASga(detalle)"
-                >
-                  Presentar a SGA →
+                <button type="button" class="btn-sec" [disabled]="exportando()" (click)="exportarPdf(sel)">
+                  Emitir PDF Oficial
                 </button>
               }
-              @if (canReviewSga() && detalle.estado === 'PRESENTADA_SGA') {
-                <button
-                  type="button"
-                  class="btn-ok"
-                  [disabled]="guardando()"
-                  (click)="abrirModalRevisionSga('APROBAR')"
-                >
-                  ✓ Aprobar (SGA)
-                </button>
-                <button
-                  type="button"
-                  class="btn-warn-act"
-                  [disabled]="guardando()"
-                  (click)="abrirModalRevisionSga('OBSERVAR')"
-                >
-                  ↩ Observar / Devolver
+              @if (canManage()) {
+                <button type="button" class="btn-pri" (click)="abrirModalNuevaSolicitud()">
+                  + Nueva Solicitud
                 </button>
               }
             </div>
-          </header>
+          </div>
 
-          @if (detalle.observacionesSga) {
-            <div
-              class="sga-banner"
-              [class.sga-banner--obs]="detalle.estado === 'OBSERVADA'"
-              [class.sga-banner--neutral]="detalle.estado === 'PRESENTADA_SGA'"
-            >
-              <strong>Dictamen / Observaciones SGA:</strong> {{ detalle.observacionesSga }}
-            </div>
-          }
-
-          <!-- Sub-pestañas de Detalle -->
-          <div class="inner-tabs">
+          <nav class="module-tabs" aria-label="Secciones de Designación Docente">
             <button
               type="button"
-              class="itab"
-              [class.on]="tabDetalle() === 'DESIGNACIONES'"
+              class="mtab"
+              [class.active]="tabDetalle() === 'DESIGNACIONES'"
               (click)="tabDetalle.set('DESIGNACIONES')"
             >
-              Designaciones de esta Solicitud ({{ detalle.designaciones.length }})
+              Solicitudes del Período
             </button>
             <button
               type="button"
-              class="itab"
-              [class.on]="tabDetalle() === 'CONSOLIDADO'"
-              (click)="abrirTabConsolidado(detalle)"
+              class="mtab"
+              [class.active]="tabDetalle() === 'CONSOLIDADO'"
+              (click)="abrirTabConsolidadoActual()"
             >
-              Vista Consolidada del Período
+              Vista Consolidada
             </button>
             <button
               type="button"
-              class="itab"
-              [class.on]="tabDetalle() === 'HISTORIAL'"
+              class="mtab"
+              [class.active]="tabDetalle() === 'REPORTES'"
+              (click)="tabDetalle.set('REPORTES')"
+            >
+              Reportes y Comparador
+            </button>
+            <button
+              type="button"
+              class="mtab"
+              [class.active]="tabDetalle() === 'HISTORIAL'"
               (click)="tabDetalle.set('HISTORIAL')"
             >
-              Historial y Auditoría ({{ detalle.historialCambios.length }})
+              Historial de Cambios
+              @if (solicitudSeleccionada(); as sel) {
+                ({{ sel.historialCambios.length }})
+              }
             </button>
-          </div>
+          </nav>
+        </div>
+      </header>
 
-          @if (cargandoDetalle()) {
-            <p class="muted">Actualizando detalle...</p>
-          } @else if (tabDetalle() === 'DESIGNACIONES') {
-            @if (detalle.designaciones.length === 0) {
-              <div class="empty-box">
-                <p>Esta solicitud aún no tiene designaciones docentes cargadas.</p>
-                @if (canManage() && detalle.editable) {
-                  <button type="button" class="btn-pri" (click)="abrirModalDesignacion(null)">
-                    + Agregar primera designación
-                  </button>
+      <!-- Espacio de trabajo sobre lienzo institucional #e0e1e3 -->
+      <div class="workspace-container">
+        @if (tabDetalle() === 'REPORTES') {
+          <app-academica-reportes-designacion [embedded]="true" />
+        } @else {
+          <!-- Tira de 2 indicadores sobrios -->
+          <section class="kpi-strip" aria-label="Indicadores del período">
+            <div class="kpi-card">
+              <span class="kpi-label">DOCENTES DESIGNADOS</span>
+              <strong class="kpi-value">{{ docentesDesignadosCount() }}</strong>
+              <span class="kpi-sub">{{ cargosActivosCount() }} cargo(s) activo(s) en la solicitud</span>
+            </div>
+
+            <div class="kpi-card">
+              <span class="kpi-gold-accent" aria-hidden="true"></span>
+              <span class="kpi-label">ATENCIÓN HORARIA</span>
+              <strong class="kpi-value">{{ cargosSinDistribuirCount() }} cargo(s)</strong>
+              <span class="kpi-sub">Con horas sin distribuir</span>
+            </div>
+          </section>
+
+          @if (tabDetalle() === 'DESIGNACIONES') {
+            <!-- Vista Maestro-Detalle -->
+            <div class="master-detail-grid">
+              <!-- Columna izquierda: Solicitudes -->
+              <aside class="master-card">
+                <div class="master-header">
+                  <h2 class="card-heading">Solicitudes</h2>
+                  <select
+                    aria-label="Filtrar por período académico"
+                    class="compact-select"
+                    [ngModel]="filtroPeriodoId()"
+                    (ngModelChange)="filtroPeriodoId.set($event); cargarSolicitudes()"
+                  >
+                    <option value="">Todos los períodos</option>
+                    @for (p of periodos(); track p.id) {
+                      <option [value]="p.id">{{ p.denominacion }}</option>
+                    }
+                  </select>
+                </div>
+
+                @if (!esSoloDirectorDepto() && departamentos().length > 1) {
+                  <select
+                    aria-label="Filtrar por departamento académico"
+                    class="depto-select"
+                    [ngModel]="filtroDepartamentoId()"
+                    (ngModelChange)="filtroDepartamentoId.set($event); cargarSolicitudes()"
+                  >
+                    <option value="">Todos los departamentos</option>
+                    @for (d of departamentos(); track d.id) {
+                      <option [value]="d.id">{{ d.denominacion }} ({{ d.codigo }})</option>
+                    }
+                  </select>
                 }
-              </div>
-            } @else {
-              <div class="table-wrap">
-                <table class="tabla">
-                  <thead>
-                    <tr>
-                      <th>Docente y Tope Período</th>
-                      <th>Cargo · Dedicación · Estado</th>
-                      <th>Distribución 6 Actividades</th>
-                      <th>Asignaturas (Clases vs. Finales)</th>
-                      @if (puedeEditarSolicitud(detalle)) {
-                        <th>Acciones</th>
+
+                @if (cargandoLista()) {
+                  <p class="muted">Cargando solicitudes...</p>
+                } @else if (solicitudes().length === 0) {
+                  <div class="empty-box">
+                    <p>No hay solicitudes registradas para los filtros seleccionados.</p>
+                    @if (canManage()) {
+                      <button type="button" class="btn-pri" (click)="abrirModalNuevaSolicitud()">
+                        Crear primera solicitud
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <div class="solicitudes-list">
+                    @for (sol of solicitudes(); track sol.id) {
+                      <button
+                        type="button"
+                        class="sol-item"
+                        [class.selected]="solicitudSeleccionada()?.id === sol.id"
+                        (click)="seleccionarSolicitud(sol.id)"
+                      >
+                        <div class="sol-item__top">
+                          <strong class="sol-item__title">
+                            {{ sol.tipoSolicitud === 'ANUAL' ? 'ANUAL' : 'EXTRAORD.' }} {{ sol.periodoAnio }}
+                          </strong>
+                          <span class="badge" [class]="'badge--estado-' + sol.estado.toLowerCase()">
+                            {{ etiquetaEstado(sol.estado) }}
+                          </span>
+                        </div>
+                        <span class="sol-item__meta">{{ sol.cantidadDesignaciones }} cargo(s) activo(s)</span>
+                        <span class="sol-item__sub">
+                          {{ sol.departamentoDenominacion }}
+                          @if (sol.cantidadConAlertaHoras > 0) {
+                            · {{ sol.cantidadConAlertaHoras }} con hs pend.
+                          }
+                        </span>
+                      </button>
+                    }
+                  </div>
+                }
+              </aside>
+
+              <!-- Columna derecha: Detalle de Solicitud -->
+              <section class="detail-card">
+                @if (solicitudSeleccionada(); as detalle) {
+                  <div class="detail-top">
+                    <div class="detail-title-group">
+                      <h2 class="detail-title">
+                        Solicitud {{ detalle.tipoSolicitud }} {{ detalle.periodoAnio }}
+                      </h2>
+                      <span class="badge" [class]="'badge--estado-' + detalle.estado.toLowerCase()">
+                        {{ etiquetaEstado(detalle.estado) }}
+                      </span>
+                      @if (!detalle.editable) {
+                        <span class="badge badge--muted">Solo lectura</span>
                       }
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (item of detalle.designaciones; track item.id) {
-                      <tr [class.row-excluded]="item.estadoItem === 'EXCLUIDO'">
-                        <td>
-                          <div class="doc-name">{{ item.docenteApellido }}, {{ item.docenteNombre }}</div>
-                          <div class="doc-meta">
-                            DNI {{ item.docenteDni }}
-                            @if (item.docenteLegajo) { · Leg. {{ item.docenteLegajo }} }
-                          </div>
-                          <div class="cap-pill" [class.cap-pill--full]="item.totalHorasDocentePeriodo === 50">
-                            Acumulado activo: <strong>{{ item.totalHorasDocentePeriodo }} / 50 hs</strong>
-                          </div>
-                        </td>
+                    </div>
 
-                        <td>
-                          <div class="cargo-row">
-                            <span class="cargo-title">{{ item.cargoNombre }}</span>
-                            <span class="badge" [class]="'badge--item-' + item.estadoItem.toLowerCase()">
-                              {{ etiquetaEstadoItem(item.estadoItem) }}
-                            </span>
-                          </div>
-                          <div class="doc-meta">
-                            {{ item.dedicacionNombre }} (<strong>{{ item.horasDedicacion }} hs/sem</strong>)
-                            · {{ item.tipoDesignacionNombre }}
-                          </div>
-                          @if (item.nroDesignacionMapuche) {
-                            <div class="doc-meta">Mapuche: <code>{{ item.nroDesignacionMapuche }}</code></div>
-                          }
-                        </td>
+                    <div class="detail-actions">
+                      @if (puedeEditarSolicitud(detalle)) {
+                        <button
+                          type="button"
+                          class="btn-outline-pri"
+                          [disabled]="guardando()"
+                          (click)="presentarASga(detalle)"
+                        >
+                          Presentar a SGA
+                        </button>
+                        <button type="button" class="btn-pri" (click)="abrirModalDesignacion(null)">
+                          + Agregar Designación
+                        </button>
+                      }
+                      @if (canReviewSga() && detalle.estado === 'PRESENTADA_SGA') {
+                        <button
+                          type="button"
+                          class="btn-outline-ok"
+                          [disabled]="guardando()"
+                          (click)="abrirModalRevisionSga('APROBAR')"
+                        >
+                          Aprobar (SGA)
+                        </button>
+                        <button
+                          type="button"
+                          class="btn-outline-warn"
+                          [disabled]="guardando()"
+                          (click)="abrirModalRevisionSga('OBSERVAR')"
+                        >
+                          Observar / Devolver
+                        </button>
+                      }
+                    </div>
+                  </div>
 
-                        <td>
-                          <div class="dist-summary">
-                            <span><strong>{{ item.totalHorasDistribuidas }}</strong> / {{ item.horasDedicacion }} hs</span>
-                            @if (item.estadoItem === 'EXCLUIDO') {
-                              <span class="badge badge--muted">Excluida</span>
-                            } @else if (item.tieneAlertaHorasSinDistribuir) {
-                              <span class="badge badge--warn" title="Horas de dedicación aún no distribuidas">
-                                ⚠ Faltan {{ item.horasSinDistribuir }} hs
-                              </span>
-                            } @else {
-                              <span class="badge badge--ok">✓ Completa</span>
+                  @if (detalle.observacionesDepartamento) {
+                    <p class="sub-desc">{{ detalle.observacionesDepartamento }}</p>
+                  }
+
+                  @if (detalle.observacionesSga) {
+                    <div
+                      class="sga-banner"
+                      [class.sga-banner--obs]="detalle.estado === 'OBSERVADA'"
+                      [class.sga-banner--neutral]="detalle.estado === 'PRESENTADA_SGA'"
+                    >
+                      <strong>Dictamen / Observaciones SGA:</strong> {{ detalle.observacionesSga }}
+                    </div>
+                  }
+
+                  <!-- Barra de búsqueda y conteo -->
+                  <div class="table-toolbar">
+                    <input
+                      type="text"
+                      class="search-input"
+                      placeholder="Buscar docente por apellido, nombre o DNI..."
+                      [ngModel]="busquedaDocente()"
+                      (ngModelChange)="busquedaDocente.set($event)"
+                    />
+                    <div class="toolbar-meta">
+                      <span>Mostrando {{ designacionesFiltradas().length }} de {{ detalle.designaciones.length }} cargos</span>
+                      @if (excluidosCount() > 0) {
+                        <label class="toggle-excl">
+                          <input
+                            type="checkbox"
+                            [ngModel]="mostrarExcluidos()"
+                            (ngModelChange)="mostrarExcluidos.set($event)"
+                          />
+                          Incluir excluidos ({{ excluidosCount() }})
+                        </label>
+                      }
+                    </div>
+                  </div>
+
+                  @if (cargandoDetalle()) {
+                    <p class="muted">Actualizando detalle...</p>
+                  } @else if (detalle.designaciones.length === 0) {
+                    <div class="empty-box">
+                      <p>Esta solicitud aún no tiene designaciones docentes cargadas.</p>
+                      @if (canManage() && detalle.editable) {
+                        <button type="button" class="btn-pri" (click)="abrirModalDesignacion(null)">
+                          + Agregar primera designación
+                        </button>
+                      }
+                    </div>
+                  } @else if (designacionesFiltradas().length === 0) {
+                    <div class="empty-box">
+                      <p>No se encontraron docentes que coincidan con "{{ busquedaDocente() }}".</p>
+                    </div>
+                  } @else {
+                    <div class="table-wrap">
+                      <table class="tabla">
+                        <thead>
+                          <tr>
+                            <th>DOCENTE</th>
+                            <th>CARGO Y DEDICACIÓN</th>
+                            <th>TOPE PERÍODO</th>
+                            <th>DISTRIBUCIÓN (6 ACT.)</th>
+                            <th>ASIGNATURAS</th>
+                            @if (puedeEditarSolicitud(detalle)) {
+                              <th>ACCIONES</th>
                             }
-                          </div>
-                          <div class="dist-chips">
-                            <span>Clases: {{ item.horasClases }}h</span>
-                            <span>Inv: {{ item.horasInvestigacion }}h</span>
-                            <span>Ext: {{ item.horasExtension }}h</span>
-                            <span>Gest: {{ item.horasGestion }}h</span>
-                            <span>Tesis: {{ item.horasDireccionTesis }}h</span>
-                            <span>Otras: {{ item.horasOtras }}h</span>
-                          </div>
-                        </td>
-
-                        <td>
-                          @if (item.asignaciones.length === 0) {
-                            <span class="muted-sm">Sin asignaturas asignadas</span>
-                          } @else {
-                            <div class="asig-list">
-                              @for (a of item.asignaciones; track a.id) {
-                                <div class="asig-chip">
-                                  <span
-                                    class="badge"
-                                    [class.badge--clases]="a.modalidadParticipacion === 'DESARROLLO_CLASES'"
-                                    [class.badge--finales]="a.modalidadParticipacion === 'EVALUACION_FINALES'"
-                                  >
-                                    {{ a.modalidadParticipacion === 'DESARROLLO_CLASES' ? 'Clases' : 'Solo Finales' }}
-                                  </span>
-                                  <span class="asig-text">
-                                    <strong>{{ a.actividadNombre }}</strong>
-                                    ({{ a.carreraSigla || a.carreraNombre }} · {{ a.planEstudioNombre }}
-                                    @if (a.planEstadoVigencia !== 'VIGENTE') { · <em>No vigente</em> })
-                                  </span>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (item of designacionesFiltradas(); track item.id) {
+                            <tr [class.row-excluded]="item.estadoItem === 'EXCLUIDO'">
+                              <td>
+                                <div class="doc-name">{{ item.docenteApellido }}, {{ item.docenteNombre }}</div>
+                                <div class="doc-meta">
+                                  DNI {{ item.docenteDni }}
+                                  @if (item.nroDesignacionMapuche) { · Mapuche {{ item.nroDesignacionMapuche }} }
+                                  @else if (item.docenteLegajo) { · Leg. {{ item.docenteLegajo }} }
                                 </div>
-                              }
-                            </div>
-                          }
-                        </td>
+                              </td>
 
-                        @if (puedeEditarSolicitud(detalle)) {
-                          <td class="actions-cell">
-                            @if (item.estadoItem === 'EXCLUIDO') {
-                              <button type="button" class="btn-sm btn-reactivar" [disabled]="guardando()" (click)="abrirModalMotivoAccion(item, 'REACTIVAR')">
-                                ↺ Reactivar
-                              </button>
-                            } @else {
-                              <button type="button" class="btn-sm" (click)="abrirModalDesignacion(item)">Cargo</button>
-                              <button type="button" class="btn-sm" (click)="abrirModalDistribucion(item)">6 Actividades</button>
-                              <button type="button" class="btn-sm" (click)="abrirModalAsignaciones(item)">Asignaturas</button>
-                              <button type="button" class="btn-sm btn-danger" [disabled]="guardando()" (click)="abrirModalMotivoAccion(item, 'EXCLUIR')">
-                                Excluir
-                              </button>
-                              @if (!item.designacionOrigenId && item.estadoItem !== 'REPLICADO') {
-                                <button type="button" class="btn-sm btn-danger" [disabled]="guardando()" (click)="solicitarEliminarDesignacion(item)">
-                                  Borrar
-                                </button>
+                              <td>
+                                <div class="cargo-title">{{ item.cargoNombre }}</div>
+                                <div class="doc-meta">
+                                  {{ item.dedicacionNombre }} ({{ item.horasDedicacion }} hs) · {{ item.tipoDesignacionNombre }}
+                                </div>
+                              </td>
+
+                              <td class="nowrap">
+                                @if (item.estadoItem === 'EXCLUIDO') {
+                                  <span class="doc-meta">—</span>
+                                } @else {
+                                  <strong [class.text-warn]="item.totalHorasDocentePeriodo === 50">
+                                    {{ item.totalHorasDocentePeriodo }} / 50 hs
+                                  </strong>
+                                }
+                              </td>
+
+                              <td>
+                                @if (item.estadoItem === 'EXCLUIDO') {
+                                  <div class="dist-status dist-status--muted">Excluida</div>
+                                  <div class="doc-meta">Sin cómputo horario</div>
+                                } @else if (item.tieneAlertaHorasSinDistribuir) {
+                                  <div class="dist-status dist-status--warn">
+                                    {{ item.totalHorasDistribuidas }} / {{ item.horasDedicacion }} hs
+                                  </div>
+                                  <div class="dist-sub dist-sub--warn">{{ item.horasSinDistribuir }} hs sin distribuir</div>
+                                } @else {
+                                  <div class="dist-status dist-status--ok">
+                                    {{ item.totalHorasDistribuidas }} / {{ item.horasDedicacion }} hs
+                                  </div>
+                                  <div class="dist-sub dist-sub--ok">Completa</div>
+                                }
+                              </td>
+
+                              <td>
+                                @if (item.asignaciones.length === 0) {
+                                  <span class="doc-meta">Sin asignaturas asignadas</span>
+                                } @else {
+                                  <div class="asig-list">
+                                    @for (a of item.asignaciones; track a.id) {
+                                      <div class="asig-line">
+                                        {{ a.actividadNombre }}
+                                        <span class="doc-meta">
+                                          ({{ a.modalidadParticipacion === 'DESARROLLO_CLASES' ? 'Clases' : 'Solo Finales' }})
+                                        </span>
+                                      </div>
+                                    }
+                                  </div>
+                                }
+                              </td>
+
+                              @if (puedeEditarSolicitud(detalle)) {
+                                <td class="actions-cell">
+                                  @if (item.estadoItem === 'EXCLUIDO') {
+                                    <button
+                                      type="button"
+                                      class="btn-link-act"
+                                      [disabled]="guardando()"
+                                      (click)="abrirModalMotivoAccion(item, 'REACTIVAR')"
+                                    >
+                                      Reactivar
+                                    </button>
+                                  } @else {
+                                    <button type="button" class="btn-link-act" (click)="abrirModalDistribucion(item)">
+                                      Distribuir
+                                    </button>
+                                    <span class="act-dot">·</span>
+                                    <button type="button" class="btn-link-act" (click)="abrirModalAsignaciones(item)">
+                                      Asign.
+                                    </button>
+                                    <span class="act-dot">·</span>
+                                    <button type="button" class="btn-link-act" (click)="abrirModalDesignacion(item)">
+                                      Editar
+                                    </button>
+                                    <span class="act-dot">·</span>
+                                    <button
+                                      type="button"
+                                      class="btn-link-act btn-link-act--danger"
+                                      [disabled]="guardando()"
+                                      (click)="abrirModalMotivoAccion(item, 'EXCLUIR')"
+                                    >
+                                      Excluir
+                                    </button>
+                                    @if (!item.designacionOrigenId && item.estadoItem !== 'REPLICADO') {
+                                      <span class="act-dot">·</span>
+                                      <button
+                                        type="button"
+                                        class="btn-link-act btn-link-act--danger"
+                                        [disabled]="guardando()"
+                                        (click)="solicitarEliminarDesignacion(item)"
+                                      >
+                                        Borrar
+                                      </button>
+                                    }
+                                  }
+                                </td>
                               }
-                            }
-                          </td>
-                        }
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  }
+                } @else {
+                  <div class="empty-box">
+                    <p>Seleccione una solicitud del listado para ver y gestionar sus designaciones docentes.</p>
+                  </div>
+                }
+              </section>
+            </div>
           } @else if (tabDetalle() === 'CONSOLIDADO') {
-            @if (consolidadoPeriodo(); as cons) {
-              <p class="sub-desc" style="margin-bottom: 12px;">
-                Planta vigente consolidada de <strong>{{ cons.departamentoDenominacion }}</strong> en <strong>{{ cons.periodoDenominacion }}</strong>
-                combinando {{ cons.totalSolicitudesIncluidas }} solicitud(es) (ANUAL + EXTRAORDINARIAS sin duplicar cargos reemplazados).
-              </p>
-              <div class="table-wrap">
-                <table class="tabla">
-                  <thead>
-                    <tr>
-                      <th>Docente</th>
-                      <th>Cargo Vigente</th>
-                      <th>Dedicación</th>
-                      <th>Distribución</th>
-                      <th>Acumulado Período</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (v of cons.designacionesVigentes; track v.id) {
+            <section class="panel-card">
+              @if (consolidadoPeriodo(); as cons) {
+                <p class="sub-desc" style="margin-bottom: 14px;">
+                  Planta vigente consolidada de <strong>{{ cons.departamentoDenominacion }}</strong> en <strong>{{ cons.periodoDenominacion }}</strong>
+                  combinando {{ cons.totalSolicitudesIncluidas }} solicitud(es) (ANUAL + EXTRAORDINARIAS sin duplicar cargos reemplazados).
+                </p>
+                <div class="table-wrap">
+                  <table class="tabla">
+                    <thead>
                       <tr>
-                        <td><strong>{{ v.docenteApellido }}, {{ v.docenteNombre }}</strong> (DNI {{ v.docenteDni }})</td>
-                        <td>{{ v.cargoNombre }} · {{ v.tipoDesignacionNombre }}</td>
-                        <td>{{ v.dedicacionNombre }} ({{ v.horasDedicacion }} hs)</td>
-                        <td>{{ v.totalHorasDistribuidas }} / {{ v.horasDedicacion }} hs</td>
-                        <td><strong>{{ v.totalHorasDocentePeriodo }} / 50 hs</strong></td>
+                        <th>DOCENTE</th>
+                        <th>CARGO VIGENTE</th>
+                        <th>DEDICACIÓN</th>
+                        <th>DISTRIBUCIÓN</th>
+                        <th>TOPE PERÍODO</th>
                       </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            } @else {
-              <p class="muted">Cargando consolidado del período...</p>
-            }
+                    </thead>
+                    <tbody>
+                      @for (v of cons.designacionesVigentes; track v.id) {
+                        <tr>
+                          <td><strong>{{ v.docenteApellido }}, {{ v.docenteNombre }}</strong> <span class="doc-meta">(DNI {{ v.docenteDni }})</span></td>
+                          <td>{{ v.cargoNombre }} · {{ v.tipoDesignacionNombre }}</td>
+                          <td>{{ v.dedicacionNombre }} ({{ v.horasDedicacion }} hs)</td>
+                          <td>{{ v.totalHorasDistribuidas }} / {{ v.horasDedicacion }} hs</td>
+                          <td><strong>{{ v.totalHorasDocentePeriodo }} / 50 hs</strong></td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              } @else {
+                <div class="empty-box">
+                  <p>Seleccione una solicitud para consultar la vista consolidada de su período y departamento.</p>
+                </div>
+              }
+            </section>
           } @else {
             <!-- Pestaña HISTORIAL DE CAMBIOS -->
-            @if (detalle.historialCambios.length === 0) {
-              <div class="empty-box">
-                <p>Aún no hay movimientos registrados en el historial de esta solicitud.</p>
-              </div>
-            } @else {
-              <div class="table-wrap">
-                <table class="tabla">
-                  <thead>
-                    <tr>
-                      <th>Fecha y Hora</th>
-                      <th>Usuario</th>
-                      <th>Evento</th>
-                      <th>Valor Anterior → Nuevo</th>
-                      <th>Motivo / Observación</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    @for (h of detalle.historialCambios; track h.id) {
-                      <tr>
-                        <td class="nowrap">{{ h.fechaCambio | date: 'dd/MM/yyyy HH:mm' }}</td>
-                        <td>{{ h.usuarioNombre || 'Sistema' }}</td>
-                        <td><span class="badge badge--muted">{{ etiquetaEvento(h.tipoEvento) }}</span></td>
-                        <td>
-                          @if (h.valorAnterior) {
-                            <div class="diff-old">− {{ h.valorAnterior }}</div>
-                          }
-                          @if (h.valorNuevo) {
-                            <div class="diff-new">+ {{ h.valorNuevo }}</div>
-                          }
-                        </td>
-                        <td>{{ h.motivo || '—' }}</td>
-                      </tr>
-                    }
-                  </tbody>
-                </table>
-              </div>
-            }
+            <section class="panel-card">
+              @if (solicitudSeleccionada(); as detalle) {
+                @if (detalle.historialCambios.length === 0) {
+                  <div class="empty-box">
+                    <p>Aún no hay movimientos registrados en el historial de esta solicitud.</p>
+                  </div>
+                } @else {
+                  <div class="table-wrap">
+                    <table class="tabla">
+                      <thead>
+                        <tr>
+                          <th>FECHA Y HORA</th>
+                          <th>USUARIO</th>
+                          <th>EVENTO</th>
+                          <th>VALOR ANTERIOR → NUEVO</th>
+                          <th>MOTIVO / OBSERVACIÓN</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (h of detalle.historialCambios; track h.id) {
+                          <tr>
+                            <td class="nowrap">{{ h.fechaCambio | date: 'dd/MM/yyyy HH:mm' }}</td>
+                            <td>{{ h.usuarioNombre || 'Sistema' }}</td>
+                            <td><span class="badge badge--muted">{{ etiquetaEvento(h.tipoEvento) }}</span></td>
+                            <td>
+                              @if (h.valorAnterior) {
+                                <div class="diff-old">− {{ h.valorAnterior }}</div>
+                              }
+                              @if (h.valorNuevo) {
+                                <div class="diff-new">+ {{ h.valorNuevo }}</div>
+                              }
+                            </td>
+                            <td>{{ h.motivo || '—' }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              } @else {
+                <div class="empty-box">
+                  <p>Seleccione una solicitud para consultar su historial de cambios y auditoría.</p>
+                </div>
+              }
+            </section>
           }
-        </section>
-      }
+        }
+      </div>
 
       <!-- MODAL 1: Nueva Solicitud (con Clonación) -->
       @if (modalNuevaSolicitud()) {
@@ -902,103 +999,153 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
     </div>
   `,
   styles: [`
-    .acad-wrap { max-width: 1340px; margin: 0 auto; padding: 20px 24px 48px; }
-    .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 20px; margin-bottom: 20px; }
-    .alert { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
-    .alert-floating { position: fixed; top: 18px; right: 24px; z-index: 1200; max-width: 540px; box-shadow: 0 10px 25px rgba(0,0,0,0.18); margin-bottom: 0; }
+    .desig-page { min-height: calc(100vh - 65px); background: var(--color-background, #e0e1e3); font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    .alert { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 13px; }
+    .alert-floating { position: fixed; top: 18px; right: 24px; z-index: 1200; max-width: 540px; box-shadow: 0 10px 25px rgba(0,0,0,0.16); margin-bottom: 0; }
     .alert.error { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
-    .alert.success { background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
-    .sga-banner--neutral { background: #fffbeb; border-color: #fde68a; color: #92400e; }
+    .alert.success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
     .alert button { background: none; border: none; cursor: pointer; font-weight: 700; color: inherit; }
-    .filters-bar { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; margin-bottom: 18px; }
-    .filter-group { display: flex; flex-direction: column; gap: 4px; min-width: 240px; }
-    .filter-group label { font-size: 12px; font-weight: 600; color: #5a4a53; }
-    .filter-group select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; }
-    .filter-actions { margin-left: auto; }
-    .solicitudes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
-    .sol-card { text-align: left; background: #faf8f9; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, box-shadow .15s; }
-    .sol-card:hover { border-color: #6b4c5b; }
-    .sol-card.selected { border-color: #6b4c5b; background: #fff; box-shadow: 0 0 0 2px rgba(107, 76, 91, 0.18); }
-    .sol-card__top { display: flex; justify-content: space-between; gap: 8px; }
-    .sol-card__depto { font-size: 15px; color: #1f1a1d; }
-    .sol-card__periodo { font-size: 13px; color: #5a4a53; }
-    .sol-card__meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: #4b5563; margin-top: 4px; }
-    .detail-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
-    .detail-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
-    .detail-title { margin: 0; font-size: 20px; color: #1f1a1d; }
-    .detail-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    .sub-desc { margin: 6px 0 0; font-size: 13px; color: #5a4a53; }
-    .sga-banner { padding: 10px 14px; border-radius: 8px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 13px; margin-bottom: 14px; }
+
+    /* Module Header Strip */
+    .module-header-strip { background: #ffffff; border-bottom: 1px solid #e5e7eb; width: 100%; }
+    .module-header-inner { max-width: 1280px; margin: 0 auto; padding: 20px 24px 0; display: flex; flex-direction: column; gap: 14px; }
+    .breadcrumb-nav { display: flex; align-items: center; gap: 8px; font-size: 12px; color: #5a4a53; }
+    .breadcrumb-link { color: #6a4d5a; text-decoration: none; font-weight: 500; }
+    .breadcrumb-link:hover { text-decoration: underline; }
+    .breadcrumb-sep { color: #9ca3af; }
+    .breadcrumb-current { color: #5a4a53; font-weight: 500; }
+    .header-title-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+    .header-title-block { display: flex; flex-direction: column; gap: 4px; }
+    .module-title { margin: 0; font-size: 22px; font-weight: 700; color: #1f1a1d; letter-spacing: -0.01em; }
+    .module-subtitle { margin: 0; font-size: 13px; color: #5a4a53; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .module-tabs { display: flex; gap: 28px; flex-wrap: wrap; }
+    .mtab { background: none; border: none; padding: 6px 0 11px; font-size: 14px; font-weight: 500; color: #5a4a53; cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; font-family: inherit; }
+    .mtab:hover { color: #1f1a1d; }
+    .mtab.active { color: #6a4d5a; font-weight: 600; border-bottom-color: #e5b115; }
+
+    /* Workspace & KPI Strip */
+    .workspace-container { max-width: 1280px; margin: 0 auto; padding: 24px 24px 48px; display: flex; flex-direction: column; gap: 20px; }
+    .kpi-strip { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    @media (max-width: 720px) { .kpi-strip { grid-template-columns: 1fr; } }
+    .kpi-card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px 20px; display: flex; flex-direction: column; gap: 5px; }
+    .kpi-gold-accent { width: 36px; height: 3px; border-radius: 2px; background: #e5b115; margin-bottom: 2px; }
+    .kpi-label { font-size: 11px; font-weight: 600; letter-spacing: 0.03em; color: #5a4a53; }
+    .kpi-value { font-size: 22px; font-weight: 700; color: #1f1a1d; }
+    .kpi-sub { font-size: 12px; color: #5a4a53; }
+
+    /* Master-Detail Split */
+    .master-detail-grid { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+    @media (max-width: 980px) { .master-detail-grid { grid-template-columns: 1fr; } }
+    .master-card, .detail-card, .panel-card { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 18px 20px; }
+    .master-card { display: flex; flex-direction: column; gap: 12px; padding: 18px 16px; }
+    .master-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .card-heading { margin: 0; font-size: 15px; font-weight: 700; color: #1f1a1d; }
+    .compact-select { padding: 5px 8px; border: 1px solid #d1d5db; border-radius: 5px; background: #f5f5f6; font-size: 12px; font-weight: 500; color: #1f1a1d; max-width: 150px; }
+    .depto-select { padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; font-size: 12px; color: #1f1a1d; width: 100%; }
+    .solicitudes-list { display: flex; flex-direction: column; gap: 10px; }
+    .sol-item { text-align: left; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 12px 14px; cursor: pointer; display: flex; flex-direction: column; gap: 5px; font-family: inherit; transition: border-color .15s, background-color .15s; }
+    .sol-item:hover { border-color: #826170; }
+    .sol-item.selected { background: #f5f0f2; border-color: #826170; border-left: 3px solid #826170; }
+    .sol-item__top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .sol-item__title { font-size: 13px; font-weight: 700; color: #1f1a1d; }
+    .sol-item.selected .sol-item__title { color: #6a4d5a; }
+    .sol-item__meta { font-size: 12px; font-weight: 500; color: #1f1a1d; }
+    .sol-item__sub { font-size: 11px; color: #5a4a53; }
+
+    /* Detail Card */
+    .detail-card { display: flex; flex-direction: column; gap: 16px; }
+    .detail-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .detail-title-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .detail-title { margin: 0; font-size: 17px; font-weight: 700; color: #1f1a1d; }
+    .detail-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .sub-desc { margin: 0; font-size: 13px; color: #5a4a53; }
+    .sga-banner { padding: 10px 14px; border-radius: 6px; background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; font-size: 13px; }
     .sga-banner--obs { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
-    .inner-tabs { display: flex; gap: 8px; border-bottom: 1px solid #e5e7eb; margin-bottom: 16px; }
-    .itab { background: none; border: none; padding: 8px 14px; font-size: 13px; font-weight: 600; color: #5a4a53; cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-    .itab.on { color: #6b4c5b; border-bottom-color: #e5b115; }
-    .table-wrap { overflow-x: auto; }
+    .sga-banner--neutral { background: #fdf8e7; border-color: #e5b115; color: #854d0e; }
+
+    .table-toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .search-input { width: 320px; max-width: 100%; padding: 8px 12px; border: 1px solid #e5e7eb; border-radius: 6px; background: #f5f5f6; font-size: 13px; color: #1f1a1d; font-family: inherit; }
+    .search-input:focus { outline: none; border-color: #826170; background: #ffffff; }
+    .toolbar-meta { display: flex; align-items: center; gap: 14px; font-size: 12px; font-weight: 500; color: #5a4a53; flex-wrap: wrap; }
+    .toggle-excl { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+    /* Institutional Table */
+    .table-wrap { overflow-x: auto; border: 1px solid #e5e7eb; border-radius: 6px; }
     .tabla { width: 100%; border-collapse: collapse; font-size: 13px; }
-    .tabla th { text-align: left; padding: 10px 12px; background: #f8f5f7; border-bottom: 1px solid #e5e7eb; color: #4a3741; font-weight: 600; }
-    .tabla td { padding: 12px; border-bottom: 1px solid #f1f1f4; vertical-align: top; }
+    .tabla th { text-align: left; padding: 10px 12px; background: #f5f5f6; border-bottom: 1px solid #e5e7eb; color: #5a4a53; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; }
+    .tabla td { padding: 12px; border-bottom: 1px solid #e5e7eb; vertical-align: middle; color: #1f1a1d; }
+    .tabla tbody tr:last-child td { border-bottom: none; }
     .tabla--compact td, .tabla--compact th { padding: 8px 10px; }
-    .row-excluded { opacity: 0.58; background: #f9fafb; }
-    .doc-name { font-weight: 700; color: #1f1a1d; font-size: 14px; }
-    .doc-meta { font-size: 12px; color: #5a4a53; margin-top: 2px; }
-    .cargo-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .cargo-title { font-weight: 600; color: #1f1a1d; }
-    .cap-pill { display: inline-block; margin-top: 6px; padding: 3px 8px; border-radius: 999px; font-size: 11px; background: #f3f4f6; color: #374151; }
-    .cap-pill--full { background: #fef3c7; color: #92400e; }
-    .dist-summary { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
-    .dist-chips { display: flex; flex-wrap: wrap; gap: 6px; font-size: 11px; color: #4b5563; }
-    .dist-chips span { background: #f3f4f6; padding: 2px 6px; border-radius: 4px; }
-    .asig-list { display: flex; flex-direction: column; gap: 6px; }
-    .asig-chip { display: flex; align-items: flex-start; gap: 6px; font-size: 12px; }
-    .asig-text { color: #1f1a1d; }
-    .actions-cell { display: flex; flex-wrap: wrap; gap: 6px; }
-    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
-    .badge--tipo { background: #ede9fe; color: #5b21b6; }
-    .badge--origen { background: #e0e7ff; color: #3730a3; }
-    .badge--estado-borrador { background: #e0f2fe; color: #075985; }
-    .badge--estado-presentada_sga { background: #fef3c7; color: #92400e; }
-    .badge--estado-aprobada { background: #d1fae5; color: #065f46; }
-    .badge--estado-observada { background: #fee2e2; color: #991b1b; }
-    .badge--item-nuevo { background: #dcfce7; color: #166534; }
-    .badge--item-replicado { background: #e0e7ff; color: #3730a3; }
-    .badge--item-modificado { background: #fef3c7; color: #92400e; }
-    .badge--item-excluido { background: #e5e7eb; color: #4b5563; }
-    .badge--warn { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
-    .badge--ok { background: #d1fae5; color: #065f46; }
-    .badge--muted { background: #f3f4f6; color: #4b5563; }
-    .badge--clases { background: #dbeafe; color: #1e40af; }
-    .badge--finales { background: #fef3c7; color: #92400e; }
-    .btn-pri { background: #6b4c5b; color: #fff; border: none; border-radius: 8px; padding: 9px 16px; font-weight: 600; font-size: 14px; cursor: pointer; }
-    .btn-pri:hover:not(:disabled) { background: #563c49; }
-    .btn-pri:disabled, .btn-ok:disabled, .btn-warn-act:disabled { opacity: .55; cursor: not-allowed; }
-    .btn-ok { background: #059669; color: #fff; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 600; font-size: 14px; cursor: pointer; }
-    .btn-warn-act { background: #d97706; color: #fff; border: none; border-radius: 8px; padding: 9px 14px; font-weight: 600; font-size: 14px; cursor: pointer; }
-    .btn-sec { background: #f3f4f6; color: #1f2937; border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 14px; cursor: pointer; }
-    .btn-sm { background: #fff; color: #374151; border: 1px solid #d1d5db; border-radius: 6px; padding: 4px 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .btn-sm:hover { background: #f9fafb; border-color: #6b4c5b; }
-    .btn-reactivar { color: #065f46; border-color: #a7f3d0; background: #ecfdf5; }
-    .btn-danger { color: #b91c1c; border-color: #fecaca; }
+    .row-excluded { background: #f5f5f6; }
+    .row-excluded .doc-name, .row-excluded .cargo-title { color: #5a4a53; }
+    .doc-name { font-weight: 600; color: #1f1a1d; font-size: 13px; }
+    .doc-meta { font-size: 11px; color: #5a4a53; margin-top: 2px; }
+    .cargo-title { font-weight: 500; color: #1f1a1d; font-size: 13px; }
+    .text-warn { color: #854d0e; }
+    .dist-status { font-size: 13px; font-weight: 600; }
+    .dist-status--ok { color: #166534; }
+    .dist-status--warn { color: #854d0e; }
+    .dist-status--muted { color: #5a4a53; }
+    .dist-sub { font-size: 11px; margin-top: 2px; }
+    .dist-sub--ok { color: #166534; }
+    .dist-sub--warn { color: #854d0e; }
+    .asig-list { display: flex; flex-direction: column; gap: 3px; }
+    .asig-line { font-size: 12px; color: #1f1a1d; }
+    .actions-cell { white-space: nowrap; }
+    .btn-link-act { background: none; border: none; padding: 0; font-size: 12px; font-weight: 600; color: #6a4d5a; cursor: pointer; font-family: inherit; }
+    .btn-link-act:hover:not(:disabled) { text-decoration: underline; }
+    .btn-link-act--danger { color: #991b1b; }
+    .btn-link-act:disabled { opacity: .5; cursor: not-allowed; }
+    .act-dot { color: #9ca3af; margin: 0 4px; font-size: 12px; }
+
+    /* Institutional Badges (sober UNdeC palette) */
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; border: 1px solid transparent; white-space: nowrap; }
+    .badge--estado-borrador { background: #f5f5f6; color: #5a4a53; border-color: #d1d5db; }
+    .badge--estado-presentada_sga { background: #fdf8e7; color: #854d0e; border-color: #e5b115; }
+    .badge--estado-aprobada { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+    .badge--estado-observada { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+    .badge--muted { background: #f5f5f6; color: #5a4a53; border-color: #d1d5db; }
+    .badge--clases { background: #f5f0f2; color: #6a4d5a; border-color: #d9ccd2; }
+    .badge--finales { background: #fdf8e7; color: #854d0e; border-color: #e5b115; }
+
+    /* Institutional Buttons */
+    .btn-pri { background: #6a4d5a; color: #ffffff; border: 1px solid #6a4d5a; border-radius: 6px; padding: 8px 15px; font-weight: 600; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .btn-pri:hover:not(:disabled) { background: #563c49; border-color: #563c49; }
+    .btn-pri:disabled, .btn-sec:disabled, .btn-outline-pri:disabled, .btn-outline-ok:disabled, .btn-outline-warn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-sec { background: #ffffff; color: #1f1a1d; border: 1px solid #d1d5db; border-radius: 6px; padding: 8px 14px; font-weight: 500; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .btn-sec:hover:not(:disabled) { background: #f5f5f6; border-color: #9ca3af; }
+    .btn-outline-pri { background: #ffffff; color: #6a4d5a; border: 1px solid #6a4d5a; border-radius: 6px; padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .btn-outline-pri:hover:not(:disabled) { background: #f5f0f2; }
+    .btn-outline-ok { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; border-radius: 6px; padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .btn-outline-warn { background: #fdf8e7; color: #854d0e; border: 1px solid #e5b115; border-radius: 6px; padding: 8px 14px; font-weight: 600; font-size: 13px; cursor: pointer; font-family: inherit; }
+    .btn-sm { background: #ffffff; color: #1f1a1d; border: 1px solid #d1d5db; border-radius: 5px; padding: 4px 9px; font-size: 12px; font-weight: 600; cursor: pointer; font-family: inherit; }
+    .btn-sm:hover { background: #f5f5f6; border-color: #6a4d5a; }
+    .btn-danger { color: #991b1b; border-color: #fecaca; }
     .btn-danger:hover { background: #fef2f2; }
-    .empty-box { text-align: center; padding: 28px; color: #5a4a53; }
-    .muted { color: #6b7280; font-size: 14px; }
-    .muted-sm { color: #9ca3af; font-size: 12px; font-style: italic; }
+
+    .empty-box { text-align: center; padding: 28px 16px; color: #5a4a53; font-size: 13px; }
+    .muted { color: #5a4a53; font-size: 13px; }
+    .muted-sm { color: #6b7280; font-size: 12px; font-style: italic; }
     .nowrap { white-space: nowrap; }
     .diff-old { color: #991b1b; font-size: 12px; }
-    .diff-new { color: #065f46; font-size: 12px; }
+    .diff-new { color: #166534; font-size: 12px; }
+
+    /* Modals */
     .modal-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
-    .modal { background: #fff; border-radius: 12px; padding: 24px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
+    .modal { background: #ffffff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 24px; width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto; }
     .modal--wide { max-width: 780px; }
-    .modal h3 { margin: 0 0 12px; color: #1f1a1d; }
+    .modal h3 { margin: 0 0 12px; color: #1f1a1d; font-size: 18px; }
     .form-grid { display: flex; flex-direction: column; gap: 12px; margin: 14px 0; }
-    .form-grid label, .dist-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: #374151; }
-    .form-grid input[type="text"], .form-grid input[type="number"], .form-grid select, .form-grid textarea, .dist-grid input { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; font-weight: 400; }
-    .chk-box { flex-direction: row !important; align-items: flex-start; gap: 10px !important; background: #f8f5f7; border: 1px solid #e5e7eb; padding: 10px 12px; border-radius: 8px; font-weight: 400 !important; }
+    .form-grid label, .dist-grid label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: #1f1a1d; }
+    .form-grid input[type="text"], .form-grid input[type="number"], .form-grid select, .form-grid textarea, .dist-grid input { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; font-weight: 400; font-family: inherit; }
+    .chk-box { flex-direction: row !important; align-items: flex-start; gap: 10px !important; background: #f5f0f2; border: 1px solid #e5e7eb; padding: 10px 12px; border-radius: 6px; font-weight: 400 !important; }
     .chk-box input { margin-top: 3px; }
-    .motivo-highlight { background: #fffbeb; border: 1px solid #fde68a; padding: 10px; border-radius: 8px; }
+    .motivo-highlight { background: #fdf8e7; border: 1px solid #e5b115; padding: 10px; border-radius: 6px; }
     .dist-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0; }
-    .preview-cap { padding: 10px 12px; border-radius: 8px; background: #ecfdf5; color: #065f46; font-size: 13px; margin-top: 8px; }
-    .preview-cap--warn { background: #fffbeb; color: #92400e; border: 1px solid #fcd34d; }
-    .preview-cap--over { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    .preview-cap { padding: 10px 12px; border-radius: 6px; background: #f0fdf4; color: #166534; font-size: 13px; margin-top: 8px; border: 1px solid #bbf7d0; }
+    .preview-cap--warn { background: #fdf8e7; color: #854d0e; border-color: #e5b115; }
+    .preview-cap--over { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
     .asig-form-box { margin-top: 16px; padding-top: 14px; border-top: 1px solid #e5e7eb; }
     .asig-form-box h4 { margin: 0 0 8px; font-size: 15px; color: #1f1a1d; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
@@ -1007,6 +1154,7 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
 })
 export class AcademicaSolicitudesDesignacionComponent implements OnInit {
   private readonly auth = inject(Auth);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly solicitudService = inject(SolicitudDesignacionService);
   private readonly parametrosService = inject(DesignacionParametrosService);
@@ -1028,6 +1176,8 @@ export class AcademicaSolicitudesDesignacionComponent implements OnInit {
 
   readonly filtroPeriodoId = signal<string>('');
   readonly filtroDepartamentoId = signal<string>('');
+  readonly busquedaDocente = signal<string>('');
+  readonly mostrarExcluidos = signal<boolean>(true);
   readonly tabDetalle = signal<TabDetalle>('DESIGNACIONES');
 
   readonly solicitudes = signal<SolicitudDesignacionResumen[]>([]);
@@ -1133,6 +1283,57 @@ export class AcademicaSolicitudesDesignacionComponent implements OnInit {
     return this.canReviewSga() ? todos : delDepto;
   });
 
+  readonly subtituloContexto = computed(() => {
+    const sel = this.solicitudSeleccionada();
+    if (sel) {
+      return `${sel.departamentoDenominacion} · ${sel.periodoDenominacion}`;
+    }
+    const depto = this.departamentos().find((d) => d.id === this.filtroDepartamentoId());
+    const per = this.periodos().find((p) => p.id === this.filtroPeriodoId());
+    const parts: string[] = [];
+    if (depto) parts.push(depto.denominacion);
+    if (per) parts.push(per.denominacion);
+    return parts.length > 0 ? parts.join(' · ') : 'Gestión de solicitudes anuales y extraordinarias por período académico';
+  });
+
+  readonly docentesDesignadosCount = computed(() => {
+    const sel = this.solicitudSeleccionada();
+    if (!sel) return 0;
+    const ids = new Set(sel.designaciones.filter((d) => d.estadoItem !== 'EXCLUIDO').map((d) => d.docenteId));
+    return ids.size;
+  });
+
+  readonly cargosActivosCount = computed(() => {
+    const sel = this.solicitudSeleccionada();
+    if (!sel) return 0;
+    return sel.designaciones.filter((d) => d.estadoItem !== 'EXCLUIDO').length;
+  });
+
+  readonly cargosSinDistribuirCount = computed(() => {
+    const sel = this.solicitudSeleccionada();
+    if (!sel) return 0;
+    return sel.designaciones.filter((d) => d.estadoItem !== 'EXCLUIDO' && d.tieneAlertaHorasSinDistribuir).length;
+  });
+
+  readonly excluidosCount = computed(() => {
+    const sel = this.solicitudSeleccionada();
+    if (!sel) return 0;
+    return sel.designaciones.filter((d) => d.estadoItem === 'EXCLUIDO').length;
+  });
+
+  readonly designacionesFiltradas = computed(() => {
+    const sel = this.solicitudSeleccionada();
+    if (!sel) return [];
+    const q = this.busquedaDocente().trim().toLowerCase();
+    const incluirExcl = this.mostrarExcluidos();
+    return sel.designaciones.filter((item) => {
+      if (!incluirExcl && item.estadoItem === 'EXCLUIDO') return false;
+      if (!q) return true;
+      const haystack = `${item.docenteApellido} ${item.docenteNombre} ${item.docenteDni} ${item.cargoNombre}`.toLowerCase();
+      return haystack.includes(q);
+    });
+  });
+
   puedeEditarSolicitud(detalle: SolicitudDesignacionDetalle): boolean {
     if (!detalle.editable) return false;
     if (this.canReviewSga()) return true;
@@ -1145,6 +1346,14 @@ export class AcademicaSolicitudesDesignacionComponent implements OnInit {
     const cons = this.consolidadoPeriodo();
     if (!cons || !this.desigForm.docenteId) return [];
     return cons.designacionesVigentes.filter((d) => d.docenteId === this.desigForm.docenteId);
+  }
+
+  abrirTabConsolidadoActual(): void {
+    const det = this.solicitudSeleccionada();
+    this.tabDetalle.set('CONSOLIDADO');
+    if (det) {
+      this.cargarConsolidado(det);
+    }
   }
 
   abrirTabConsolidado(detalle: SolicitudDesignacionDetalle): void {
@@ -1163,6 +1372,11 @@ export class AcademicaSolicitudesDesignacionComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    const initialTab = this.route.snapshot.data?.['initialTab'] as TabDetalle | undefined;
+    if (initialTab) {
+      this.tabDetalle.set(initialTab);
+    }
+
     const userDepto = this.session()?.user?.departamentoAcademicoId ?? '';
     if (this.esSoloDirectorDepto() && userDepto) {
       this.filtroDepartamentoId.set(userDepto);
