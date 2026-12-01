@@ -13,8 +13,11 @@ EXTERNAL_IP=$(curl -sf -H "Metadata-Flavor: Google" \
   http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip || true)
 
 if [ -z "$EXTERNAL_IP" ]; then
-  read -rp "Ingresá la IP externa o dominio (ej. 34.123.45.67 o acreditacion.undec.edu.ar): " EXTERNAL_IP
+  read -rp "Ingresá la IP externa (ej. 34.66.74.84): " EXTERNAL_IP
 fi
+
+DEFAULT_DOMAIN="acreditacion-undec.${EXTERNAL_IP//./-}.nip.io"
+APP_DOMAIN="${1:-$DEFAULT_DOMAIN}"
 
 POSTGRES_USER="acr_db_$(openssl rand -hex 4)"
 POSTGRES_PASSWORD="$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 32)"
@@ -25,6 +28,8 @@ ADMIN_INITIAL_EMAIL="admin@undec.edu.ar"
 ADMIN_INITIAL_PASSWORD="$(openssl rand -base64 24 | tr -dc 'A-Za-z0-9' | head -c 20)"
 
 cat > "$ENV_FILE" <<EOF
+APP_DOMAIN=${APP_DOMAIN}
+
 POSTGRES_DB=acreditacion
 POSTGRES_USER=${POSTGRES_USER}
 POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
@@ -39,7 +44,7 @@ JWT_EXPIRATION_MS=3600000
 ADMIN_INITIAL_EMAIL=${ADMIN_INITIAL_EMAIL}
 ADMIN_INITIAL_PASSWORD=${ADMIN_INITIAL_PASSWORD}
 
-CORS_ALLOWED_ORIGINS=http://${EXTERNAL_IP}
+CORS_ALLOWED_ORIGINS=https://${APP_DOMAIN}
 EOF
 
 chmod 600 "$ENV_FILE"
@@ -48,7 +53,7 @@ echo "============================================================"
 echo " Archivo $ENV_FILE generado con claves aleatorias seguras."
 echo " Permisos restringidos: chmod 600"
 echo "============================================================"
-echo " URL del sistema:      http://${EXTERNAL_IP}"
+echo " URL del sistema:      https://${APP_DOMAIN}"
 echo " Admin inicial email:  ${ADMIN_INITIAL_EMAIL}"
 echo " Admin inicial clave:  ${ADMIN_INITIAL_PASSWORD}"
 echo "============================================================"

@@ -1,0 +1,40 @@
+{$APP_DOMAIN::80} {
+	encode zstd gzip
+
+	# Cabeceras de seguridad HTTP
+	header {
+		-Server
+		X-Frame-Options "SAMEORIGIN"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+	}
+
+	# Bloquear acceso a archivos ocultos (.env, .git, etc.)
+	@dotfiles path_regexp dotfiles ^/\.
+	respond @dotfiles 404
+
+	# Proxy inverso hacia el backend Spring Boot (subidas hasta 55MB)
+	handle /api/* {
+		request_body {
+			max_size 55MB
+		}
+		reverse_proxy backend:8080 {
+			header_down -X-Powered-By
+			transport http {
+				response_header_timeout 120s
+			}
+		}
+	}
+
+	# Servir SPA Angular con fallback a index.html
+	handle {
+		root * /usr/share/caddy
+		@static path *.js *.css *.woff *.woff2 *.svg *.png *.jpg *.jpeg *.gif *.ico *.webp
+		header @static Cache-Control "public, max-age=2592000, immutable"
+		@index path / /index.html
+		header @index Cache-Control "no-store, no-cache, must-revalidate"
+		try_files {path} /index.html
+		file_server
+	}
+}

@@ -10,12 +10,10 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm run build
 
-# Stage 2: Serve static SPA + reverse proxy /api to backend
-FROM nginx:1.27-alpine
+# Stage 2: Caddy con HTTPS automático (Let's Encrypt) + reverse proxy /api
+FROM caddy:2-alpine
 
-COPY nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=builder /app/dist/frontend/browser /usr/share/nginx/html
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=builder /app/dist/frontend/browser /usr/share/caddy
 
-EXPOSE 80
-
-CMD ["nginx", "-g", "daemon off;"]
+EXPOSE 80 443

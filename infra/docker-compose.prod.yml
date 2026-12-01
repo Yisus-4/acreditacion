@@ -70,10 +70,16 @@ services:
       context: ../frontend
       dockerfile: Dockerfile
     container_name: acreditacion_frontend
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-:80}
     depends_on:
       - backend
     ports:
       - "80:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
     networks:
       - internal_net
     security_opt:
@@ -87,3 +93,5 @@ networks:
 volumes:
   postgres_data:
   minio_data:
+  caddy_data:
+  caddy_config:
