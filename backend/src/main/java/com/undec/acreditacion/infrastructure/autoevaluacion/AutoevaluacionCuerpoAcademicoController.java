@@ -31,6 +31,9 @@ public class AutoevaluacionCuerpoAcademicoController {
     private final SpringDataProcesoAcreditacionRepository procesoRepository;
     private final SpringDataCarreraRepository carreraRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.AutoevaluacionHistorialService historialService;
+
     public AutoevaluacionCuerpoAcademicoController(
             SpringDataProcesoCuerpoAcademicoRepository procesoDocenteRepository,
             SpringDataProcesoCuerpoAcademicoActividadRepository procesoDocenteActividadRepository,
@@ -96,6 +99,10 @@ public class AutoevaluacionCuerpoAcademicoController {
         aplicarDatosDocente(docente, request);
 
         ProcesoCuerpoAcademicoJpaEntity guardado = procesoDocenteRepository.save(docente);
+        registrarHistorialDocente(procesoId, "DOCENTE_PROCESO_CREADO", "DOCENTE_PROCESO", guardado.getId(),
+                guardado.getApellido() + ", " + guardado.getNombre(),
+                "Docente incorporado al Cuerpo Académico: " + guardado.getApellido() + ", " + guardado.getNombre() + " (DNI " + guardado.getDni() + ")",
+                null, guardado.getCategoriaDocente());
         return ResponseEntity.status(HttpStatus.CREATED).body(toDto(procesoId, guardado));
     }
 
@@ -120,6 +127,10 @@ public class AutoevaluacionCuerpoAcademicoController {
         aplicarDatosDocente(docente, request);
         docente.setActualizadoEn(Instant.now());
         ProcesoCuerpoAcademicoJpaEntity guardado = procesoDocenteRepository.save(docente);
+        registrarHistorialDocente(procesoId, "DOCENTE_PROCESO_ACTUALIZADO", "DOCENTE_PROCESO", guardado.getId(),
+                guardado.getApellido() + ", " + guardado.getNombre(),
+                "Datos actualizados del docente " + guardado.getApellido() + ", " + guardado.getNombre(),
+                null, guardado.getCategoriaDocente() + " / " + guardado.getDedicacionDocente());
         return ResponseEntity.ok(toDto(procesoId, guardado));
     }
 
@@ -133,6 +144,10 @@ public class AutoevaluacionCuerpoAcademicoController {
         docente.setActivo(false);
         docente.setActualizadoEn(Instant.now());
         procesoDocenteRepository.save(docente);
+        registrarHistorialDocente(procesoId, "DOCENTE_PROCESO_ELIMINADO", "DOCENTE_PROCESO", docente.getId(),
+                docente.getApellido() + ", " + docente.getNombre(),
+                "Docente dado de baja de la autoevaluación: " + docente.getApellido() + ", " + docente.getNombre(),
+                "ACTIVO", "INACTIVO");
         return ResponseEntity.noContent().build();
     }
 
@@ -180,6 +195,11 @@ public class AutoevaluacionCuerpoAcademicoController {
             asig.setCargaHorariaSemanal(item.cargaHorariaSemanal() != null ? item.cargaHorariaSemanal() : 4);
             asig.setCreadoEn(Instant.now());
             procesoDocenteActividadRepository.save(asig);
+            registrarHistorialDocente(procesoId, "DOCENTE_ASIGNACION_AGREGADA", "DOCENTE_ASIGNACION", asig.getId(),
+                    docente.getApellido() + ", " + docente.getNombre() + " · " + actividad.getNombre(),
+                    "Asignación a cátedra agregada para " + docente.getApellido() + ", " + docente.getNombre()
+                            + " en " + actividad.getNombre() + " (" + asig.getRolEnCatedra() + ")",
+                    null, asig.getRolEnCatedra());
         }
 
         return ResponseEntity.status(HttpStatus.CREATED).body(toDto(procesoId, docente));
@@ -198,8 +218,31 @@ public class AutoevaluacionCuerpoAcademicoController {
         if (!procesoId.equals(asig.getProcesoId()) || asig.getDocente() == null || !docente.getId().equals(asig.getDocente().getId())) {
             throw new DomainValidationException("La asignación no pertenece al docente o proceso indicado");
         }
+        String matNombre = asig.getActividadCurricular() != null ? asig.getActividadCurricular().getNombre() : "Asignatura";
         procesoDocenteActividadRepository.delete(asig);
+        registrarHistorialDocente(procesoId, "DOCENTE_ASIGNACION_ELIMINADA", "DOCENTE_ASIGNACION", asignacionId,
+                docente.getApellido() + ", " + docente.getNombre() + " · " + matNombre,
+                "Asignación a cátedra eliminada para " + docente.getApellido() + ", " + docente.getNombre() + " en " + matNombre,
+                asig.getRolEnCatedra(), null);
         return ResponseEntity.ok(toDto(procesoId, docente));
+    }
+
+    private void registrarHistorialDocente(
+            UUID procesoId,
+            String tipoEvento,
+            String entidadTipo,
+            UUID entidadId,
+            String etiqueta,
+            String resumen,
+            String valorAnterior,
+            String valorNuevo
+    ) {
+        if (historialService != null && procesoId != null) {
+            historialService.registrar(
+                    procesoId, "CUERPO_ACADEMICO", "DOCENTES_PROCESO", tipoEvento,
+                    entidadTipo, entidadId, etiqueta, resumen, valorAnterior, valorNuevo, null, "MANUAL"
+            );
+        }
     }
 
     private ProcesoCuerpoAcademicoJpaEntity buscarDocenteEnProceso(UUID procesoId, UUID docenteId) {

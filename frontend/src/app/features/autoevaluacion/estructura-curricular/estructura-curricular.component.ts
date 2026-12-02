@@ -221,13 +221,17 @@ export class EstructuraCurricularComponent implements OnInit {
     ).length;
   });
 
-  // Métricas de Programas analíticos
+  // Métricas de Programas analíticos (excluyendo asignaturas INACTIVAS)
+  readonly asignaturasActivas = computed(() =>
+    this.asignaturas().filter((a) => a.estadoDictado !== 'INACTIVA')
+  );
+
   readonly programasCargadosCount = computed(() => {
-    return this.asignaturas().filter((a) => this.obtenerPrograma(a.id)?.estadoCarga === 'CARGADO').length;
+    return this.asignaturasActivas().filter((a) => this.obtenerPrograma(a.id)?.estadoCarga === 'CARGADO').length;
   });
 
   readonly porcentajeProgramas = computed(() => {
-    const total = this.asignaturas().length;
+    const total = this.asignaturasActivas().length;
     if (total === 0) return 0;
     return Math.round((this.programasCargadosCount() / total) * 100);
   });
@@ -776,12 +780,30 @@ export class EstructuraCurricularComponent implements OnInit {
 
   descargarPdf(programa: ProgramaAnaliticoAsignatura): void {
     if (!programa.id) return;
-    window.open(this.programaService.descargarUrl(programa.id), '_blank');
+    this.programaService
+      .descargarPdfBlob(programa.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (blob) => {
+          const url = window.URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = programa.archivoNombre || `programa_${programa.asignaturaNombre || 'analitico'}.pdf`;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => window.URL.revokeObjectURL(url), 10000);
+        },
+        error: () => {
+          this.notif.mostrar(this.errorMessage, 'No se pudo descargar el PDF del programa analítico.', 5000);
+        },
+      });
   }
 
   validarYCompletar84(): void {
     const plan = this.planActivo();
-    if (!plan?.id || this.asignaturas().length === 0) {
+    const activas = this.asignaturasActivas();
+    if (!plan?.id || activas.length === 0) {
       this.notif.mostrar(
         this.errorMessage,
         'Primero debe cargar las asignaturas del plan de estudios en "Gestionar información de planes de estudio" (FT-001).',
@@ -790,10 +812,10 @@ export class EstructuraCurricularComponent implements OnInit {
       return;
     }
 
-    if (this.programasCargadosCount() < this.asignaturas().length) {
+    if (this.programasCargadosCount() < activas.length) {
       this.notif.mostrar(
         this.errorMessage,
-        `No se puede completar la actividad 8.4: faltan programas analíticos por cargar (${this.programasCargadosCount()} de ${this.asignaturas().length} cargados).`,
+        `No se puede completar la actividad 8.4: faltan programas analíticos por cargar (${this.programasCargadosCount()} de ${activas.length} cargados).`,
         6000
       );
       return;
@@ -1189,7 +1211,11 @@ export class EstructuraCurricularComponent implements OnInit {
 
     this.copiandoPlanesMaestros.set(true);
     forkJoin(
-      procIds.map((pId) => this.autoevalService.copiarDatosCentrales(pId).pipe(catchError(() => of(null))))
+      procIds.map((pId) =>
+        this.autoevalService
+          .copiarDatosCentrales(pId, { modo: 'SOLO_FALTANTES', secciones: ['PLANES_Y_ASIGNATURAS'] })
+          .pipe(catchError(() => of(null)))
+      )
     )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({

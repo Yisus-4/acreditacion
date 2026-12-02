@@ -314,6 +314,15 @@ export const routes: Routes = [
       ).then((m) => m.AutoevaluacionCuerpoAcademicoComponent),
   },
   {
+    path: 'autoevaluacion/historial',
+    title: 'Historial de Movimientos — Autoevaluación UNdeC',
+    canActivate: [authGuard, roleGuard(...ROLES_ACREDITACION)],
+    loadComponent: () =>
+      import(
+        './features/autoevaluacion/historial/autoevaluacion-historial.component'
+      ).then((m) => m.AutoevaluacionHistorialComponent),
+  },
+  {
     path: 'autoevaluacion/:dimension',
     title: 'Autoevaluación y Gestión de Información — UNdeC',
     canActivate: [authGuard, roleGuard(...ROLES_ACREDITACION)],

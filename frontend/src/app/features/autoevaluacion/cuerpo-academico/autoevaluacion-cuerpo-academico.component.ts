@@ -254,7 +254,7 @@ import { SubnavAutoevaluacionComponent } from '../subnav-autoevaluacion/subnav-a
   `,
   styles: [`
     .acad-wrap { max-width: 1200px; margin: 0 auto; padding: 24px; }
-    .info-banner { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 12px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 13.5px; }
+    .info-banner { background: #f5f0f2; border: 1px solid #d6c4cc; color: #4a353f; padding: 12px 16px; border-radius: 8px; margin-bottom: 14px; font-size: 13.5px; }
     .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; }
     .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
     .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
@@ -263,10 +263,12 @@ import { SubnavAutoevaluacionComponent } from '../subnav-autoevaluacion/subnav-a
     .tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
     .tabla th, .tabla td { padding: 9px 10px; border-bottom: 1px solid #f3f4f6; text-align: left; }
     .acciones { display: flex; gap: 6px; flex-wrap: wrap; }
-    .btn-pri { background: #6b2442; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13.5px; }
-    .btn-copy { background: #fdf2f8; color: #9d174d; border: 1px solid #fbcfe8; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13.5px; }
+    .btn-pri { background: #6a4d5a; color: #fff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13.5px; }
+    .btn-pri:hover { background: #583f4b; }
+    .btn-copy { background: #f5f0f2; color: #6a4d5a; border: 1px solid #d6c4cc; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13.5px; }
+    .btn-copy:hover { background: #eae3e7; }
     .btn-sec { background: #f3f4f6; color: #1f2937; border: 1px solid #d1d5db; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; }
-    .btn-link { background: none; border: none; color: #6b2442; text-decoration: underline; cursor: pointer; font-weight: 600; padding: 0; }
+    .btn-link { background: none; border: none; color: #6a4d5a; text-decoration: underline; cursor: pointer; font-weight: 600; padding: 0; }
     .btn-danger-xs { background: #fee2e2; color: #991b1b; border: none; padding: 5px 9px; border-radius: 4px; cursor: pointer; font-size: 12.5px; }
     .empty { text-align: center; padding: 24px; color: #6b7280; }
     .alert { display: flex; justify-content: space-between; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; }
@@ -395,13 +397,15 @@ export class AutoevaluacionCuerpoAcademicoComponent implements OnInit {
     if (!pId) return;
     this.copiando.set(true);
     this.autoevalService
-      .copiarDatosCentrales(pId)
+      .copiarDatosCentrales(pId, { modo: 'SOLO_FALTANTES', secciones: ['CUERPO_ACADEMICO'] })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.copiando.set(false);
+          const docs = res.docentesClonados ?? 0;
+          const asigs = res.asignacionesDocentesClonadas ?? 0;
           this.successMessage.set(
-            `Copia sincronizada (${res.cuerpoAcademicoClonado} docente(s) y ${res.planesClonados} plan(es) clonados en forma aislada).`
+            `Copia sincronizada (${docs} docente(s) y ${asigs} asignación(es) de cátedra incorporados en forma aislada).`
           );
           this.cargarDocentes();
         },

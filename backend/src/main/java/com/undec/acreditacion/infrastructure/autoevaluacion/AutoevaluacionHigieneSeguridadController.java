@@ -33,6 +33,9 @@ public class AutoevaluacionHigieneSeguridadController {
     private final AuthenticatedUserProvider authenticatedUserProvider;
     private final GuiaHigieneSeguridadClonerService clonerService;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.AutoevaluacionHistorialService historialService;
+
     public AutoevaluacionHigieneSeguridadController(
             SpringDataGuiaHigieneSeguridadRepository guiaRepository,
             SpringDataGuiaHigieneDocumentoRepository documentoRepository,
@@ -114,6 +117,8 @@ public class AutoevaluacionHigieneSeguridadController {
         entity.setActualizadoEn(Instant.now());
 
         GuiaHigieneSeguridadJpaEntity guardado = guiaRepository.save(entity);
+        registrarHistorial(guardado.getProcesoId(), "GT003_ACTUALIZADA", "GUIA_HYG", guardado.getId(),
+                "Guía GT-003", "Guía de Higiene y Seguridad (GT-003) actualizada", null, guardado.getEstado(), null);
         return ResponseEntity.ok(mapToResponse(guardado));
     }
 
@@ -145,6 +150,8 @@ public class AutoevaluacionHigieneSeguridadController {
         entity.setActualizadoEn(Instant.now());
 
         GuiaHigieneSeguridadJpaEntity guardado = guiaRepository.save(entity);
+        registrarHistorial(procesoId, "GT003_ACTUALIZADA", "GUIA_HYG", guardado.getId(),
+                "Guía GT-003", "Guía de Higiene y Seguridad (GT-003) actualizada", null, guardado.getEstado(), null);
         return ResponseEntity.ok(mapToResponse(guardado));
     }
 
@@ -192,8 +199,40 @@ public class AutoevaluacionHigieneSeguridadController {
         doc.setFechaSubida(Instant.now());
 
         GuiaHigieneDocumentoJpaEntity guardado = documentoRepository.save(doc);
+        registrarHistorial(guia.getProcesoId(), "GT003_DOCUMENTO_AGREGADO", "DOCUMENTO_HYG", guardado.getId(),
+                guardado.getTipoDocumentoNombre(),
+                "Documento de Higiene y Seguridad registrado: " + (guardado.getNombreArchivo() != null ? guardado.getNombreArchivo() : guardado.getTipoDocumentoNombre()),
+                null, guardado.getNombreArchivo(), null);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(mapToDocumentoResponse(guardado));
+    }
+
+    @DeleteMapping("/{id}/documentos/{documentoId}")
+    @PreAuthorize("hasAnyRole('AEA', 'HIGIENE_SEGURIDAD')")
+    @Transactional
+    public ResponseEntity<Void> eliminarDocumento(
+            @PathVariable UUID id,
+            @PathVariable UUID documentoId
+    ) {
+        Optional<GuiaHigieneSeguridadJpaEntity> guiaOpt = guiaRepository.findById(id);
+        if (guiaOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        Optional<GuiaHigieneDocumentoJpaEntity> docOpt = documentoRepository.findById(documentoId);
+        if (docOpt.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        GuiaHigieneDocumentoJpaEntity doc = docOpt.get();
+        if (doc.getGuia() == null || !id.equals(doc.getGuia().getId())) {
+            return ResponseEntity.badRequest().build();
+        }
+        String nombreDoc = doc.getNombreArchivo() != null ? doc.getNombreArchivo() : doc.getTipoDocumentoNombre();
+        documentoRepository.delete(doc);
+        registrarHistorial(guiaOpt.get().getProcesoId(), "GT003_DOCUMENTO_ELIMINADO", "DOCUMENTO_HYG", documentoId,
+                doc.getTipoDocumentoNombre(),
+                "Documento de Higiene y Seguridad eliminado: " + nombreDoc,
+                nombreDoc, null, null);
+        return ResponseEntity.noContent().build();
     }
 
     // -------------------------------------------------------------------------
@@ -236,6 +275,11 @@ public class AutoevaluacionHigieneSeguridadController {
             g.setActualizadoEn(Instant.now());
             guiaRepository.save(g);
         });
+
+        registrarHistorial(procesoId, "GT003_PLAZO_EXTENDIDO", "ACTIVIDAD_PT001", act.getId(),
+                "Actividad 4.2 · Higiene y Seguridad",
+                "Plazo extendido para Higiene y Seguridad (GT-003) hasta " + act.getUltimoPlazoVigente(),
+                null, act.getUltimoPlazoVigente() != null ? act.getUltimoPlazoVigente().toString() : null, request.motivo());
 
         Map<String, Object> resp = new HashMap<>();
         resp.put("procesoId", procesoId);
@@ -289,6 +333,12 @@ public class AutoevaluacionHigieneSeguridadController {
             }
         }
 
+        registrarHistorial(procesoId, "GT003_VERIFICADA_Y_REMITIDA", "GUIA_HYG",
+                guiaOpt.map(GuiaHigieneSeguridadJpaEntity::getId).orElse(null),
+                "Guía GT-003 · Actividad 4.2",
+                "Guía GT-003 de Higiene y Seguridad verificada y remitida a AEA (Actividad 4.2: " + estadoActividad + ")",
+                null, estadoActividad, null);
+
         return ResponseEntity.ok(new VerificarInfraestructuraResponse(
                 procesoId,
                 true,
@@ -296,6 +346,25 @@ public class AutoevaluacionHigieneSeguridadController {
                 now,
                 "Guía GT-003 y documentación de respaldo verificadas. Tarea 4.2 finalizada y asentada en hoja INFO del PT-001"
         ));
+    }
+
+    private void registrarHistorial(
+            UUID procesoId,
+            String tipoEvento,
+            String entidadTipo,
+            UUID entidadId,
+            String etiqueta,
+            String resumen,
+            String valorAnterior,
+            String valorNuevo,
+            String motivo
+    ) {
+        if (historialService != null && procesoId != null) {
+            historialService.registrar(
+                    procesoId, "INFRAESTRUCTURA", "HIGIENE_SEGURIDAD", tipoEvento,
+                    entidadTipo, entidadId, etiqueta, resumen, valorAnterior, valorNuevo, motivo, "MANUAL"
+            );
+        }
     }
 
     private GuiaHigieneSeguridadResponse mapToResponse(GuiaHigieneSeguridadJpaEntity g) {

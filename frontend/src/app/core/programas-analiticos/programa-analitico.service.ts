@@ -42,6 +42,12 @@ export class ProgramaAnaliticoService {
     return `${this.baseUrl}/${id}/descargar`;
   }
 
+  descargarPdfBlob(id: string): Observable<Blob> {
+    return this.http.get(`${this.baseUrl}/${id}/descargar`, {
+      responseType: 'blob',
+    });
+  }
+
   listarDocentesDisponibles(): Observable<DocenteDisponibleDto[]> {
     return this.http.get<DocenteDisponibleDto[]>(`${this.baseUrl}/docentes-disponibles`);
   }

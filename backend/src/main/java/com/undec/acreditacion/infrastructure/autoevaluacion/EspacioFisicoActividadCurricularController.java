@@ -23,6 +23,9 @@ public class EspacioFisicoActividadCurricularController {
     private final SpringDataPlanEstudioFt001Repository planEstudioRepository;
     private final SpringDataActividadCurricularPlanRepository actividadRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.AutoevaluacionHistorialService historialService;
+
     public EspacioFisicoActividadCurricularController(
             SpringDataEspacioFisicoRepository espacioFisicoRepository,
             SpringDataEspacioFisicoActividadCurricularRepository espacioActividadRepository,
@@ -85,6 +88,20 @@ public class EspacioFisicoActividadCurricularController {
 
                 EspacioFisicoActividadCurricularJpaEntity guardada = espacioActividadRepository.save(nuevaAsig);
                 resultado.add(toDto(guardada));
+            }
+        }
+
+        if (historialService != null) {
+            UUID procId = espacio.getProcesoId() != null ? espacio.getProcesoId()
+                    : (espacio.getInmueble() != null ? espacio.getInmueble().getProcesoId() : null);
+            if (procId != null) {
+                historialService.registrar(
+                        procId, "INFRAESTRUCTURA", "ESPACIOS_ACTIVIDADES", "ESPACIO_ACTIVIDADES_ACTUALIZADAS",
+                        "ESPACIO_FISICO", espacio.getId(), espacio.getDenominacion(),
+                        "Actividades curriculares vinculadas al espacio " + espacio.getDenominacion()
+                                + " actualizadas (" + resultado.size() + " vinculación/es)",
+                        null, String.valueOf(resultado.size()), null, "MANUAL"
+                );
             }
         }
 

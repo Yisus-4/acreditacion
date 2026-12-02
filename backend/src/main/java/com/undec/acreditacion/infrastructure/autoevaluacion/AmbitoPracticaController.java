@@ -53,6 +53,15 @@ public class AmbitoPracticaController {
     private final SpringDataAutoevaluacionAmbitoActividadRepository autoevaluacionAmbitoActividadRepository;
     private final SpringDataActividadCurricularPlanRepository actividadCurricularRepository;
 
+    @Autowired(required = false)
+    private com.undec.acreditacion.domain.ports.PlanTrabajoRepositoryPort planTrabajoRepository;
+
+    @Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.security.AuthenticatedUserProvider authenticatedUserProvider;
+
+    @Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.AutoevaluacionHistorialService historialService;
+
     public AmbitoPracticaController(
             SpringDataAmbitoPracticaRepository ambitoRepository,
             SpringDataAutoevaluacionCarreraAmbitoRepository autoevaluacionAmbitoRepository,
@@ -166,6 +175,10 @@ public class AmbitoPracticaController {
         entity.setActualizadoEn(now);
 
         AmbitoPracticaJpaEntity guardado = ambitoRepository.save(entity);
+        registrarHistorialAmbito(guardado.getProcesoId(), guardado.getTipoCategoria(), "AMBITO_CREADO",
+                "AMBITO_PRACTICA", guardado.getId(), guardado.getDenominacion(),
+                "Ámbito de práctica creado: " + guardado.getDenominacion() + " (" + guardado.getTipoCategoria() + ")",
+                null, guardado.getTipoCategoria());
         return ResponseEntity.ok(toDto(guardado));
     }
 
@@ -186,6 +199,10 @@ public class AmbitoPracticaController {
         entity.setActualizadoEn(Instant.now());
 
         AmbitoPracticaJpaEntity actualizado = ambitoRepository.save(entity);
+        registrarHistorialAmbito(actualizado.getProcesoId(), actualizado.getTipoCategoria(), "AMBITO_ACTUALIZADO",
+                "AMBITO_PRACTICA", actualizado.getId(), actualizado.getDenominacion(),
+                "Ámbito de práctica actualizado: " + actualizado.getDenominacion(),
+                null, actualizado.getTipoCategoria());
         return ResponseEntity.ok(toDto(actualizado));
     }
 
@@ -208,6 +225,10 @@ public class AmbitoPracticaController {
                 autoevaluacionAmbitoRepository.deleteAll(vinculaciones);
             }
         }
+        registrarHistorialAmbito(entity.getProcesoId(), entity.getTipoCategoria(), "AMBITO_ELIMINADO",
+                "AMBITO_PRACTICA", entity.getId(), entity.getDenominacion(),
+                "Ámbito de práctica dado de baja: " + entity.getDenominacion(),
+                entity.getTipoCategoria(), "INACTIVO");
         return ResponseEntity.noContent().build();
     }
 
@@ -331,6 +352,12 @@ public class AmbitoPracticaController {
             linksFinales = List.of();
         }
 
+        registrarHistorialAmbito(effectiveProcesoId, ambito.getTipoCategoria(), "AMBITO_VINCULACION_GUARDADA",
+                "VINCULACION_AMBITO", guardado.getId(), ambito.getDenominacion(),
+                "Vinculación de ámbito " + ambito.getDenominacion() + (Boolean.TRUE.equals(guardado.getUtilizadoPorCarrera()) ? " confirmada para la carrera" : " marcada como no utilizada")
+                        + " (" + linksFinales.size() + " asignatura(s) vinculada(s))",
+                null, Boolean.TRUE.equals(guardado.getUtilizadoPorCarrera()) ? "UTILIZADO" : "NO_UTILIZADO");
+
         return ResponseEntity.ok(toAutoevaluacionDto(guardado, linksFinales));
     }
 
@@ -382,12 +409,82 @@ public class AmbitoPracticaController {
             }
         }
 
-        return ResponseEntity.ok(Map.of(
-                "completado", true,
-                "procesoId", effectiveProcesoId != null ? effectiveProcesoId : "",
-                "actividad", actividad != null ? actividad : "",
-                "mensaje", "Actividad validada y completada exitosamente."
-        ));
+        String codigoPt001 = mapearActividadACodigoPt001(actividad);
+        String estadoActividadPt001 = null;
+        if (effectiveProcesoId != null && codigoPt001 != null && planTrabajoRepository != null) {
+            Optional<com.undec.acreditacion.domain.entities.PlanTrabajo> planOpt = planTrabajoRepository.findByProcesoId(effectiveProcesoId);
+            if (planOpt.isPresent()) {
+                com.undec.acreditacion.domain.entities.PlanTrabajo plan = planOpt.get();
+                Optional<com.undec.acreditacion.domain.entities.ActividadPlanTrabajo> actOpt = plan.getActividades().stream()
+                        .filter(a -> codigoPt001.equals(a.getCodigoActividad()))
+                        .findFirst();
+                if (actOpt.isPresent()) {
+                    com.undec.acreditacion.domain.entities.ActividadPlanTrabajo act = actOpt.get();
+                    UUID usuarioId = authenticatedUserProvider != null
+                            ? authenticatedUserProvider.getAuthenticatedUserIdOrNull()
+                            : null;
+                    if (act.getEstado() != com.undec.acreditacion.domain.entities.EstadoActividad.COMPLETADA) {
+                        act.completar(usuarioId, "Actividad de Ámbitos de Práctica (" + actividad + ") validada y completada");
+                        planTrabajoRepository.saveActividad(act);
+                        planTrabajoRepository.save(plan);
+                    }
+                    estadoActividadPt001 = act.getEstado().name();
+                }
+            }
+        }
+
+        registrarHistorialAmbito(effectiveProcesoId, actividad, "AMBITO_ACTIVIDAD_COMPLETADA",
+                "ACTIVIDAD_PT001", effectiveProcesoId,
+                "Actividad " + (codigoPt001 != null ? codigoPt001 + " · " : "") + (actividad != null ? actividad : "Ámbitos"),
+                "Actividad de Ámbitos de Formación Práctica completada" + (codigoPt001 != null ? " y registrada en PT-001 (" + codigoPt001 + ")" : ""),
+                null, estadoActividadPt001 != null ? estadoActividadPt001 : "COMPLETADA");
+
+        Map<String, Object> responseMap = new LinkedHashMap<>();
+        responseMap.put("completado", true);
+        responseMap.put("procesoId", effectiveProcesoId != null ? effectiveProcesoId : "");
+        responseMap.put("actividad", actividad != null ? actividad : "");
+        if (codigoPt001 != null) {
+            responseMap.put("codigoActividadPt001", codigoPt001);
+        }
+        if (estadoActividadPt001 != null) {
+            responseMap.put("estadoActividad", estadoActividadPt001);
+        }
+        responseMap.put("mensaje", "Actividad validada y completada exitosamente.");
+        return ResponseEntity.ok(responseMap);
+    }
+
+    private String mapearActividadACodigoPt001(String actividad) {
+        if (actividad == null || actividad.isBlank()) {
+            return null;
+        }
+        String norm = actividad.trim().toUpperCase();
+        return switch (norm) {
+            case "MAESTRO_RG006", "6.1" -> "6.1";
+            case "INTERNOS_FT008", "6.2" -> "6.2";
+            case "EXTERNOS_FT009", "6.3" -> "6.3";
+            case "DEMOSTRATIVAS_FT010", "6.4" -> "6.4";
+            case "CAM_FT011", "6.5" -> "6.5";
+            default -> null;
+        };
+    }
+
+    private void registrarHistorialAmbito(
+            UUID procesoId,
+            String subseccion,
+            String tipoEvento,
+            String entidadTipo,
+            UUID entidadId,
+            String etiqueta,
+            String resumen,
+            String valorAnterior,
+            String valorNuevo
+    ) {
+        if (historialService != null && procesoId != null) {
+            historialService.registrar(
+                    procesoId, "AMBITOS_FORMACION", subseccion, tipoEvento,
+                    entidadTipo, entidadId, etiqueta, resumen, valorAnterior, valorNuevo, null, "MANUAL"
+            );
+        }
     }
 
     private void validarPermisoGestionAmbito(boolean esMaestro, UUID procesoId) {

@@ -9,6 +9,85 @@ import { AutoevaluacionContextService } from '../../../core/autoevaluacion/autoe
   imports: [RouterLink, RouterLinkActive],
   template: `
     <header class="autoeval-header">
+      <div class="autoeval-context-bar" aria-label="Contexto activo de autoevaluación">
+        <div class="context-group">
+          <div class="context-field">
+            <label class="context-label" for="subnav-conv-select">Convocatoria activa</label>
+            <div class="select-wrapper">
+              <select
+                id="subnav-conv-select"
+                class="context-select"
+                [value]="contextService.convocatoriaSeleccionadaId() || ''"
+                (change)="onConvocatoriaChange($event)"
+                [disabled]="contextService.cargando()"
+              >
+                @if (contextService.convocatorias().length === 0) {
+                  <option value="">Sin convocatorias disponibles</option>
+                }
+                @for (conv of contextService.convocatorias(); track conv.id) {
+                  <option [value]="conv.id">
+                    {{ conv.codigo ? conv.codigo + ' · ' : '' }}{{ conv.titulo || conv.escuelaNombre || conv.carreraNombre }}
+                  </option>
+                }
+              </select>
+            </div>
+          </div>
+
+          <div class="context-field">
+            <label class="context-label" for="subnav-car-select">Carrera en autoevaluación</label>
+            <div class="select-wrapper">
+              <select
+                id="subnav-car-select"
+                class="context-select"
+                [value]="contextService.carreraSeleccionadaId() || ''"
+                (change)="onCarreraChange($event)"
+                [disabled]="contextService.cargando() || contextService.carrerasDisponibles().length === 0"
+              >
+                @if (contextService.carrerasDisponibles().length === 0) {
+                  <option value="">Sin carreras convocadas</option>
+                }
+                @for (car of contextService.carrerasDisponibles(); track car.id) {
+                  <option [value]="car.id">{{ car.nombre }}</option>
+                }
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="context-actions" style="gap: 8px;">
+          <a routerLink="/autoevaluacion" class="btn-hub-link" title="Volver al resumen de convocatorias de autoevaluación">
+            &larr; Convocatorias
+          </a>
+          @if (esAeaOAdmin() && procesoIdCarrera()) {
+            <a
+              [routerLink]="['/acreditacion/convocatorias', procesoIdCarrera()]"
+              [queryParams]="{ tab: 'PLAN_TRABAJO' }"
+              class="btn-pt001"
+              title="Ver Plan de Trabajo y Cronograma PT-001"
+            >
+              <svg
+                class="icon-pt"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="16" y1="13" x2="8" y2="13"></line>
+                <line x1="16" y1="17" x2="8" y2="17"></line>
+                <polyline points="10 9 9 9 8 9"></polyline>
+              </svg>
+              <span>Ver Plan de Trabajo (PT-001)</span>
+            </a>
+          }
+        </div>
+      </div>
+
       <div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; border-bottom: 1px solid #e5e7eb; padding-bottom: 0;">
         <nav class="subnav-tabs-bar" style="border-bottom: none; flex: 1;" aria-label="Navegación Dimensiones Autoevaluación">
         <a
@@ -59,36 +138,15 @@ import { AutoevaluacionContextService } from '../../../core/autoevaluacion/autoe
         >
           Cuerpo académico
         </a>
-      </nav>
-
-      @if (esAeaOAdmin() && procesoIdCarrera()) {
         <a
-          [routerLink]="['/acreditacion/convocatorias', procesoIdCarrera()]"
-          [queryParams]="{ tab: 'PLAN_TRABAJO' }"
-          class="btn-pt001"
-          style="margin-bottom: 6px; white-space: nowrap;"
-          title="Ver Plan de Trabajo y Cronograma PT-001"
+          routerLink="/autoevaluacion/historial"
+          routerLinkActive="active"
+          queryParamsHandling="preserve"
+          class="subnav-tab"
         >
-          <svg
-            class="icon-pt"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="16" y1="13" x2="8" y2="13"></line>
-            <line x1="16" y1="17" x2="8" y2="17"></line>
-            <polyline points="10 9 9 9 8 9"></polyline>
-          </svg>
-          <span>Ver Plan de Trabajo (PT-001)</span>
+          Historial de movimientos
         </a>
-      }
+      </nav>
       </div>
     </header>
   `,
@@ -207,6 +265,26 @@ import { AutoevaluacionContextService } from '../../../core/autoevaluacion/autoe
       align-items: center;
       margin-top: auto;
       margin-bottom: auto;
+    }
+
+    .btn-hub-link {
+      display: inline-flex;
+      align-items: center;
+      height: 38px;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #6a4d5a;
+      background-color: #ffffff;
+      border: 1px solid #d4c5cb;
+      border-radius: 6px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.15s ease;
+
+      &:hover {
+        background-color: #f5f0f2;
+      }
     }
 
     .btn-pt001 {

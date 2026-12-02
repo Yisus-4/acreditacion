@@ -191,7 +191,7 @@
     }
 
     @if (!puedeGestionarAlgunoEnInmueble()) {
-      <div class="alert-banner-figma info" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
+      <div class="alert-banner-figma info" style="background: #f5f0f2; border: 1px solid #d6c4cc; color: #4a353f; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
         <svg style="width: 20px; height: 20px; flex-shrink: 0;" viewBox="0 0 20 20" fill="currentColor">
           <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
         </svg>
@@ -221,12 +221,10 @@
         >
           <option value="">Todas las situaciones</option>
           <option value="PROPIO">Propiedad</option>
-          <option value="Propiedad">Propiedad</option>
           <option value="ALQUILER">Alquiler</option>
-          <option value="Alquiler">Alquiler</option>
           <option value="COMODATO">Comodato</option>
-          <option value="Usufructo">Usufructo</option>
-          <option value="Convenio">Convenio</option>
+          <option value="USUFRUCTO">Usufructo</option>
+          <option value="CONVENIO">Convenio</option>
         </select>
       </div>
 
@@ -238,7 +236,7 @@
           <button
             type="button"
             class="btn-tabla-accion"
-            style="padding: 9px 14px; font-size: 13.5px; background: #fdf2f8; color: #9d174d; border: 1px solid #fbcfe8; font-weight: 600;"
+            style="padding: 9px 14px; font-size: 13.5px; background: #f5f0f2; color: #6a4d5a; border: 1px solid #d6c4cc; font-weight: 600;"
             (click)="abrirModalCopiarDatosCentrales()"
             title="Copiar datos maestros de Gestión Institucional y Académica al proceso de acreditación"
           >
@@ -279,7 +277,7 @@
           <button
             type="button"
             class="btn-nuevo-figma"
-            style="padding: 10px 20px; font-size: 14px; background: #9d174d; border-color: #831843;"
+            style="padding: 10px 20px; font-size: 14px; background: #6a4d5a; border-color: #583f4b;"
             (click)="abrirModalCopiarDatosCentrales()"
           >
             Copiar Datos Maestros
@@ -587,7 +585,7 @@
       <div style="display: flex; flex-direction: column; gap: 20px;">
 
         @if (!puedeModificarHigieneSeguridad()) {
-          <div class="alert-banner-figma info" style="background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; padding: 12px 16px; border-radius: 8px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
+          <div class="alert-banner-figma info" style="background: #f5f0f2; border: 1px solid #d6c4cc; color: #4a353f; padding: 12px 16px; border-radius: 8px; margin-bottom: 4px; display: flex; align-items: center; gap: 8px;">
             <svg style="width: 20px; height: 20px; flex-shrink: 0;" viewBox="0 0 20 20" fill="currentColor">
               <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd" />
             </svg>
@@ -1003,7 +1001,7 @@
               @if (puedeEditarInfraestructura()) {
                 <div style="background: #f9fafb; padding: 12px; border-radius: 6px; border: 1px solid #e5e7eb; margin-bottom: 12px;">
                   <label style="display: block; font-size: 13px; font-weight: 600; color: var(--color-primary-dark); margin-bottom: 6px;">
-                    Vincular carrera específica (Diagrama de Secuencia)
+                    Vincular carrera específica
                   </label>
                   <div style="display: flex; gap: 8px;">
                     <select
@@ -1112,7 +1110,7 @@
                           type="button"
                           class="btn-tabla-accion"
                           style="padding: 2px 8px; font-size: 11px; white-space: nowrap; line-height: 1.2;"
-                          title="Caso 2: Agrega un nuevo tipo de espacio al catálogo"
+                          title="Agrega un nuevo tipo de espacio al catálogo"
                           (click)="abrirModalNuevoTipo()"
                         >
                           + Nuevo Tipo
@@ -1935,7 +1933,7 @@
                 <tr style="border-bottom: 1px solid #f1f5f9;">
                   <td style="padding: 6px 10px; color: #1e293b; font-weight: 600;">{{ asig.carreraNombre || '-' }}</td>
                   <td style="padding: 6px 10px; color: #475569;">{{ asig.planEstudioNombre || '-' }}</td>
-                  <td style="padding: 6px 10px; color: #1e40af; font-weight: 500;">
+                  <td style="padding: 6px 10px; color: #6a4d5a; font-weight: 500;">
                     [{{ asig.actividadCodigo }}] {{ asig.actividadNombre }}
                   </td>
                   <td style="padding: 6px 10px; text-align: center;">
@@ -1982,13 +1980,13 @@
   @if (mostrarModalCopiarDatosCentrales()) {
     <div class="modal-backdrop-figma" (click)="cerrarModalCopiarDatosCentrales()"></div>
     <div class="modal-contenido-figma" style="max-width: 520px; width: 90%;">
-      <h3 style="font-size: 16px; font-weight: 700; color: #831843; margin-top: 0; margin-bottom: 8px;">
+      <h3 style="font-size: 16px; font-weight: 700; color: #6a4d5a; margin-top: 0; margin-bottom: 8px;">
         Copiar Datos Maestros al Proceso
       </h3>
       <p style="font-size: 13.5px; color: #374151; line-height: 1.5; margin-bottom: 14px;">
         Esta acción creará una <strong>copia aislada</strong> de los datos maestros cargados en Gestión Institucional y Académica (inmuebles, espacios físicos, cuerpo académico y planes de estudio vigentes convocados) para esta autoevaluación.
       </p>
-      <div style="background: #fdf2f8; border: 1px solid #fbcfe8; border-radius: 6px; padding: 10px 14px; font-size: 12px; color: #9d174d; margin-bottom: 16px;">
+      <div style="background: #f5f0f2; border: 1px solid #d6c4cc; border-radius: 6px; padding: 10px 14px; font-size: 12px; color: #4a353f; margin-bottom: 16px;">
         <strong>Nota:</strong> Los datos existentes no se eliminarán; se inicializarán o agregarán los registros maestros faltantes respetando la trazabilidad.
       </div>
 
@@ -2004,7 +2002,7 @@
         <button
           type="button"
           class="btn-nuevo-figma"
-          style="background: #9d174d; border-color: #831843;"
+          style="background: #6a4d5a; border-color: #583f4b;"
           (click)="confirmarCopiarDatosCentrales()"
           [disabled]="copiandoDatosCentrales()"
         >

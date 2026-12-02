@@ -50,6 +50,9 @@ public class AutoevaluacionInfraestructuraController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.undec.acreditacion.infrastructure.security.AuthenticatedUserProvider authenticatedUserProvider;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.AutoevaluacionHistorialService historialService;
+
     public AutoevaluacionInfraestructuraController(
             SpringDataInmuebleRepository inmuebleRepository,
             SpringDataTipoEspacioFisicoRepository tipoEspacioRepository,
@@ -275,6 +278,11 @@ public class AutoevaluacionInfraestructuraController {
                 guardado.getDocumentos().add(doc);
             }
         }
+
+        registrarHistorialInfra(guardado.getProcesoId(), "INMUEBLES", "INMUEBLE_CREADO", "INMUEBLE",
+                guardado.getId(), guardado.getNombre(),
+                "Inmueble registrado en autoevaluación: " + guardado.getNombre(),
+                null, guardado.getCondicionTenencia(), null);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(mapToInmuebleResponse(guardado));
     }
@@ -530,6 +538,10 @@ public class AutoevaluacionInfraestructuraController {
         }
 
         InmuebleJpaEntity guardado = inmuebleRepository.save(entity);
+        registrarHistorialInfra(guardado.getProcesoId(), "INMUEBLES", "INMUEBLE_ACTUALIZADO", "INMUEBLE",
+                guardado.getId(), guardado.getNombre(),
+                "Inmueble y espacios físicos actualizados: " + guardado.getNombre(),
+                null, guardado.getEstadoConeau(), null);
         return inmuebleRepository.findByIdCompleto(guardado.getId())
                 .map(this::mapToInmuebleResponse)
                 .map(ResponseEntity::ok)
@@ -550,6 +562,11 @@ public class AutoevaluacionInfraestructuraController {
         entity.setFechaVerificacion(Instant.now());
         entity.setActualizadoEn(Instant.now());
         inmuebleRepository.save(entity);
+
+        registrarHistorialInfra(entity.getProcesoId(), "INMUEBLES", "INMUEBLE_VERIFICADO", "INMUEBLE",
+                entity.getId(), entity.getNombre(),
+                "Inmueble verificado para acreditación: " + entity.getNombre(),
+                null, "VERIFICADO", null);
 
         return ResponseEntity.ok(mapToInmuebleResponse(entity));
     }
@@ -578,6 +595,10 @@ public class AutoevaluacionInfraestructuraController {
         entity.setActivo(false);
         entity.setActualizadoEn(Instant.now());
         inmuebleRepository.save(entity);
+        registrarHistorialInfra(entity.getProcesoId(), "INMUEBLES", "INMUEBLE_ELIMINADO", "INMUEBLE",
+                entity.getId(), entity.getNombre(),
+                "Inmueble dado de baja en la autoevaluación: " + entity.getNombre(),
+                "ACTIVO", "INACTIVO", null);
         return ResponseEntity.noContent().build();
     }
 
@@ -594,8 +615,15 @@ public class AutoevaluacionInfraestructuraController {
     ) {
         EspacioFisicoJpaEntity esp = espacioFisicoRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Espacio físico no encontrado"));
+        String obsAnterior = esp.getObservacionHigieneSeguridad();
         esp.setObservacionHigieneSeguridad(request.observacionHigieneSeguridad());
         EspacioFisicoJpaEntity guardado = espacioFisicoRepository.save(esp);
+        UUID procId = guardado.getProcesoId() != null ? guardado.getProcesoId()
+                : (guardado.getInmueble() != null ? guardado.getInmueble().getProcesoId() : null);
+        registrarHistorialInfra(procId, "HIGIENE_SEGURIDAD", "ESPACIO_HYS_ACTUALIZADO", "ESPACIO_FISICO",
+                guardado.getId(), guardado.getDenominacion(),
+                "Observación de Higiene y Seguridad actualizada en espacio: " + guardado.getDenominacion(),
+                obsAnterior, guardado.getObservacionHigieneSeguridad(), null);
         return ResponseEntity.ok(mapSingleEspacioResponse(guardado, Collections.emptyList()));
     }
 
@@ -730,6 +758,10 @@ public class AutoevaluacionInfraestructuraController {
     public ResponseEntity<?> forzarCopiaMaestro(@PathVariable UUID procesoId) {
         try {
             List<InmuebleJpaEntity> nuevos = clonarInmueblesMaestrosParaProceso(procesoId);
+            registrarHistorialInfra(procesoId, "INMUEBLES", "INMUEBLES_COPIADOS_MAESTRO", "PROCESO_AUTOEVALUACION",
+                    procesoId, "Padrón de Inmuebles (RG-005)",
+                    "Copia desde Padrón Maestro de Inmuebles ejecutada (" + nuevos.size() + " inmueble(s))",
+                    null, String.valueOf(nuevos.size()), null);
             List<InmuebleResponse> response = nuevos.stream()
                     .map(this::mapToInmuebleResponse)
                     .collect(Collectors.toList());
@@ -769,6 +801,11 @@ public class AutoevaluacionInfraestructuraController {
         act.agregarPlazoExtendido(request.nuevaFechaLimite());
         planTrabajoRepository.saveActividad(act);
         planTrabajoRepository.save(plan);
+
+        registrarHistorialInfra(procesoId, "INMUEBLES", "INFRAESTRUCTURA_PLAZO_EXTENDIDO", "ACTIVIDAD_PT001",
+                act.getId(), "Actividad 4.1 · Infraestructura",
+                "Plazo de Infraestructura (Actividad 4.1) extendido hasta " + act.getUltimoPlazoVigente(),
+                null, act.getUltimoPlazoVigente() != null ? act.getUltimoPlazoVigente().toString() : null, request.motivo());
 
         Map<String, Object> resp = new HashMap<>();
         resp.put("procesoId", procesoId);
@@ -858,6 +895,11 @@ public class AutoevaluacionInfraestructuraController {
             }
         }
 
+        registrarHistorialInfra(procesoId, "INMUEBLES", "INFRAESTRUCTURA_VERIFICADA_Y_REMITIDA", "PROCESO_AUTOEVALUACION",
+                procesoId, "RG-005 · Actividad 4.1",
+                "Infraestructura (RG-005) verificada y remitida a AEA (" + fuente.size() + " inmueble(s), Actividad 4.1: " + estadoActividad + ")",
+                null, estadoActividad, null);
+
         return ResponseEntity.ok(new VerificarInfraestructuraResponse(
                 procesoId,
                 true,
@@ -865,6 +907,26 @@ public class AutoevaluacionInfraestructuraController {
                 now,
                 "Infraestructura confirmada. Archivo copiado a la carpeta de la carrera: " + rutaCompletaArchivo
         ));
+    }
+
+    private void registrarHistorialInfra(
+            UUID procesoId,
+            String subseccion,
+            String tipoEvento,
+            String entidadTipo,
+            UUID entidadId,
+            String etiqueta,
+            String resumen,
+            String valorAnterior,
+            String valorNuevo,
+            String motivo
+    ) {
+        if (historialService != null && procesoId != null) {
+            historialService.registrar(
+                    procesoId, "INFRAESTRUCTURA", subseccion, tipoEvento,
+                    entidadTipo, entidadId, etiqueta, resumen, valorAnterior, valorNuevo, motivo, "MANUAL"
+            );
+        }
     }
 
     // Sobrecarga sin query params para compatibilidad directa en tests unitarios

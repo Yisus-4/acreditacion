@@ -49,6 +49,9 @@ public class ProgramaAnaliticoController {
     private final UserRepository userRepository;
     private final SincronizacionBidireccionalPlanService sincronizacionBidireccionalPlanService;
 
+    @Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.AutoevaluacionHistorialService historialService;
+
     public ProgramaAnaliticoController(
             SpringDataProgramaAnaliticoAsignaturaRepository programaRepository,
             SpringDataPlanEstudioFt001Repository planEstudioRepository,
@@ -146,6 +149,9 @@ public class ProgramaAnaliticoController {
         Instant now = Instant.now();
 
         for (ActividadCurricularPlanJpaEntity asig : plan.getAsignaturas()) {
+            if (asig.getEstadoDictado() != null && asig.getEstadoDictado().esInactiva()) {
+                continue;
+            }
             if (!nombresExistentes.contains(asig.getNombre().trim().toLowerCase())) {
                 ProgramaAnaliticoAsignaturaJpaEntity prog = new ProgramaAnaliticoAsignaturaJpaEntity();
                 prog.setId(UUID.randomUUID());
@@ -163,6 +169,10 @@ public class ProgramaAnaliticoController {
 
         if (!aGuardar.isEmpty()) {
             programaRepository.saveAll(aGuardar);
+            registrarHistorialPrograma(procesoId, "PROGRAMA_ANALITICO_INICIALIZADO", "PROGRAMA_ANALITICO",
+                    plan.getId(), plan.getNombrePlan(),
+                    "Se inicializaron " + aGuardar.size() + " programa(s) analítico(s) desde el plan de estudio",
+                    null, String.valueOf(aGuardar.size()));
         }
 
         List<ProgramaAnaliticoAsignaturaJpaEntity> total = programaRepository.findByProcesoIdOrderByNombreAsignaturaAsc(procesoId);
@@ -256,6 +266,10 @@ public class ProgramaAnaliticoController {
         entity.setEstado("CARGADO");
 
         ProgramaAnaliticoAsignaturaJpaEntity guardado = programaRepository.save(entity);
+        registrarHistorialPrograma(effectiveProcesoId, "PROGRAMA_ANALITICO_SUBIDO", "PROGRAMA_ANALITICO",
+                guardado.getId(), guardado.getNombreAsignatura(),
+                "Programa analítico PDF cargado para " + guardado.getNombreAsignatura() + " (" + guardado.getArchivoNombre() + ")",
+                null, "CARGADO");
         return ResponseEntity.ok(toDto(guardado));
     }
 
@@ -311,6 +325,11 @@ public class ProgramaAnaliticoController {
         }
 
         ProgramaAnaliticoAsignaturaJpaEntity guardado = programaRepository.save(entity);
+        registrarHistorialPrograma(procesoId, "PROGRAMA_ANALITICO_SUBIDO", "PROGRAMA_ANALITICO",
+                guardado.getId(), guardado.getNombreAsignatura(),
+                "Programa analítico actualizado para " + guardado.getNombreAsignatura()
+                        + (guardado.getArchivoNombre() != null ? " (" + guardado.getArchivoNombre() + ")" : ""),
+                null, guardado.getEstado());
         return ResponseEntity.ok(toDto(guardado));
     }
 
@@ -371,9 +390,23 @@ public class ProgramaAnaliticoController {
         long cargados = 0;
 
         if (effectivePlanId != null) {
-            total = asignaturaRepository.findByPlanEstudioIdOrderByNumeroOrdenAsc(effectivePlanId).size();
+            List<ActividadCurricularPlanJpaEntity> activas = asignaturaRepository
+                    .findByPlanEstudioIdOrderByNumeroOrdenAsc(effectivePlanId).stream()
+                    .filter(a -> a.getEstadoDictado() == null || !a.getEstadoDictado().esInactiva())
+                    .toList();
+            Set<UUID> activasIds = activas.stream()
+                    .map(ActividadCurricularPlanJpaEntity::getId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            total = activas.size();
             List<ProgramaAnaliticoAsignaturaJpaEntity> list = programaRepository.findByPlanEstudioId(effectivePlanId);
-            cargados = list.stream().filter(p -> "CARGADO".equalsIgnoreCase(p.getEstado())).count();
+            cargados = list.stream()
+                    .filter(p -> "CARGADO".equalsIgnoreCase(p.getEstado()))
+                    .filter(p -> p.getActividadCurricular() == null
+                            || p.getActividadCurricular().getId() == null
+                            || activasIds.isEmpty()
+                            || activasIds.contains(p.getActividadCurricular().getId()))
+                    .count();
         } else if (effectiveProcesoId != null) {
             total = programaRepository.countByProcesoId(effectiveProcesoId);
             cargados = programaRepository.countByProcesoIdAndEstado(effectiveProcesoId, "CARGADO");
@@ -413,6 +446,11 @@ public class ProgramaAnaliticoController {
             }
         }
 
+        registrarHistorialPrograma(effectiveProcesoId, "ACTIVIDAD_84_COMPLETADA", "ACTIVIDAD_PT001",
+                effectivePlanId, "Actividad 8.4 · Programas Analíticos",
+                "Actividad 8.4 completada (" + cargados + " de " + total + " programas analíticos cargados)",
+                null, "COMPLETADA");
+
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "mensaje", "Actividad 8.4 completada exitosamente.",
@@ -449,6 +487,11 @@ public class ProgramaAnaliticoController {
                 planTrabajoRepository.saveActividad(act84);
             }
         }
+
+        registrarHistorialPrograma(procesoId, "ACTIVIDAD_84_COMPLETADA", "ACTIVIDAD_PT001",
+                procesoId, "Actividad 8.4 · Programas Analíticos",
+                "Actividad 8.4 completada (" + cargados + " de " + total + " programas analíticos cargados)",
+                null, "COMPLETADA");
 
         return ResponseEntity.ok(Map.of(
                 "mensaje", "Actividad 8.4 completada exitosamente.",
@@ -531,7 +574,32 @@ public class ProgramaAnaliticoController {
                     asigGuardada.getPlanEstudio(), asigGuardada);
         }
 
-        return ResponseEntity.ok(toDto(programaRepository.save(entity)));
+        ProgramaAnaliticoAsignaturaJpaEntity savedProg = programaRepository.save(entity);
+        registrarHistorialPrograma(effectiveProcesoId, "DOCENTE_PROGRAMA_DESIGNADO", "PROGRAMA_ANALITICO",
+                savedProg.getId(), asig.getNombre(),
+                resolvedDocenteNombre != null
+                        ? "Docente designado para programa analítico de " + asig.getNombre() + ": " + resolvedDocenteNombre
+                        : "Designación docente removida del programa analítico de " + asig.getNombre(),
+                null, resolvedDocenteNombre);
+        return ResponseEntity.ok(toDto(savedProg));
+    }
+
+    private void registrarHistorialPrograma(
+            UUID procesoId,
+            String tipoEvento,
+            String entidadTipo,
+            UUID entidadId,
+            String etiqueta,
+            String resumen,
+            String valorAnterior,
+            String valorNuevo
+    ) {
+        if (historialService != null && procesoId != null) {
+            historialService.registrar(
+                    procesoId, "ESTRUCTURA_CURRICULAR", "PROGRAMAS_ANALITICOS", tipoEvento,
+                    entidadTipo, entidadId, etiqueta, resumen, valorAnterior, valorNuevo, null, "MANUAL"
+            );
+        }
     }
 
     private void validarPermisoDocenteDesignado(ProgramaAnaliticoAsignaturaJpaEntity entity) {

@@ -66,6 +66,9 @@ public class PlanEstudioController {
     private final SpringDataEstandarRepository estandarRepository;
     private final ActividadEstandarFichaService actividadEstandarFichaService;
 
+    @Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.AutoevaluacionHistorialService historialService;
+
     public PlanEstudioController(
             SpringDataPlanEstudioFt001Repository planRepository,
             SpringDataActividadCurricularPlanRepository asignaturaRepository,
@@ -251,6 +254,12 @@ public class PlanEstudioController {
             }
         }
 
+        registrarHistorialPlan(resuelto.effectiveProcesoId(), "ACTIVIDAD_83_COMPLETADA", "ACTIVIDAD_PT001",
+                resuelto.planEntidad() != null ? resuelto.planEntidad().getId() : null,
+                "Actividad 8.3 · Plan de Estudios FT-001",
+                "Actividad 8.3 validada y completada (" + eval.totalActivas() + " actividades curriculares completas)",
+                null, "COMPLETADA");
+
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "completada", true,
@@ -353,6 +362,10 @@ public class PlanEstudioController {
         if (guardado.getProcesoId() != null && sincronizacionBidireccionalPlanService != null) {
             sincronizacionBidireccionalPlanService.vincularOCrearMaestroParaPlanDeProceso(guardado);
         }
+        registrarHistorialPlan(guardado.getProcesoId(), "PLAN_ESTUDIO_CREADO", "PLAN_ESTUDIO", guardado.getId(),
+                guardado.getNombrePlan() != null ? guardado.getNombrePlan() : guardado.getCodigoResolucion(),
+                "Plan de estudio registrado en la autoevaluación: " + (guardado.getNombrePlan() != null ? guardado.getNombrePlan() : guardado.getCodigoResolucion()),
+                null, guardado.getCodigoResolucion());
         return ResponseEntity.status(HttpStatus.CREATED).body(toDto(guardado));
     }
 
@@ -379,6 +392,10 @@ public class PlanEstudioController {
         if (sincronizacionBidireccionalPlanService != null) {
             sincronizacionBidireccionalPlanService.propagarActualizacionPlan(actualizado);
         }
+        registrarHistorialPlan(actualizado.getProcesoId(), "PLAN_ESTUDIO_ACTUALIZADO", "PLAN_ESTUDIO", actualizado.getId(),
+                actualizado.getNombrePlan() != null ? actualizado.getNombrePlan() : actualizado.getCodigoResolucion(),
+                "Plan de estudio actualizado: " + (actualizado.getNombrePlan() != null ? actualizado.getNombrePlan() : actualizado.getCodigoResolucion()),
+                null, actualizado.getCodigoResolucion());
         return ResponseEntity.ok(toDto(actualizado));
     }
 
@@ -392,6 +409,9 @@ public class PlanEstudioController {
         validarPermisoEscrituraPlanPorId(planId);
         ActividadCurricularPlanDto dto = crearAsignaturaPlanService.ejecutar(planId, request);
         sincronizarCompletitudAutomaticaActividad83(planId);
+        registrarHistorialPorPlanId(planId, "ASIGNATURA_CREADA", "ASIGNATURA", dto.id(), dto.nombre(),
+                "Actividad curricular creada: " + (dto.codigo() != null ? "[" + dto.codigo() + "] " : "") + dto.nombre(),
+                null, dto.estadoDictado() != null ? dto.estadoDictado().name() : "ACTIVA");
         return ResponseEntity.status(HttpStatus.CREATED).body(dto);
     }
 
@@ -406,6 +426,9 @@ public class PlanEstudioController {
         validarPermisoEscrituraPlanPorId(planId);
         ActividadCurricularPlanDto dto = actualizarAsignaturaPlanService.ejecutar(planId, asigId, request);
         sincronizarCompletitudAutomaticaActividad83(planId);
+        registrarHistorialPorPlanId(planId, "ASIGNATURA_ACTUALIZADA", "ASIGNATURA", dto.id(), dto.nombre(),
+                "Actividad curricular actualizada: " + (dto.codigo() != null ? "[" + dto.codigo() + "] " : "") + dto.nombre(),
+                null, dto.horasReloj() != null ? dto.horasReloj() + " hs" : null);
         return ResponseEntity.ok(dto);
     }
 
@@ -417,8 +440,11 @@ public class PlanEstudioController {
             @PathVariable UUID asigId
     ) {
         validarPermisoEscrituraPlanPorId(planId);
+        String asigNombre = asignaturaRepository.findById(asigId).map(ActividadCurricularPlanJpaEntity::getNombre).orElse("Asignatura");
         eliminarAsignaturaPlanService.ejecutar(planId, asigId);
         sincronizarCompletitudAutomaticaActividad83(planId);
+        registrarHistorialPorPlanId(planId, "ASIGNATURA_ELIMINADA", "ASIGNATURA", asigId, asigNombre,
+                "Actividad curricular eliminada del plan: " + asigNombre, asigNombre, null);
         return ResponseEntity.noContent().build();
     }
 
@@ -440,6 +466,7 @@ public class PlanEstudioController {
         if (raw == null || raw.isBlank()) {
             throw new DomainValidationException("El estadoDictado es obligatorio (ACTIVA, SOLO_EXAMENES_FINALES o INACTIVA).");
         }
+        String estadoAnterior = asig.getEstadoDictado() != null ? asig.getEstadoDictado().name() : null;
         try {
             asig.setEstadoDictado(EstadoDictadoActividad.fromString(raw));
         } catch (IllegalArgumentException ex) {
@@ -450,6 +477,10 @@ public class PlanEstudioController {
             sincronizacionBidireccionalPlanService.propagarActualizacionAsignatura(asig.getPlanEstudio(), guardada);
         }
         sincronizarCompletitudAutomaticaActividad83(planId);
+        registrarHistorialPlan(asig.getPlanEstudio() != null ? asig.getPlanEstudio().getProcesoId() : null,
+                "ASIGNATURA_ESTADO_DICTADO_CAMBIADO", "ASIGNATURA", guardada.getId(), guardada.getNombre(),
+                "Estado de dictado cambiado en " + guardada.getNombre() + ": " + estadoAnterior + " -> " + guardada.getEstadoDictado().name(),
+                estadoAnterior, guardada.getEstadoDictado().name());
         ActividadEstandarFichaService.CompletitudEstado estado =
                 (actividadEstandarFichaService != null && guardada.getPlanEstudio() != null)
                         ? actividadEstandarFichaService.calcularEstadosCompletitud(
@@ -494,6 +525,10 @@ public class PlanEstudioController {
         }
         FichaEstandarActividadDto ficha = actividadEstandarFichaService.guardarFicha(planId, asigId, request);
         sincronizarCompletitudAutomaticaActividad83(planId);
+        registrarHistorialPorPlanId(planId, "ASIGNATURA_FICHA_ESTANDAR_GUARDADA", "FICHA_ESTANDAR", asigId,
+                ficha.asignaturaNombre(),
+                "Ficha de estándar CONEAU (Secciones 2.2 / 3) guardada para " + ficha.asignaturaNombre(),
+                null, (ficha.seccion22Completa() && ficha.seccion3Completa()) ? "COMPLETA" : "PARCIAL");
         return ResponseEntity.ok(ficha);
     }
 
@@ -515,10 +550,51 @@ public class PlanEstudioController {
                 body != null ? body.docenteNombre() : null
         );
         PlanEstudioFt001JpaEntity plan = actualizada.getPlanEstudio();
+        registrarHistorialPlan(plan != null ? plan.getProcesoId() : null,
+                "ASIGNATURA_DOCENTE_RESPONSABLE_DESIGNADO", "ASIGNATURA", actualizada.getId(), actualizada.getNombre(),
+                actualizada.getDocenteResponsableNombre() != null
+                        ? "Docente responsable designado para " + actualizada.getNombre() + ": " + actualizada.getDocenteResponsableNombre()
+                        : "Docente responsable removido de " + actualizada.getNombre(),
+                null, actualizada.getDocenteResponsableNombre());
         ActividadEstandarFichaService.CompletitudEstado estado = plan != null
                 ? actividadEstandarFichaService.calcularEstadosCompletitud(plan, List.of(actualizada)).get(actualizada.getId())
                 : null;
         return ResponseEntity.ok(toActividadDto(actualizada, planId, estado));
+    }
+
+    private void registrarHistorialPorPlanId(
+            UUID planId,
+            String tipoEvento,
+            String entidadTipo,
+            UUID entidadId,
+            String etiqueta,
+            String resumen,
+            String valorAnterior,
+            String valorNuevo
+    ) {
+        if (historialService == null || planId == null) {
+            return;
+        }
+        planRepository.findById(planId).ifPresent(plan ->
+                registrarHistorialPlan(plan.getProcesoId(), tipoEvento, entidadTipo, entidadId, etiqueta, resumen, valorAnterior, valorNuevo));
+    }
+
+    private void registrarHistorialPlan(
+            UUID procesoId,
+            String tipoEvento,
+            String entidadTipo,
+            UUID entidadId,
+            String etiqueta,
+            String resumen,
+            String valorAnterior,
+            String valorNuevo
+    ) {
+        if (historialService != null && procesoId != null) {
+            historialService.registrar(
+                    procesoId, "ESTRUCTURA_CURRICULAR", "PLAN_ESTUDIO_FT001", tipoEvento,
+                    entidadTipo, entidadId, etiqueta, resumen, valorAnterior, valorNuevo, null, "MANUAL"
+            );
+        }
     }
 
     private void validarPermisoEscrituraPlanPorId(UUID planId) {

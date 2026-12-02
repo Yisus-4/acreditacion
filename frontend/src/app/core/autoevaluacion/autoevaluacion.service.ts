@@ -17,6 +17,7 @@ import {
   EspacioFisicoActividadCurricularDto,
   AsignarActividadEspacioRequest,
   ResultadoSincronizacionDto,
+  AutoevaluacionMovimientoDto,
 } from './autoevaluacion.models';
 
 export * from './autoevaluacion.models';
@@ -219,6 +220,39 @@ export class AutoevaluacionService {
     return this.http.post<ResultadoSincronizacionDto>(
       `${this.baseUrl}/procesos/${procesoId}/copiar-datos-centrales`,
       payload || {}
+    );
+  }
+
+  // ---------------------------------------------------------------------------
+  // Historial de Movimientos de Autoevaluación
+  // ---------------------------------------------------------------------------
+
+  listarHistorialProceso(
+    procesoId: string,
+    filtros?: { dimension?: string; origen?: string; q?: string }
+  ): Observable<AutoevaluacionMovimientoDto[]> {
+    let params = new HttpParams();
+    if (filtros?.dimension) params = params.set('dimension', filtros.dimension);
+    if (filtros?.origen) params = params.set('origen', filtros.origen);
+    if (filtros?.q?.trim()) params = params.set('q', filtros.q.trim());
+    return this.http.get<AutoevaluacionMovimientoDto[]>(
+      `${this.baseUrl}/procesos/${procesoId}/historial`,
+      { params }
+    );
+  }
+
+  listarHistorialConvocatoria(
+    convocatoriaId: string,
+    filtros?: { procesoId?: string; dimension?: string; origen?: string; q?: string }
+  ): Observable<AutoevaluacionMovimientoDto[]> {
+    let params = new HttpParams();
+    if (filtros?.procesoId) params = params.set('procesoId', filtros.procesoId);
+    if (filtros?.dimension) params = params.set('dimension', filtros.dimension);
+    if (filtros?.origen) params = params.set('origen', filtros.origen);
+    if (filtros?.q?.trim()) params = params.set('q', filtros.q.trim());
+    return this.http.get<AutoevaluacionMovimientoDto[]>(
+      `${this.baseUrl}/convocatorias/${convocatoriaId}/historial`,
+      { params }
     );
   }
 }

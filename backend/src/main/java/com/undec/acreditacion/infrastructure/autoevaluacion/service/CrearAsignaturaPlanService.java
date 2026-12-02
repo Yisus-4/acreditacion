@@ -137,6 +137,9 @@ public class CrearAsignaturaPlanService {
         int totales = 0;
 
         for (ActividadCurricularPlanJpaEntity a : asignaturas) {
+            if (a.getEstadoDictado() != null && a.getEstadoDictado().esInactiva()) {
+                continue;
+            }
             int pres = a.getHorasPresenciales() != null ? a.getHorasPresenciales() : 0;
             int noPres = a.getHorasNoPresenciales() != null ? a.getHorasNoPresenciales() : 0;
             int reloj = a.getHorasReloj() != null ? a.getHorasReloj() : 0;

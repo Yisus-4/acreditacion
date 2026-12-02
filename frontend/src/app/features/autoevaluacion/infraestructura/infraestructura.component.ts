@@ -266,7 +266,15 @@ export class InfraestructuraComponent implements OnInit {
     }
 
     if (tenencia) {
-      list = list.filter((i) => i.condicionTenencia === tenencia || i.situacion?.toUpperCase() === tenencia.toUpperCase());
+      const tNorm = tenencia.toUpperCase();
+      list = list.filter((i) => {
+        const cond = (i.condicionTenencia || '').toUpperCase();
+        const sit = (i.situacion || '').toUpperCase();
+        if (tNorm === 'PROPIO') {
+          return cond === 'PROPIO' || cond === 'PROPIEDAD' || sit === 'PROPIO' || sit === 'PROPIEDAD';
+        }
+        return cond === tNorm || sit === tNorm;
+      });
     }
 
     return list;
@@ -1553,9 +1561,9 @@ export class InfraestructuraComponent implements OnInit {
             return;
           }
           const inmuebles = validos.reduce((acc, r) => acc + (r.inmueblesClonados || 0), 0);
-          const espacios = validos.reduce((acc, r) => acc + ((r as any).espaciosClonados ?? r.espaciosFisicosClonados ?? 0), 0);
+          const espacios = validos.reduce((acc, r) => acc + (r.espaciosClonados || 0), 0);
           const planes = validos.reduce((acc, r) => acc + (r.planesClonados || 0), 0);
-          const docentes = validos.reduce((acc, r) => acc + ((r as any).docentesClonados ?? r.cuerpoAcademicoClonado ?? 0), 0);
+          const docentes = validos.reduce((acc, r) => acc + (r.docentesClonados || 0), 0);
           this.notif.mostrar(
             this.successMessage,
             `¡Datos maestros copiados en copia aislada! (${inmuebles} inmuebles, ${espacios} espacios, ${planes} planes, ${docentes} docentes)`,

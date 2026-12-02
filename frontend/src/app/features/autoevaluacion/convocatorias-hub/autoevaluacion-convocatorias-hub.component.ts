@@ -92,6 +92,13 @@ interface CarreraConvocadaItem {
                 <div class="convocatoria-actions" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                   <button
                     type="button"
+                    class="btn-historial-hub"
+                    (click)="ingresarHistorialConvocatoria(conv.id)"
+                  >
+                    Historial de movimientos
+                  </button>
+                  <button
+                    type="button"
                     class="btn-acceder-carrera"
                     (click)="ingresarAutoevaluacionConvocatoria(conv.id)"
                   >
@@ -124,6 +131,24 @@ interface CarreraConvocadaItem {
       font-size: 13px;
       color: #6b7280;
       margin-bottom: 16px;
+    }
+
+    .btn-historial-hub {
+      display: inline-flex;
+      align-items: center;
+      padding: 9px 14px;
+      border-radius: 8px;
+      background: #f5f0f2;
+      color: #6a4d5a;
+      border: 1px solid #d6c4cc;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+
+      &:hover {
+        background: #eae3e7;
+      }
     }
 
     .breadcrumb-link {
@@ -692,6 +717,13 @@ export class AutoevaluacionConvocatoriasHubComponent implements OnInit {
   ingresarAutoevaluacionConvocatoria(convocatoriaId: string): void {
     this.contextService.seleccionarConvocatoria(convocatoriaId);
     this.router.navigate(['/autoevaluacion/infraestructura'], {
+      queryParams: { convocatoriaId },
+    });
+  }
+
+  ingresarHistorialConvocatoria(convocatoriaId: string): void {
+    this.contextService.seleccionarConvocatoria(convocatoriaId);
+    this.router.navigate(['/autoevaluacion/historial'], {
       queryParams: { convocatoriaId },
     });
   }

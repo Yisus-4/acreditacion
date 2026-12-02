@@ -50,6 +50,9 @@ public class SincronizacionAutoevaluacionService implements SincronizacionAutoev
     private final SpringDataPeriodoAcademicoRepository periodoAcademicoRepository;
     private final SpringDataSolicitudAsignacionCurricularRepository solicitudAsignacionRepository;
 
+    @Autowired(required = false)
+    private com.undec.acreditacion.infrastructure.auditoria.service.AutoevaluacionHistorialService historialService;
+
     public SincronizacionAutoevaluacionService(
             SpringDataProcesoAcreditacionRepository procesoRepository,
             SpringDataConvocatoriaRepository convocatoriaRepository,
@@ -479,7 +482,7 @@ public class SincronizacionAutoevaluacionService implements SincronizacionAutoev
             }
         }
 
-        return new ResultadoSincronizacionDto(
+        ResultadoSincronizacionDto resultado = new ResultadoSincronizacionDto(
                 procesoId,
                 planesClonados,
                 actividadesClonadas,
@@ -492,6 +495,38 @@ public class SincronizacionAutoevaluacionService implements SincronizacionAutoev
                 modo,
                 Instant.now()
         );
+
+        if (historialService != null) {
+            String dim = secs.size() == 1 ? switch (secs.iterator().next()) {
+                case PLANES_Y_ASIGNATURAS -> "ESTRUCTURA_CURRICULAR";
+                case CUERPO_ACADEMICO -> "CUERPO_ACADEMICO";
+                case INFRAESTRUCTURA_Y_ESPACIOS -> "INFRAESTRUCTURA";
+                case AMBITOS_PRACTICA -> "AMBITOS_FORMACION";
+            } : "GENERAL";
+            String resumen = String.format(
+                    "Sincronización desde Datos Centrales (%s): %d planes, %d asignaturas, %d docentes, %d asignaciones, %d inmuebles, %d espacios, %d ámbitos",
+                    modo != null ? modo.name() : "SOLO_FALTANTES",
+                    planesClonados, actividadesClonadas, docentesClonados, asignacionesDocentesClonadas,
+                    inmueblesClonados, espaciosClonados, ambitosPracticaClonados
+            );
+            String seccionesTexto = secs.stream().map(Enum::name).sorted().reduce((a, b) -> a + ", " + b).orElse("TODAS");
+            historialService.registrar(
+                    procesoId,
+                    dim,
+                    "SINCRONIZACION_CENTRAL",
+                    "SINCRONIZACION_DATOS_CENTRALES",
+                    "PROCESO_AUTOEVALUACION",
+                    procesoId,
+                    seccionesTexto,
+                    resumen,
+                    null,
+                    modo != null ? modo.name() : null,
+                    null,
+                    "SINCRONIZACION"
+            );
+        }
+
+        return resultado;
     }
 
     private int sincronizarActividadesPlan(

@@ -35,20 +35,40 @@ export interface AsignarActividadEspacioRequest {
 }
 
 export interface ResultadoSincronizacionDto {
+  procesoId: string;
   planesClonados: number;
-  asignaturasClonadas: number;
-  correlativasMapeadas: number;
-  programasAnaliticosClonados: number;
+  actividadesCurricularesClonadas: number;
+  docentesClonados: number;
+  asignacionesDocentesClonadas: number;
   inmueblesClonados: number;
-  espaciosFisicosClonados: number;
-  subespaciosClonados: number;
+  espaciosClonados: number;
+  vinculacionesEspacioActividadClonadas: number;
   ambitosPracticaClonados: number;
-  cuerpoAcademicoClonado: number;
-  asignacionesCatedraClonadas: number;
-  espaciosActividadesClonados: number;
-  seccionesProcesadas: string[];
-  modo: string;
-  ejecutadoEn: string;
+  modoEjecutado: string;
+  timestamp: string;
+}
+
+export interface AutoevaluacionMovimientoDto {
+  id: string;
+  convocatoriaId?: string | null;
+  procesoId: string;
+  carreraId?: string | null;
+  carreraNombre?: string | null;
+  dimension: string;
+  subseccion?: string | null;
+  tipoEvento: string;
+  entidadTipo?: string | null;
+  entidadId?: string | null;
+  entidadEtiqueta?: string | null;
+  resumen: string;
+  valorAnterior?: string | null;
+  valorNuevo?: string | null;
+  motivo?: string | null;
+  origenCambio: string;
+  usuarioId?: string | null;
+  usuarioNombre: string;
+  usuarioRol?: string | null;
+  creadoEn: string;
 }
 
 export interface EspacioFisico {
