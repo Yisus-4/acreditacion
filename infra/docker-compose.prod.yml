@@ -20,6 +20,13 @@ services:
       retries: 15
     restart: always
 
+  minio-init:
+    image: alpine:3.20
+    command: ["sh", "-c", "chown -R 65532:65532 /data && chmod -R u+rwX /data"]
+    volumes:
+      - minio_data:/data
+    restart: "no"
+
   minio:
     image: cgr.dev/chainguard/minio:latest
     container_name: acreditacion_storage
@@ -29,6 +36,9 @@ services:
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Debe definir MINIO_ROOT_PASSWORD en infra/.env}
     volumes:
       - minio_data:/data
+    depends_on:
+      minio-init:
+        condition: service_completed_successfully
     networks:
       - internal_net
     security_opt:
