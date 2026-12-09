@@ -32,15 +32,15 @@ interface CarreraConvocadaItem {
       <nav class="hub-breadcrumb" aria-label="Navegación secundaria">
         <a routerLink="/dashboard" class="breadcrumb-link">Inicio</a>
         <span class="breadcrumb-separator">/</span>
-        <span class="breadcrumb-current">Autoevaluación Institucional</span>
+        <span class="breadcrumb-current">Autoevaluación de la Carrera</span>
       </nav>
 
       <div class="hub-header">
         <div class="hub-header-text">
-          <h1 class="hub-title">Autoevaluación Institucional por Convocatoria</h1>
+          <h1 class="hub-title">Autoevaluación de la Carrera</h1>
           <p class="hub-subtitle">
-            Seleccione una convocatoria para acceder directamente a su espacio de trabajo de autoevaluación y gestionar
-            la infraestructura, los planes de estudio por carrera y los programas analíticos en copia aislada del padrón maestro.
+            Administración de la carrera: seleccione una convocatoria para gestionar la infraestructura, los planes de estudio,
+            el cuerpo académico y los programas analíticos en el espacio de autoevaluación.
           </p>
         </div>
         <div class="user-role-badge">

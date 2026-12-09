@@ -6,15 +6,15 @@ import { AmbitoPracticaService } from '../../../core/ambitos-practica/ambito-pra
 import { AmbitoPractica, TipoCategoriaAmbito } from '../../../core/ambitos-practica/ambito-practica.models';
 import { ConvenioService } from '../../../core/convenios/convenio.service';
 import { ConvenioInstitucional } from '../../../core/convenios/convenio.models';
-import { SubnavGestionInstitucionalComponent } from '../subnav-gestion-institucional/subnav-gestion-institucional.component';
+import { SubnavInstitucionComponent } from '../../institucion/subnav-institucion/subnav-institucion.component';
 
 @Component({
   selector: 'app-admin-ambitos-practica',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, SubnavGestionInstitucionalComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, SubnavInstitucionComponent],
   template: `
     <div class="vista-gestion-layout">
-      <app-subnav-gestion-institucional seccionActual="Ámbitos de práctica"></app-subnav-gestion-institucional>
+      <app-subnav-institucion seccionActual="Ámbitos de Práctica"></app-subnav-institucion>
 
       @if (errorMessage()) {
         <div class="alert-banner error">

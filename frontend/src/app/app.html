@@ -1,7 +1,7 @@
 @if (user()) {
   <header class="app-global-header" data-name="AppHeader">
     <div class="header-inner">
-      <!-- Izquierda: Isologotipo + Sistema de Acreditación -->
+      <!-- Izquierda: Isologotipo + Sistema de Gestión de Evaluaciones de Grado -->
       <a routerLink="/dashboard" class="brand-link" title="Ir al Inicio">
         <div class="brand-logo-frame">
           <img
@@ -10,7 +10,7 @@
             alt="Isologotipo UNdeC"
           />
         </div>
-        <span class="brand-title">Sistema de Acreditación</span>
+        <span class="brand-title">Sistema de Gestión de Evaluaciones de Grado</span>
       </a>
 
       <!-- Derecha: Notificaciones + Usuario ▾ -->
@@ -50,24 +50,33 @@
               <div class="user-panel-divider"></div>
 
               <a routerLink="/dashboard" class="user-panel-item" (click)="cerrarMenuUsuario()">
-                <span>Inicio / Tablero</span>
+                <span>Inicio / Pantalla principal</span>
               </a>
 
-              @if (puedeVerAutoevaluacion()) {
-                <a routerLink="/autoevaluacion" class="user-panel-item" (click)="cerrarMenuUsuario()">
-                  <span>Autoevaluación Institucional</span>
-                </a>
-              }
-
-              @if (puedeVerDesignaciones()) {
-                <a routerLink="/designaciones" class="user-panel-item" (click)="cerrarMenuUsuario()">
-                  <span>Designación y Asignación Docente</span>
-                </a>
-              }
-
               @if (user()?.roleCodes?.includes('AEA')) {
-                <a routerLink="/admin/users" class="user-panel-item" (click)="cerrarMenuUsuario()">
-                  <span>Administración de usuarios</span>
+                <a routerLink="/admin/estructura" class="user-panel-item" (click)="cerrarMenuUsuario()">
+                  <span>Estructura de la Institución</span>
+                </a>
+              }
+
+              @if (puedeVerInstitucion()) {
+                <a routerLink="/institucion" class="user-panel-item" (click)="cerrarMenuUsuario()">
+                  <span>Gestión de la Institución</span>
+                </a>
+              }
+
+              @if (puedeVerAcademica()) {
+                <a routerLink="/academica" class="user-panel-item" (click)="cerrarMenuUsuario()">
+                  <span>Gestión Académica</span>
+                </a>
+              }
+
+              @if (puedeVerAutoevaluacion()) {
+                <a routerLink="/acreditacion/convocatorias" class="user-panel-item" (click)="cerrarMenuUsuario()">
+                  <span>Gestión de Convocatorias</span>
+                </a>
+                <a routerLink="/autoevaluacion" class="user-panel-item" (click)="cerrarMenuUsuario()">
+                  <span>Autoevaluación de la Carrera</span>
                 </a>
               }
 

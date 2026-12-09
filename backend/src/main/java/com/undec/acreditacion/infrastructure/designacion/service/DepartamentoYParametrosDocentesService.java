@@ -26,6 +26,9 @@ public class DepartamentoYParametrosDocentesService {
     private final SpringDataPeriodoAcademicoRepository periodoRepository;
     private final SpringDataInstitucionRepository institucionRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SpringDataMecanismoEvaluacionDocenteRepository mecanismoEvaluacionRepository;
+
     public DepartamentoYParametrosDocentesService(
             SpringDataDepartamentoAcademicoRepository departamentoRepository,
             SpringDataCargoDocenteRepository cargoRepository,
@@ -49,7 +52,8 @@ public class DepartamentoYParametrosDocentesService {
                 listarCargos(incluirInactivos),
                 listarDedicaciones(incluirInactivos),
                 listarTiposDesignacion(incluirInactivos),
-                listarPeriodos(incluirInactivos)
+                listarPeriodos(incluirInactivos),
+                listarMecanismosEvaluacion(incluirInactivos)
         );
     }
 
@@ -467,6 +471,86 @@ public class DepartamentoYParametrosDocentesService {
 
     private TipoDesignacionDocenteDto toTipoDesignacionDto(TipoDesignacionDocenteJpaEntity e) {
         return new TipoDesignacionDocenteDto(e.getId(), e.getCodigo(), e.getNombre(), e.isEsRentado(), e.getOrden(), e.isActivo());
+    }
+
+    // -------------------------------------------------------------------------
+    // Mecanismos de Evaluación Docente
+    // -------------------------------------------------------------------------
+
+    @Transactional(readOnly = true)
+    public List<MecanismoEvaluacionDocenteDto> listarMecanismosEvaluacion(boolean incluirInactivos) {
+        if (mecanismoEvaluacionRepository == null) {
+            return List.of();
+        }
+        List<MecanismoEvaluacionDocenteJpaEntity> list = incluirInactivos
+                ? mecanismoEvaluacionRepository.findAllByOrderByOrdenAscNombreAsc()
+                : mecanismoEvaluacionRepository.findByActivoTrueOrderByOrdenAscNombreAsc();
+        return list.stream().map(this::toMecanismoEvaluacionDto).toList();
+    }
+
+    public MecanismoEvaluacionDocenteDto crearMecanismoEvaluacion(GuardarMecanismoEvaluacionRequest req) {
+        if (mecanismoEvaluacionRepository == null) {
+            throw new DomainValidationException("Repositorio de mecanismos de evaluación no disponible.");
+        }
+        if (req == null) {
+            throw new DomainValidationException("Los datos del mecanismo de evaluación son obligatorios.");
+        }
+        String codigo = normalizarCodigo(req.codigo(), "El código del mecanismo de evaluación es obligatorio.");
+        String nombre = requireTexto(req.nombre(), "El nombre del mecanismo de evaluación es obligatorio.");
+
+        if (mecanismoEvaluacionRepository.existsByCodigoIgnoreCase(codigo)) {
+            throw new DomainValidationException("Ya existe un mecanismo de evaluación con el código: " + codigo);
+        }
+
+        Instant now = Instant.now();
+        MecanismoEvaluacionDocenteJpaEntity entity = new MecanismoEvaluacionDocenteJpaEntity();
+        entity.setId(UUID.randomUUID());
+        entity.setCodigo(codigo);
+        entity.setNombre(nombre);
+        entity.setDescripcion(trimToNull(req.descripcion()));
+        entity.setOrden(req.orden() != null && req.orden() > 0 ? req.orden() : 1);
+        entity.setActivo(req.activo() == null || req.activo());
+        entity.setCreadoEn(now);
+        entity.setActualizadoEn(now);
+
+        return toMecanismoEvaluacionDto(mecanismoEvaluacionRepository.save(entity));
+    }
+
+    public MecanismoEvaluacionDocenteDto actualizarMecanismoEvaluacion(UUID id, GuardarMecanismoEvaluacionRequest req) {
+        if (mecanismoEvaluacionRepository == null) {
+            throw new DomainValidationException("Repositorio de mecanismos de evaluación no disponible.");
+        }
+        if (id == null || req == null) {
+            throw new DomainValidationException("El ID y los datos del mecanismo de evaluación son obligatorios.");
+        }
+        MecanismoEvaluacionDocenteJpaEntity entity = mecanismoEvaluacionRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró el mecanismo de evaluación ID: " + id));
+
+        String codigo = normalizarCodigo(req.codigo(), "El código del mecanismo de evaluación es obligatorio.");
+        String nombre = requireTexto(req.nombre(), "El nombre del mecanismo de evaluación es obligatorio.");
+
+        if (!entity.getCodigo().equalsIgnoreCase(codigo) && mecanismoEvaluacionRepository.existsByCodigoIgnoreCase(codigo)) {
+            throw new DomainValidationException("Ya existe otro mecanismo de evaluación con el código: " + codigo);
+        }
+
+        entity.setCodigo(codigo);
+        entity.setNombre(nombre);
+        entity.setDescripcion(trimToNull(req.descripcion()));
+        if (req.orden() != null && req.orden() > 0) {
+            entity.setOrden(req.orden());
+        }
+        if (req.activo() != null) {
+            entity.setActivo(req.activo());
+        }
+        entity.setActualizadoEn(Instant.now());
+
+        return toMecanismoEvaluacionDto(mecanismoEvaluacionRepository.save(entity));
+    }
+
+    private MecanismoEvaluacionDocenteDto toMecanismoEvaluacionDto(MecanismoEvaluacionDocenteJpaEntity e) {
+        return new MecanismoEvaluacionDocenteDto(
+                e.getId(), e.getCodigo(), e.getNombre(), e.getDescripcion(), e.getOrden(), e.isActivo()
+        );
     }
 
     private PeriodoAcademicoDto toPeriodoDto(PeriodoAcademicoJpaEntity e) {

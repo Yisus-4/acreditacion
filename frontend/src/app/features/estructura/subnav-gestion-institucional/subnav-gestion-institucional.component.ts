@@ -8,12 +8,16 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   template: `
     <header class="gestion-inst-header">
       <nav class="breadcrumb-nav" aria-label="Ruta de navegación">
+        <a routerLink="/dashboard" class="breadcrumb-link" title="Ir a la Pantalla Principal">
+          Inicio
+        </a>
+        <span class="breadcrumb-separator">/</span>
         <a
           routerLink="/admin/estructura"
           class="breadcrumb-link"
-          title="Ir al Panel de Gestión Institucional y Académica"
+          title="Ir a Estructura de la Institución"
         >
-          Gestión institucional
+          Estructura de la Institución
         </a>
         <span class="breadcrumb-separator">/</span>
         <a
@@ -24,9 +28,12 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
           {{ seccionActual() }}
         </a>
       </nav>
-      <nav class="subnav-tabs-bar" aria-label="Navegación Gestión Institucional">
+      <nav class="subnav-tabs-bar" aria-label="Navegación Estructura de la Institución">
         <a routerLink="/admin/instituciones" routerLinkActive="active" class="subnav-tab">
           Institución
+        </a>
+        <a routerLink="/admin/users" routerLinkActive="active" class="subnav-tab">
+          Usuarios y roles
         </a>
         <a routerLink="/admin/unidades-academicas-coneau" routerLinkActive="active" class="subnav-tab">
           Unidades académicas
@@ -37,11 +44,11 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
         <a routerLink="/admin/unidades-academicas" routerLinkActive="active" class="subnav-tab">
           Escuelas
         </a>
-        <a routerLink="/admin/infraestructura" routerLinkActive="active" class="subnav-tab">
-          Infraestructura
+        <a routerLink="/admin/carreras" routerLinkActive="active" class="subnav-tab">
+          Carreras
         </a>
-        <a routerLink="/admin/ambitos-practica" routerLinkActive="active" class="subnav-tab">
-          Ámbitos de práctica
+        <a routerLink="/admin/departamentos" routerLinkActive="active" class="subnav-tab">
+          Departamentos
         </a>
       </nav>
     </header>
@@ -86,18 +93,19 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
     }
     .subnav-tabs-bar {
       display: flex;
-      gap: 28px;
+      gap: 24px;
       align-items: flex-start;
       border-bottom: 1px solid var(--border-color, #e5e7eb);
       width: 100%;
       margin: 0;
       padding: 0;
+      flex-wrap: wrap;
     }
     .subnav-tab {
       display: flex;
       flex-direction: column;
       padding: 10px 0;
-      font-size: 16px;
+      font-size: 15px;
       color: var(--color-text-muted, #5a4a53);
       text-decoration: none;
       font-weight: 400;
@@ -125,18 +133,20 @@ export class SubnavGestionInstitucionalComponent {
     switch (this.seccionActual()) {
       case 'Institución':
         return '/admin/instituciones';
+      case 'Usuarios y roles':
+        return '/admin/users';
       case 'Unidades académicas':
         return '/admin/unidades-academicas-coneau';
       case 'Sedes y localizaciones':
         return '/admin/sedes';
       case 'Escuelas':
         return '/admin/unidades-academicas';
-      case 'Infraestructura':
-        return '/admin/infraestructura';
-      case 'Ámbitos de práctica':
-        return '/admin/ambitos-practica';
+      case 'Carreras':
+        return '/admin/carreras';
+      case 'Departamentos':
+        return '/admin/departamentos';
       default:
-        return '/admin/instituciones';
+        return '/admin/estructura';
     }
   }
 }

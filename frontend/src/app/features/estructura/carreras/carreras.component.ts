@@ -30,10 +30,11 @@ import {
 } from '../../../core/estructura/estructura.service';
 
 import { SubnavAcademicaComponent } from '../../academica/subnav-academica/subnav-academica.component';
+import { SubnavGestionInstitucionalComponent } from '../subnav-gestion-institucional/subnav-gestion-institucional.component';
 
 @Component({
   selector: 'app-carreras',
-  imports: [ReactiveFormsModule, SubnavAcademicaComponent],
+  imports: [ReactiveFormsModule, SubnavAcademicaComponent, SubnavGestionInstitucionalComponent],
   templateUrl: './carreras.component.html',
   styleUrl: './carreras.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -45,6 +46,7 @@ export class CarrerasComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly esContextoEstructura = this.route.snapshot.data['contexto'] === 'ESTRUCTURA';
   readonly canManage = computed(() => this.auth.hasRole('AEA'));
 
   readonly carreras = signal<CarreraResponse[]>([]);

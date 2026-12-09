@@ -87,10 +87,28 @@ export interface GuardarPeriodoAcademicoRequest {
   activo?: boolean;
 }
 
+export interface MecanismoEvaluacionDocente {
+  id: string;
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  orden: number;
+  activo: boolean;
+}
+
+export interface GuardarMecanismoEvaluacionRequest {
+  codigo: string;
+  nombre: string;
+  descripcion?: string | null;
+  orden?: number;
+  activo?: boolean;
+}
+
 export interface CatalogosDocentes {
   departamentos: DepartamentoAcademico[];
   cargos: CargoDocente[];
   dedicaciones: DedicacionDocente[];
   tiposDesignacion: TipoDesignacionDocente[];
   periodos: PeriodoAcademico[];
+  mecanismosEvaluacion?: MecanismoEvaluacionDocente[];
 }

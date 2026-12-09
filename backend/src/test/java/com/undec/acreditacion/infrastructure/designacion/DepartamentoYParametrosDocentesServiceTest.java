@@ -28,6 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -52,6 +53,8 @@ class DepartamentoYParametrosDocentesServiceTest {
     private SpringDataTipoDesignacionDocenteRepository tipoDesignacionRepository;
     @Mock
     private SpringDataPeriodoAcademicoRepository periodoRepository;
+    @Mock
+    private SpringDataMecanismoEvaluacionDocenteRepository mecanismoEvaluacionRepository;
     @Mock
     private SpringDataInstitucionRepository institucionRepository;
 
@@ -83,6 +86,7 @@ class DepartamentoYParametrosDocentesServiceTest {
                 periodoRepository,
                 institucionRepository
         );
+        ReflectionTestUtils.setField(parametrosService, "mecanismoEvaluacionRepository", mecanismoEvaluacionRepository);
         datosCentralesService = new DatosCentralesService(
                 planRepository,
                 docenteRepository,
@@ -297,6 +301,28 @@ class DepartamentoYParametrosDocentesServiceTest {
 
         assertEquals(1, resultado.size());
         assertEquals("25000111", resultado.get(0).dni());
+    }
+
+    @Test
+    @DisplayName("Crea mecanismo de evaluación normalizando código a mayúsculas y rechaza duplicados")
+    void creaMecanismoEvaluacionYValidaDuplicados() {
+        when(mecanismoEvaluacionRepository.existsByCodigoIgnoreCase("CONCURSO_PUBLICO")).thenReturn(false);
+        when(mecanismoEvaluacionRepository.save(any(MecanismoEvaluacionDocenteJpaEntity.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        MecanismoEvaluacionDocenteDto creado = parametrosService.crearMecanismoEvaluacion(
+                new GuardarMecanismoEvaluacionRequest(" concurso_publico ", "Concurso Público", "Evaluación por jurado", 1, true)
+        );
+
+        assertEquals("CONCURSO_PUBLICO", creado.codigo());
+        assertEquals("Concurso Público", creado.nombre());
+        assertEquals("Evaluación por jurado", creado.descripcion());
+        assertTrue(creado.activo());
+
+        when(mecanismoEvaluacionRepository.existsByCodigoIgnoreCase("CONCURSO_PUBLICO")).thenReturn(true);
+        assertThrows(DomainValidationException.class, () -> parametrosService.crearMecanismoEvaluacion(
+                new GuardarMecanismoEvaluacionRequest("concurso_publico", "Duplicado", null, 2, true)
+        ));
     }
 
     @Test

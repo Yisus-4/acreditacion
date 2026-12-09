@@ -13,15 +13,15 @@ import {
   CuerpoAcademicoMaestro,
   DatosCentralesService,
 } from '../../../core/services/datos-centrales.service';
-import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.component';
+import { SubnavInstitucionComponent } from '../../institucion/subnav-institucion/subnav-institucion.component';
 
 @Component({
   selector: 'app-academica-cuerpo-academico',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, SubnavAcademicaComponent],
+  imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, SubnavInstitucionComponent],
   template: `
     <div class="acad-wrap">
-      <app-subnav-academica seccionActual="Cuerpo Académico Troncal"></app-subnav-academica>
+      <app-subnav-institucion seccionActual="Cuerpo Académico Troncal"></app-subnav-institucion>
 
       @if (errorMessage()) {
         <div class="alert error alert-floating"><span>{{ errorMessage() }}</span><button type="button" (click)="errorMessage.set(null)">✕</button></div>

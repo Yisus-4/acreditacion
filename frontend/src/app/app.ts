@@ -63,7 +63,7 @@ export class App {
     );
   });
 
-  readonly puedeVerDesignaciones = computed(() => {
+  readonly puedeVerInstitucion = computed(() => {
     const roles = this.user()?.roleCodes ?? [];
     return roles.some((r) =>
       [
@@ -73,6 +73,25 @@ export class App {
         'CONSULTA_INSTITUCIONAL',
         'DIRECTOR_ESCUELA',
         'DIRECTOR_CARRERA',
+        'INFRAESTRUCTURA',
+        'BEDELIA',
+        'HIGIENE_SEGURIDAD',
+      ].includes(r)
+    );
+  });
+
+  readonly puedeVerAcademica = computed(() => {
+    const roles = this.user()?.roleCodes ?? [];
+    return roles.some((r) =>
+      [
+        'AEA',
+        'SECRETARIA_ACADEMICA',
+        'DIRECTOR_DEPARTAMENTO',
+        'CONSULTA_INSTITUCIONAL',
+        'DIRECTOR_ESCUELA',
+        'DIRECTOR_CARRERA',
+        'INFRAESTRUCTURA',
+        'BEDELIA',
       ].includes(r)
     );
   });

@@ -2,7 +2,7 @@
   <header class="panel-header">
     <div class="panel-header__content">
       <div class="panel-header__left">
-        <a class="back-link" routerLink="/dashboard">Volver al Panel Principal</a>
+        <a class="back-link" routerLink="/dashboard">Volver a la Pantalla Principal</a>
         <h1 class="panel-header__title">Gestión Académica</h1>
       </div>
     </div>
@@ -16,7 +16,7 @@
         <div class="section-content">
           <div class="section-item">
             <p class="section-desc">
-              Gestione las carreras de grado que dependen de cada escuela de la institución.
+              Consulte y administre las carreras de grado que dependen de cada escuela de la institución.
             </p>
             <a class="btn btn--primary" routerLink="/academica/carreras">
               {{ canManageCarreras() ? 'Administrar carreras' : 'Consultar carreras' }}
@@ -25,61 +25,46 @@
         </div>
       </section>
 
-      <!-- Estándares por Carrera -->
+      <!-- Estándares CONEAU -->
       <section class="admin-section">
-        <h2 class="section-heading">Estándares por Carrera</h2>
+        <h2 class="section-heading">Estándares CONEAU</h2>
         <div class="section-content">
           <div class="section-item">
             <p class="section-desc">
               Configure la plantilla normativa vigente por carrera para los criterios de Sección 2.2 (competencias, ejes o bloques) y Sección 3 (carga horaria) que heredan los planes de estudio.
             </p>
             <a class="btn btn--primary" routerLink="/academica/estandares">
-              {{ canManageEstandares() ? 'Administrar estándares' : 'Consultar estándares' }}
+              {{ canManageEstandares() ? 'Administrar estándares CONEAU' : 'Consultar estándares CONEAU' }}
             </a>
           </div>
         </div>
       </section>
 
-      <!-- Planes de estudio y actividades curriculares -->
+      <!-- Planes de estudio -->
       <section class="admin-section">
-        <h2 class="section-heading">Planes de estudio y actividades curriculares</h2>
+        <h2 class="section-heading">Planes de estudio</h2>
         <div class="section-content">
           <div class="section-item">
             <p class="section-desc">
-              Administre los planes de estudio por carrera (vigente / no vigente), carga horaria semanal y total, y las 3 situaciones curriculares de cada asignatura (Activa, Solo exámenes finales o Inactiva).
+              Administre los planes de estudio por carrera (vigente / no vigente), resoluciones de aprobación y carga horaria total y semanal.
             </p>
             <a class="btn btn--primary" routerLink="/academica/planes">
-              {{ canManagePlanes() ? 'Administrar planes y actividades curriculares' : 'Consultar planes y actividades curriculares' }}
+              {{ canManagePlanes() ? 'Administrar planes de estudio' : 'Consultar planes de estudio' }}
             </a>
           </div>
         </div>
       </section>
 
-      <!-- Departamentos Académicos y Parámetros Docentes -->
+      <!-- Actividades curriculares -->
       <section class="admin-section">
-        <h2 class="section-heading">Departamentos académicos y parámetros docentes</h2>
+        <h2 class="section-heading">Actividades curriculares</h2>
         <div class="section-content">
           <div class="section-item">
             <p class="section-desc">
-              Administre los Departamentos Académicos, cargos docentes, dedicaciones horarias (40/20/10 hs), tipos de designación y períodos académicos.
+              Gestione las asignaturas y actividades curriculares de cada plan, correlatividades, fichas de estándar y sus estados de dictado (Activa, Solo exámenes finales o Inactiva).
             </p>
-            <a class="btn btn--primary" routerLink="/academica/departamentos-parametros">
-              {{ canManageParametros() ? 'Administrar departamentos y parámetros' : 'Consultar departamentos y parámetros' }}
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <!-- Cuerpo académico troncal -->
-      <section class="admin-section">
-        <h2 class="section-heading">Cuerpo académico y padrón docente</h2>
-        <div class="section-content">
-          <div class="section-item">
-            <p class="section-desc">
-              Gestione el padrón institucional de docentes por Departamento Académico (legajo, referencia SIU-Mapuche y datos personales).
-            </p>
-            <a class="btn btn--primary" routerLink="/academica/cuerpo-academico">
-              {{ canManageCuerpoAcademico() ? 'Administrar cuerpo académico' : 'Consultar cuerpo académico' }}
+            <a class="btn btn--primary" routerLink="/academica/planes" [queryParams]="{ vista: 'actividades' }">
+              {{ canManagePlanes() ? 'Administrar actividades curriculares' : 'Consultar actividades curriculares' }}
             </a>
           </div>
         </div>

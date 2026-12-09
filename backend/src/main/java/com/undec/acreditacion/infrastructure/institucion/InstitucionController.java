@@ -37,7 +37,6 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/instituciones")
-@PreAuthorize("hasRole('AEA')")
 public class InstitucionController {
 
     private final RegistrarInstitucionUseCase registrarInstitucionUseCase;
@@ -68,6 +67,7 @@ public class InstitucionController {
     }
 
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<InstitucionResponse> registrarInstitucionMultipart(
             @RequestPart(value = "datos", required = false) String datosJson,
             @RequestPart(value = "logotipo", required = false) MultipartFile logotipo
@@ -95,6 +95,7 @@ public class InstitucionController {
     }
 
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<InstitucionResponse> registrarInstitucionJson(
             @RequestBody RegistrarInstitucionRequest request
     ) {
@@ -110,6 +111,7 @@ public class InstitucionController {
     }
 
     @GetMapping
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<List<InstitucionResponse>> listarInstituciones() {
         List<InstitucionResponse> lista = listarInstitucionesUseCase.listar().stream()
                 .map(i -> InstitucionResponse.fromDomain(i, documentStoragePort))
@@ -118,12 +120,14 @@ public class InstitucionController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<InstitucionResponse> obtenerPorId(@PathVariable UUID id) {
         Institucion institucion = consultarInstitucionUseCase.consultarPorId(id);
         return ResponseEntity.ok(InstitucionResponse.fromDomain(institucion, documentStoragePort));
     }
 
     @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<InstitucionResponse> actualizarInstitucionMultipart(
             @PathVariable UUID id,
             @RequestPart(value = "datos", required = false) String datosJson,
@@ -151,6 +155,7 @@ public class InstitucionController {
     }
 
     @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<InstitucionResponse> actualizarInstitucionJson(
             @PathVariable UUID id,
             @RequestBody RegistrarInstitucionRequest request
@@ -166,6 +171,7 @@ public class InstitucionController {
     }
 
     @PatchMapping("/{id}/estado")
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<InstitucionResponse> cambiarEstado(
             @PathVariable UUID id,
             @RequestParam(value = "activo", required = false) Boolean activoParam,
@@ -177,6 +183,7 @@ public class InstitucionController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('AEA')")
     public ResponseEntity<Void> eliminarInstitucion(@PathVariable UUID id) {
         eliminarInstitucionUseCase.eliminar(id);
         return ResponseEntity.noContent().build();

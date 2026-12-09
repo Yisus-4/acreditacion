@@ -2,8 +2,8 @@
   <header class="panel-header">
     <div class="panel-header__content">
       <div class="panel-header__left">
-        <a class="back-link" routerLink="/dashboard">Volver al Panel Principal</a>
-        <h1 class="panel-header__title">Gestión Institucional</h1>
+        <a class="back-link" routerLink="/dashboard">Volver a la Pantalla Principal</a>
+        <h1 class="panel-header__title">Estructura de la Institución</h1>
       </div>
     </div>
   </header>
@@ -12,11 +12,11 @@
     <div class="panel-surface">
       <!-- Institución -->
       <section class="admin-section">
-        <h2 class="section-heading">Institución</h2>
+        <h2 class="section-heading">Estructura de la Institución</h2>
         <div class="section-content">
           <div class="section-item">
             <p class="section-desc">
-              Gestione la información general de su institución universitaria, ubicación de la sede central y autoridades.
+              Gestione los datos generales de la institución universitaria, información de la sede central y autoridades. Esta información alimenta la sección Institución.
             </p>
             <a class="btn btn--primary" routerLink="/admin/instituciones">
               Administrar institución
@@ -25,9 +25,24 @@
         </div>
       </section>
 
-      <!-- Unidades académicas, escuelas y sedes -->
+      <!-- Usuarios, roles y permisos -->
       <section class="admin-section">
-        <h2 class="section-heading">Unidades académicas, escuelas, sedes y localizaciones</h2>
+        <h2 class="section-heading">Usuarios, roles y permisos</h2>
+        <div class="section-content">
+          <div class="section-item">
+            <p class="section-desc">
+              Administre las cuentas de usuario del sistema, la asignación de roles institucionales y los permisos por escuela o departamento.
+            </p>
+            <a class="btn btn--primary" routerLink="/admin/users">
+              Administrar usuarios, roles y permisos
+            </a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Unidades académicas, sedes, escuelas, carreras y departamentos -->
+      <section class="admin-section">
+        <h2 class="section-heading">Unidades académicas, sedes, escuelas, carreras y departamentos</h2>
         <div class="section-content">
           <div class="section-item">
             <p class="section-desc">
@@ -35,6 +50,15 @@
             </p>
             <a class="btn btn--primary" routerLink="/admin/unidades-academicas-coneau">
               Administrar unidades académicas
+            </a>
+          </div>
+
+          <div class="section-item">
+            <p class="section-desc">
+              Gestione las sedes y localizaciones relacionadas con la institución.
+            </p>
+            <a class="btn btn--primary" routerLink="/admin/sedes">
+              Administrar sedes y localizaciones
             </a>
           </div>
 
@@ -49,34 +73,19 @@
 
           <div class="section-item">
             <p class="section-desc">
-              Gestione las sedes y localizaciones relacionadas con la institución.
+              Gestione las carreras de grado que dependen de cada escuela de la institución.
             </p>
-            <a class="btn btn--primary" routerLink="/admin/sedes">
-              Administrar sedes y localizaciones
-            </a>
-          </div>
-        </div>
-      </section>
-
-      <!-- Infraestructura y Ámbitos de Práctica Maestros -->
-      <section class="admin-section">
-        <h2 class="section-heading">Infraestructura y Ámbitos de Práctica (Datos Maestros)</h2>
-        <div class="section-content">
-          <div class="section-item">
-            <p class="section-desc">
-              Cargue y administre el padrón maestro de inmuebles, espacios físicos y su vinculación con planes y actividades curriculares.
-            </p>
-            <a class="btn btn--primary" routerLink="/admin/infraestructura">
-              Administrar infraestructura
+            <a class="btn btn--primary" routerLink="/admin/carreras">
+              Administrar carreras
             </a>
           </div>
 
           <div class="section-item">
             <p class="section-desc">
-              Gestione el padrón maestro de ámbitos de formación práctica (RG-006) y convenios institucionales (RG-007).
+              Gestione los departamentos académicos (Dptos.) que conforman la estructura docente de la universidad y se consumen en Gestión de la Institución.
             </p>
-            <a class="btn btn--primary" routerLink="/admin/ambitos-practica">
-              Administrar ámbitos de práctica
+            <a class="btn btn--primary" routerLink="/admin/departamentos">
+              Administrar departamentos (Dptos.)
             </a>
           </div>
         </div>

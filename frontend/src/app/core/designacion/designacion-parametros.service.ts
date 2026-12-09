@@ -9,8 +9,10 @@ import {
   GuardarCargoDocenteRequest,
   GuardarDedicacionDocenteRequest,
   GuardarDepartamentoAcademicoRequest,
+  GuardarMecanismoEvaluacionRequest,
   GuardarPeriodoAcademicoRequest,
   GuardarTipoDesignacionRequest,
+  MecanismoEvaluacionDocente,
   PeriodoAcademico,
   TipoDesignacionDocente,
 } from './designacion-parametros.models';
@@ -68,5 +70,27 @@ export class DesignacionParametrosService {
 
   actualizarPeriodo(id: string, req: GuardarPeriodoAcademicoRequest): Observable<PeriodoAcademico> {
     return this.http.put<PeriodoAcademico>(`${this.baseUrl}/parametros-docentes/periodos/${id}`, req);
+  }
+
+  listarMecanismosEvaluacion(incluirInactivos = false): Observable<MecanismoEvaluacionDocente[]> {
+    const params = new HttpParams().set('incluirInactivos', String(incluirInactivos));
+    return this.http.get<MecanismoEvaluacionDocente[]>(
+      `${this.baseUrl}/parametros-docentes/mecanismos-evaluacion`,
+      { params }
+    );
+  }
+
+  crearMecanismoEvaluacion(req: GuardarMecanismoEvaluacionRequest): Observable<MecanismoEvaluacionDocente> {
+    return this.http.post<MecanismoEvaluacionDocente>(
+      `${this.baseUrl}/parametros-docentes/mecanismos-evaluacion`,
+      req
+    );
+  }
+
+  actualizarMecanismoEvaluacion(id: string, req: GuardarMecanismoEvaluacionRequest): Observable<MecanismoEvaluacionDocente> {
+    return this.http.put<MecanismoEvaluacionDocente>(
+      `${this.baseUrl}/parametros-docentes/mecanismos-evaluacion/${id}`,
+      req
+    );
   }
 }

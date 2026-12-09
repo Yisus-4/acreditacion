@@ -7,6 +7,16 @@ public record CatalogosDocentesDto(
         List<CargoDocenteDto> cargos,
         List<DedicacionDocenteDto> dedicaciones,
         List<TipoDesignacionDocenteDto> tiposDesignacion,
-        List<PeriodoAcademicoDto> periodos
+        List<PeriodoAcademicoDto> periodos,
+        List<MecanismoEvaluacionDocenteDto> mecanismosEvaluacion
 ) {
+    public CatalogosDocentesDto(
+            List<DepartamentoAcademicoDto> departamentos,
+            List<CargoDocenteDto> cargos,
+            List<DedicacionDocenteDto> dedicaciones,
+            List<TipoDesignacionDocenteDto> tiposDesignacion,
+            List<PeriodoAcademicoDto> periodos
+    ) {
+        this(departamentos, cargos, dedicaciones, tiposDesignacion, periodos, List.of());
+    }
 }

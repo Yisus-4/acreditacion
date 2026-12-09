@@ -2,26 +2,40 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
 import {
   CargoDocente,
   DedicacionDocente,
   DepartamentoAcademico,
+  MecanismoEvaluacionDocente,
   PeriodoAcademico,
   TipoDesignacionDocente,
 } from '../../../core/designacion/designacion-parametros.models';
 import { DesignacionParametrosService } from '../../../core/designacion/designacion-parametros.service';
-import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.component';
+import { SubnavGestionInstitucionalComponent } from '../../estructura/subnav-gestion-institucional/subnav-gestion-institucional.component';
+import { SubnavInstitucionComponent } from '../../institucion/subnav-institucion/subnav-institucion.component';
 
-type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'PERIODOS';
+type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'MECANISMOS' | 'PERIODOS';
 
 @Component({
   selector: 'app-academica-departamentos-parametros',
   standalone: true,
-  imports: [CommonModule, FormsModule, ReactiveFormsModule, SubnavAcademicaComponent],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ReactiveFormsModule,
+    RouterLink,
+    SubnavGestionInstitucionalComponent,
+    SubnavInstitucionComponent,
+  ],
   template: `
     <div class="acad-wrap">
-      <app-subnav-academica seccionActual="Departamentos y Parámetros"></app-subnav-academica>
+      @if (esContextoEstructura()) {
+        <app-subnav-gestion-institucional seccionActual="Departamentos"></app-subnav-gestion-institucional>
+      } @else {
+        <app-subnav-institucion seccionActual="Parámetros Cuerpo Académico"></app-subnav-institucion>
+      }
 
       @if (errorMessage()) {
         <div class="alert error">
@@ -42,18 +56,23 @@ type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'PER
             <button type="button" class="itab" [class.on]="tab() === 'DEPARTAMENTOS'" (click)="tab.set('DEPARTAMENTOS')">
               Departamentos Académicos ({{ departamentos().length }})
             </button>
-            <button type="button" class="itab" [class.on]="tab() === 'CARGOS'" (click)="tab.set('CARGOS')">
-              Cargos Docentes ({{ cargos().length }})
-            </button>
-            <button type="button" class="itab" [class.on]="tab() === 'DEDICACIONES'" (click)="tab.set('DEDICACIONES')">
-              Dedicaciones ({{ dedicaciones().length }})
-            </button>
-            <button type="button" class="itab" [class.on]="tab() === 'TIPOS'" (click)="tab.set('TIPOS')">
-              Tipos de Designación ({{ tiposDesignacion().length }})
-            </button>
-            <button type="button" class="itab" [class.on]="tab() === 'PERIODOS'" (click)="tab.set('PERIODOS')">
-              Períodos Académicos ({{ periodos().length }})
-            </button>
+            @if (!esContextoEstructura()) {
+              <button type="button" class="itab" [class.on]="tab() === 'CARGOS'" (click)="tab.set('CARGOS')">
+                Cargos Docentes ({{ cargos().length }})
+              </button>
+              <button type="button" class="itab" [class.on]="tab() === 'DEDICACIONES'" (click)="tab.set('DEDICACIONES')">
+                Dedicaciones ({{ dedicaciones().length }})
+              </button>
+              <button type="button" class="itab" [class.on]="tab() === 'TIPOS'" (click)="tab.set('TIPOS')">
+                Tipos de Designación ({{ tiposDesignacion().length }})
+              </button>
+              <button type="button" class="itab" [class.on]="tab() === 'MECANISMOS'" (click)="tab.set('MECANISMOS')">
+                Mecanismos de Evaluación ({{ mecanismosEvaluacion().length }})
+              </button>
+              <button type="button" class="itab" [class.on]="tab() === 'PERIODOS'" (click)="tab.set('PERIODOS')">
+                Períodos Académicos ({{ periodos().length }})
+              </button>
+            }
           </div>
 
           <div class="right-controls">
@@ -70,6 +89,25 @@ type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'PER
         </div>
 
         @if (tab() === 'DEPARTAMENTOS') {
+          @if (!esContextoEstructura()) {
+            <div class="source-note">
+              <span>
+                <strong>Tomado de Estructura de la Institución:</strong> los departamentos académicos (Dptos.) provienen de la estructura organizacional institucional.
+              </span>
+              @if (esAea()) {
+                <a routerLink="/admin/departamentos" class="btn-sec">Administrar en Estructura →</a>
+              }
+            </div>
+          } @else {
+            <div class="source-note">
+              <span>
+                Los departamentos académicos definidos aquí alimentan el módulo <strong>Gestión de la Institución (Cuerpo Académico)</strong>.
+              </span>
+              <a routerLink="/institucion/parametros-docentes" [queryParams]="{ tab: 'CARGOS' }" class="btn-sec">
+                Ir a Parámetros en Gestión de la Institución →
+              </a>
+            </div>
+          }
           <p class="sub-desc">
             Unidades organizacionales académicas responsables de administrar docentes y elaborar las solicitudes anuales y extraordinarias de designación y asignación docente.
           </p>
@@ -205,6 +243,39 @@ type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'PER
                 </tr>
               } @empty {
                 <tr><td [attr.colspan]="canManage() ? 6 : 5" class="empty">Sin tipos de designación parametrizados.</td></tr>
+              }
+            </tbody>
+          </table>
+        }
+
+        @if (tab() === 'MECANISMOS') {
+          <p class="sub-desc">
+            Mecanismos institucionales de evaluación del desempeño y acceso al cargo del cuerpo académico (referencia CONEAU Global).
+          </p>
+          <table class="tabla">
+            <thead>
+              <tr>
+                <th>Orden</th><th>Código</th><th>Mecanismo de Evaluación</th><th>Descripción</th><th>Estado</th>@if (canManage()) { <th>Acciones</th> }
+              </tr>
+            </thead>
+            <tbody>
+              @for (m of mecanismosEvaluacion(); track m.id) {
+                <tr>
+                  <td>{{ m.orden }}</td>
+                  <td><code>{{ m.codigo }}</code></td>
+                  <td><strong>{{ m.nombre }}</strong></td>
+                  <td>{{ m.descripcion || '—' }}</td>
+                  <td>
+                    <span class="badge" [class.vigente]="m.activo" [class.no-vigente]="!m.activo">
+                      {{ m.activo ? 'ACTIVO' : 'INACTIVO' }}
+                    </span>
+                  </td>
+                  @if (canManage()) {
+                    <td><button type="button" class="btn-sec" (click)="abrirModalMecanismo(m)">Editar</button></td>
+                  }
+                </tr>
+              } @empty {
+                <tr><td [attr.colspan]="canManage() ? 6 : 5" class="empty">Sin mecanismos de evaluación parametrizados.</td></tr>
               }
             </tbody>
           </table>
@@ -364,6 +435,33 @@ type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'PER
         </div>
       }
 
+      <!-- Modal Mecanismo de Evaluación -->
+      @if (modalMecanismo()) {
+        <div class="modal-bg">
+          <div class="modal-box">
+            <h3>{{ editandoMecanismo() ? 'Editar Mecanismo de Evaluación' : 'Nuevo Mecanismo de Evaluación' }}</h3>
+            <form [formGroup]="mecanismoForm" (ngSubmit)="guardarMecanismo()">
+              <div class="grid2">
+                <label>Código *<input type="text" formControlName="codigo" placeholder="Ej: CONCURSO_PUBLICO" /></label>
+                <label>Orden *<input type="number" formControlName="orden" min="1" /></label>
+              </div>
+              <label>Nombre del Mecanismo *<input type="text" formControlName="nombre" placeholder="Ej: Concurso Público de Antecedentes y Oposición" /></label>
+              <label>Descripción
+                <input type="text" formControlName="descripcion" placeholder="Descripción breve o normativa aplicable..." />
+              </label>
+              <label class="chk-inline">
+                <input type="checkbox" formControlName="activo" />
+                <span>Mecanismo activo</span>
+              </label>
+              <div class="m-actions">
+                <button type="button" class="btn-sec" (click)="modalMecanismo.set(false)">Cancelar</button>
+                <button type="submit" class="btn-pri" [disabled]="mecanismoForm.invalid">Guardar</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      }
+
       <!-- Modal Período -->
       @if (modalPeriodo()) {
         <div class="modal-bg">
@@ -407,6 +505,8 @@ type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'PER
     .itab { background: #f9fafb; border: 1px solid #e5e7eb; color: #5a4a53; padding: 7px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
     .itab.on { background: #6b4c5b; color: #fff; border-color: #6b4c5b; }
     .right-controls { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .source-note { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; background: #faf8f9; border: 1px solid #e5dde1; border-radius: 6px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; color: #5a4a53; }
+    .source-note a { text-decoration: none; }
     .sub-desc { margin: 0 0 12px; font-size: 13px; color: #6b7280; }
     .sub { color: #6b7280; font-size: 12px; }
     .tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -438,14 +538,21 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
   private readonly service = inject(DesignacionParametrosService);
   private readonly auth = inject(Auth);
   private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly tab = signal<TabParametro>('DEPARTAMENTOS');
+  readonly esContextoEstructura = signal(this.route.snapshot.data['contexto'] === 'ESTRUCTURA');
+  readonly esAea = computed(() => this.auth.hasRole('AEA'));
+
+  readonly tab = signal<TabParametro>(
+    this.route.snapshot.data['contexto'] === 'ESTRUCTURA' ? 'DEPARTAMENTOS' : 'CARGOS'
+  );
   readonly incluirInactivos = signal(false);
   readonly departamentos = signal<DepartamentoAcademico[]>([]);
   readonly cargos = signal<CargoDocente[]>([]);
   readonly dedicaciones = signal<DedicacionDocente[]>([]);
   readonly tiposDesignacion = signal<TipoDesignacionDocente[]>([]);
+  readonly mecanismosEvaluacion = signal<MecanismoEvaluacionDocente[]>([]);
   readonly periodos = signal<PeriodoAcademico[]>([]);
   readonly errorMessage = signal<string | null>(null);
   readonly successMessage = signal<string | null>(null);
@@ -461,6 +568,9 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
 
   readonly modalTipo = signal(false);
   readonly editandoTipo = signal<TipoDesignacionDocente | null>(null);
+
+  readonly modalMecanismo = signal(false);
+  readonly editandoMecanismo = signal<MecanismoEvaluacionDocente | null>(null);
 
   readonly modalPeriodo = signal(false);
   readonly editandoPeriodo = signal<PeriodoAcademico | null>(null);
@@ -479,6 +589,8 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
         return 'Nueva Dedicación';
       case 'TIPOS':
         return 'Nuevo Tipo';
+      case 'MECANISMOS':
+        return 'Nuevo Mecanismo';
       case 'PERIODOS':
         return 'Nuevo Período';
     }
@@ -514,6 +626,14 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
     activo: [true],
   });
 
+  readonly mecanismoForm = this.fb.nonNullable.group({
+    codigo: ['', Validators.required],
+    nombre: ['', Validators.required],
+    descripcion: [''],
+    orden: [1, [Validators.required, Validators.min(1)]],
+    activo: [true],
+  });
+
   readonly periodoForm = this.fb.nonNullable.group({
     codigo: ['', Validators.required],
     denominacion: ['', Validators.required],
@@ -525,6 +645,26 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
   });
 
   ngOnInit(): void {
+    const validTabs: TabParametro[] = [
+      'DEPARTAMENTOS',
+      'CARGOS',
+      'DEDICACIONES',
+      'TIPOS',
+      'MECANISMOS',
+      'PERIODOS',
+    ];
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        if (this.esContextoEstructura()) {
+          this.tab.set('DEPARTAMENTOS');
+          return;
+        }
+        const raw = (params.get('tab') || '').toUpperCase() as TabParametro;
+        if (validTabs.includes(raw)) {
+          this.tab.set(raw);
+        }
+      });
     this.cargarTodo();
   }
 
@@ -538,6 +678,7 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
           this.cargos.set(cat.cargos);
           this.dedicaciones.set(cat.dedicaciones);
           this.tiposDesignacion.set(cat.tiposDesignacion);
+          this.mecanismosEvaluacion.set(cat.mecanismosEvaluacion ?? []);
           this.periodos.set(cat.periodos);
         },
         error: (err) => this.errorMessage.set('No se pudieron cargar los catálogos: ' + (err.error?.error || err.message)),
@@ -557,6 +698,9 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
         break;
       case 'TIPOS':
         this.abrirModalTipo();
+        break;
+      case 'MECANISMOS':
+        this.abrirModalMecanismo();
         break;
       case 'PERIODOS':
         this.abrirModalPeriodo();
@@ -675,6 +819,35 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
         this.cargarTodo();
       },
       error: (err) => this.errorMessage.set(err.error?.error || err.error?.message || 'Error al guardar tipo de designación.'),
+    });
+  }
+
+  abrirModalMecanismo(m?: MecanismoEvaluacionDocente): void {
+    this.editandoMecanismo.set(m || null);
+    this.mecanismoForm.reset({
+      codigo: m?.codigo || '',
+      nombre: m?.nombre || '',
+      descripcion: m?.descripcion || '',
+      orden: m?.orden ?? (this.mecanismosEvaluacion().length + 1),
+      activo: m ? m.activo : true,
+    });
+    this.modalMecanismo.set(true);
+  }
+
+  guardarMecanismo(): void {
+    if (this.mecanismoForm.invalid) return;
+    const v = this.mecanismoForm.getRawValue();
+    const edit = this.editandoMecanismo();
+    const obs = edit
+      ? this.service.actualizarMecanismoEvaluacion(edit.id, v)
+      : this.service.crearMecanismoEvaluacion(v);
+    obs.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.modalMecanismo.set(false);
+        this.successMessage.set('Mecanismo de evaluación guardado correctamente.');
+        this.cargarTodo();
+      },
+      error: (err) => this.errorMessage.set(err.error?.error || err.error?.message || 'Error al guardar mecanismo de evaluación.'),
     });
   }
 

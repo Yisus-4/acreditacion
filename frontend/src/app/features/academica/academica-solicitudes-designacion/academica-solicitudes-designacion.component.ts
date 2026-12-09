@@ -59,7 +59,9 @@ type ModoMotivoAccion = 'EXCLUIR' | 'REACTIVAR' | 'BORRAR';
           <nav class="breadcrumb-nav" aria-label="Ruta de navegación">
             <a routerLink="/dashboard" class="breadcrumb-link">Inicio</a>
             <span class="breadcrumb-sep">/</span>
-            <span class="breadcrumb-current">Designación y Asignación Docente</span>
+            <a routerLink="/institucion" class="breadcrumb-link">Gestión de la Institución</a>
+            <span class="breadcrumb-sep">/</span>
+            <span class="breadcrumb-current">Solicitudes de Designación</span>
           </nav>
 
           <div class="header-title-row">

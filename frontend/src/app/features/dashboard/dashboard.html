@@ -40,76 +40,70 @@
       </section>
     }
 
-    <!-- Fila 1: Actividades de Acreditación y Gestión Docente -->
-    @if (canAccessAcreditacion || canAccessDesignaciones) {
-      <section class="inicio-section">
-        <h2 class="section-title">Actividades de Acreditación y Gestión Docente</h2>
-        <div class="modulos-grid">
-          @if (canAccessAcreditacion) {
-            <a class="modulo-card" routerLink="/acreditacion/convocatorias">
-              <h3 class="modulo-title">Convocatorias y Plan de Trabajo</h3>
+    <!-- Secciones reordenadas: Administración · Institución · Académica -->
+    @if (canAccessEstructura || canAccessInstitucion || canAccessAcademica) {
+      <div class="secciones-base-grid">
+        @if (canAccessEstructura) {
+          <section class="inicio-section">
+            <h2 class="section-title">Administración</h2>
+            <a class="modulo-card" routerLink="/admin/estructura">
+              <h3 class="modulo-title">Estructura de la Institución</h3>
               <p class="modulo-desc">
-                Apertura formal de convocatorias, formalización, normativa, cronograma y Comisión de Autoevaluación.
+                Administración de la estructura de la institución, usuarios/roles/permisos, unidades académicas, sedes/localizaciones, escuelas, carreras y dptos.
               </p>
-              <span class="btn-link-action">Acceder &rarr;</span>
+              <span class="btn-link-action">Estructura de la Institución &rarr;</span>
             </a>
+          </section>
+        }
 
-            <a class="modulo-card" routerLink="/autoevaluacion">
-              <h3 class="modulo-title">Autoevaluación Institucional</h3>
+        @if (canAccessInstitucion) {
+          <section class="inicio-section">
+            <h2 class="section-title">Institución</h2>
+            <a class="modulo-card" routerLink="/institucion">
+              <h3 class="modulo-title">Gestión de la Institución</h3>
               <p class="modulo-desc">
-                Gestión de dimensiones, infraestructura, estructura curricular, programas analíticos y estándares.
+                Administración de cuerpo académico (cargos, dedicaciones, tipos de designaciones, mecanismos de evaluación, períodos académicos, solicitudes de designación/asignaciones, cuerpo académico troncal), infraestructura y ámbitos de práctica.
               </p>
-              <span class="btn-link-action">Acceder &rarr;</span>
+              <span class="btn-link-action">Gestión de la Institución &rarr;</span>
             </a>
-          }
+          </section>
+        }
 
-          @if (canAccessDesignaciones) {
-            <a class="modulo-card" routerLink="/designaciones">
-              <h3 class="modulo-title">Designación y Asignación Docente</h3>
+        @if (canAccessAcademica) {
+          <section class="inicio-section">
+            <h2 class="section-title">Académica</h2>
+            <a class="modulo-card" routerLink="/academica">
+              <h3 class="modulo-title">Gestión Académica</h3>
               <p class="modulo-desc">
-                Solicitudes anuales y extraordinarias por período académico, carga horaria de actividades, asignaturas y reportes.
+                Administración de carreras, estándares CONEAU, planes de estudio y actividades curriculares.
               </p>
-              <span class="btn-link-action">Acceder &rarr;</span>
+              <span class="btn-link-action">Gestión Académica &rarr;</span>
             </a>
-          }
-        </div>
-      </section>
+          </section>
+        }
+      </div>
     }
 
-    <!-- Fila 2: Gestión y Administración -->
-    @if (isAdmin || canManageInstitutions || canAccessDatosCentrales) {
+    <!-- Evaluación de Grado -->
+    @if (canAccessAcreditacion) {
       <section class="inicio-section">
-        <h2 class="section-title">Gestión y Administración</h2>
+        <h2 class="section-title">Evaluación de Grado</h2>
         <div class="modulos-grid">
-          @if (isAdmin) {
-            <a class="modulo-card" routerLink="/admin/users">
-              <h3 class="modulo-title">Administración de Usuarios</h3>
-              <p class="modulo-desc">
-                Gestión centralizada de cuentas de usuario, asignación de roles y permisos del sistema.
-              </p>
-              <span class="btn-link-action">Acceder &rarr;</span>
-            </a>
-          }
+          <a class="modulo-card" routerLink="/acreditacion/convocatorias">
+            <h3 class="modulo-title">Gestión de Convocatorias</h3>
+            <p class="modulo-desc">
+              Administración de las convocatorias, formalizaciones, planes de trabajo, cronograma y comisión de autoevaluación.
+            </p>
+            <span class="btn-link-action">Gestión de Convocatorias &rarr;</span>
+          </a>
 
-          @if (canManageInstitutions) {
-            <a class="modulo-card" routerLink="/admin/estructura">
-              <h3 class="modulo-title">Gestión Institucional</h3>
-              <p class="modulo-desc">
-                Administración de institución, unidades académicas, sedes, escuelas, infraestructura y ámbitos de práctica maestros.
-              </p>
-              <span class="btn-link-action">Acceder &rarr;</span>
-            </a>
-          }
-
-          @if (canAccessDatosCentrales) {
-            <a class="modulo-card" routerLink="/academica">
-              <h3 class="modulo-title">Académica</h3>
-              <p class="modulo-desc">
-                Carreras, estándares CONEAU, planes de estudio (vigente / no vigente), actividades curriculares y cuerpo académico.
-              </p>
-              <span class="btn-link-action">Acceder &rarr;</span>
-            </a>
-          }
+          <a class="modulo-card" routerLink="/autoevaluacion">
+            <h3 class="modulo-title">Autoevaluación de la Carrera</h3>
+            <p class="modulo-desc">
+              Administración de la carrera.
+            </p>
+            <span class="btn-link-action">Autoevaluación de la Carrera &rarr;</span>
+          </a>
         </div>
       </section>
     }

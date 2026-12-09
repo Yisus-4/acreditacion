@@ -8,12 +8,12 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
   template: `
     <header class="academica-header">
       <nav class="breadcrumb-nav" aria-label="Ruta de navegación académica">
-        <a routerLink="/dashboard" class="breadcrumb-link" title="Ir al Panel Principal">
-          Dashboard
+        <a routerLink="/dashboard" class="breadcrumb-link" title="Ir a la Pantalla Principal">
+          Inicio
         </a>
         <span class="breadcrumb-separator">/</span>
         <a routerLink="/academica" class="breadcrumb-link" title="Ir a Gestión Académica">
-          Académica
+          Gestión Académica
         </a>
         <span class="breadcrumb-separator">/</span>
         <a [routerLink]="getSeccionRoute()" class="breadcrumb-link breadcrumb-current">
@@ -25,16 +25,10 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
           Carreras
         </a>
         <a routerLink="/academica/estandares" routerLinkActive="active" class="subnav-tab">
-          Estándares
+          Estándares CONEAU
         </a>
         <a routerLink="/academica/planes" routerLinkActive="active" class="subnav-tab">
-          Planes y Actividades Curriculares
-        </a>
-        <a routerLink="/academica/departamentos-parametros" routerLinkActive="active" class="subnav-tab">
-          Departamentos y Parámetros
-        </a>
-        <a routerLink="/academica/cuerpo-academico" routerLinkActive="active" class="subnav-tab">
-          Cuerpo Académico Troncal
+          Planes de estudio y Actividades curriculares
         </a>
       </nav>
     </header>
@@ -84,7 +78,7 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
       display: flex;
       flex-direction: column;
       padding: 10px 0;
-      font-size: 16px;
+      font-size: 15px;
       color: var(--color-text-muted, #5a4a53);
       text-decoration: none;
       font-weight: 400;
@@ -111,17 +105,10 @@ export class SubnavAcademicaComponent {
       case 'Carreras':
         return '/academica/carreras';
       case 'Estándares':
+      case 'Estándares CONEAU':
         return '/academica/estandares';
       case 'Planes y Actividades Curriculares':
         return '/academica/planes';
-      case 'Departamentos y Parámetros':
-        return '/academica/departamentos-parametros';
-      case 'Cuerpo Académico Troncal':
-        return '/academica/cuerpo-academico';
-      case 'Solicitudes de Designación':
-        return '/academica/solicitudes-designacion';
-      case 'Reportes y Comparador':
-        return '/academica/reportes-designacion';
       default:
         return '/academica/planes';
     }

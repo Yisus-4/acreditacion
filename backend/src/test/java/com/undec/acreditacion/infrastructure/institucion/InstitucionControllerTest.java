@@ -22,6 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -402,5 +403,26 @@ class InstitucionControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(eliminarInstitucionUseCase).eliminar(id);
+    }
+
+    @Test
+    @DisplayName("Permisos: lectura institucional abierta a usuarios autenticados y escritura restringida a AEA")
+    void verificaPermisosLecturaYEscritura() throws Exception {
+        PreAuthorize listarAuth = InstitucionController.class
+                .getMethod("listarInstituciones")
+                .getAnnotation(PreAuthorize.class);
+        PreAuthorize obtenerAuth = InstitucionController.class
+                .getMethod("obtenerPorId", UUID.class)
+                .getAnnotation(PreAuthorize.class);
+        PreAuthorize eliminarAuth = InstitucionController.class
+                .getMethod("eliminarInstitucion", UUID.class)
+                .getAnnotation(PreAuthorize.class);
+
+        org.junit.jupiter.api.Assertions.assertNotNull(listarAuth);
+        org.junit.jupiter.api.Assertions.assertEquals("isAuthenticated()", listarAuth.value());
+        org.junit.jupiter.api.Assertions.assertNotNull(obtenerAuth);
+        org.junit.jupiter.api.Assertions.assertEquals("isAuthenticated()", obtenerAuth.value());
+        org.junit.jupiter.api.Assertions.assertNotNull(eliminarAuth);
+        org.junit.jupiter.api.Assertions.assertEquals("hasRole('AEA')", eliminarAuth.value());
     }
 }

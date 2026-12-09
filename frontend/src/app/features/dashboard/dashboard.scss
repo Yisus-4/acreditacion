@@ -91,6 +91,18 @@
 }
 
 /* Modulos Grid */
+.secciones-base-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+  width: 100%;
+  align-items: stretch;
+
+  .inicio-section {
+    height: 100%;
+  }
+}
+
 .modulos-grid {
   display: flex;
   gap: 24px;

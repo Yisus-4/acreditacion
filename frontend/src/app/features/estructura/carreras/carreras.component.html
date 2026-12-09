@@ -1,5 +1,9 @@
 <div class="vista-gestion-layout">
-  <app-subnav-academica seccionActual="Carreras"></app-subnav-academica>
+  @if (esContextoEstructura) {
+    <app-subnav-gestion-institucional seccionActual="Carreras"></app-subnav-gestion-institucional>
+  } @else {
+    <app-subnav-academica seccionActual="Carreras"></app-subnav-academica>
+  }
 
   @if (errorMessage()) {
     <div class="alert-banner-figma error">

@@ -15,7 +15,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 @RestController
-@RequestMapping({"/api/academica", "/api/datos-centrales"})
+@RequestMapping({"/api/academica", "/api/datos-centrales", "/api/institucion"})
 @PreAuthorize("isAuthenticated()")
 public class DepartamentoYParametrosDocentesController {
 
@@ -154,6 +154,32 @@ public class DepartamentoYParametrosDocentesController {
             @RequestBody GuardarPeriodoAcademicoRequest request
     ) {
         return ResponseEntity.ok(service.actualizarPeriodo(id, request));
+    }
+
+    // --- Mecanismos de Evaluación Docente ---
+
+    @GetMapping("/parametros-docentes/mecanismos-evaluacion")
+    public ResponseEntity<List<MecanismoEvaluacionDocenteDto>> listarMecanismosEvaluacion(
+            @RequestParam(defaultValue = "false") boolean incluirInactivos
+    ) {
+        return ResponseEntity.ok(service.listarMecanismosEvaluacion(incluirInactivos));
+    }
+
+    @PostMapping("/parametros-docentes/mecanismos-evaluacion")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA')")
+    public ResponseEntity<MecanismoEvaluacionDocenteDto> crearMecanismoEvaluacion(
+            @RequestBody GuardarMecanismoEvaluacionRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.crearMecanismoEvaluacion(request));
+    }
+
+    @PutMapping("/parametros-docentes/mecanismos-evaluacion/{id}")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA')")
+    public ResponseEntity<MecanismoEvaluacionDocenteDto> actualizarMecanismoEvaluacion(
+            @PathVariable UUID id,
+            @RequestBody GuardarMecanismoEvaluacionRequest request
+    ) {
+        return ResponseEntity.ok(service.actualizarMecanismoEvaluacion(id, request));
     }
 
     @ExceptionHandler(DomainValidationException.class)

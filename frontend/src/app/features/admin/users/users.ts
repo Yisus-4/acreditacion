@@ -7,7 +7,6 @@ import {
   signal,
 } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 
 import { RoleItem, UserItem, UsersService } from '../../../core/users/users.service';
@@ -19,6 +18,7 @@ import {
   NotificationService,
   SolicitudNotificacion,
 } from '../../../core/notifications/notification.service';
+import { SubnavGestionInstitucionalComponent } from '../../estructura/subnav-gestion-institucional/subnav-gestion-institucional.component';
 
 export type FiltroEstado = 'TODOS' | 'PENDIENTES' | 'ACTIVOS' | 'INACTIVOS';
 
@@ -37,7 +37,7 @@ export type TableRowItem =
 
 @Component({
   selector: 'app-users',
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, SubnavGestionInstitucionalComponent],
   templateUrl: './users.html',
   styleUrl: './users.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

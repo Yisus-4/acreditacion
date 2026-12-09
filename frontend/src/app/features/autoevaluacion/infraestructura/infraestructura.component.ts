@@ -37,7 +37,7 @@ import {
   Provincia,
 } from '../../../core/geografia/geografia.service';
 import { SubnavAutoevaluacionComponent } from '../subnav-autoevaluacion/subnav-autoevaluacion.component';
-import { SubnavGestionInstitucionalComponent } from '../../estructura/subnav-gestion-institucional/subnav-gestion-institucional.component';
+import { SubnavInstitucionComponent } from '../../institucion/subnav-institucion/subnav-institucion.component';
 import { AutoevaluacionContextService } from '../../../core/autoevaluacion/autoevaluacion-context.service';
 import { NotificationState } from '../../../core/autoevaluacion/notification-state.helper';
 import { PlanEstudioService } from '../../../core/planes-estudio/plan-estudio.service';
@@ -57,7 +57,7 @@ import {
     ReactiveFormsModule,
     RouterModule,
     SubnavAutoevaluacionComponent,
-    SubnavGestionInstitucionalComponent,
+    SubnavInstitucionComponent,
   ],
   templateUrl: './infraestructura.component.html',
   styleUrl: './infraestructura.component.scss',
