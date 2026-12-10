@@ -55,6 +55,9 @@ public class ConvocatoriaController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.undec.acreditacion.infrastructure.security.AuthenticatedUserProvider authenticatedUserProvider;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SincronizarFinalizacionConvocatoriaService sincronizarFinalizacionService;
+
     public ConvocatoriaController(
             IniciarConvocatoriaUseCase iniciarConvocatoriaUseCase,
             IniciarConvocatoriaEscuelaUseCase iniciarConvocatoriaEscuelaUseCase,
@@ -244,8 +247,12 @@ public class ConvocatoriaController {
                     continue;
                 }
             }
-            if (estado != null && !estado.isBlank()) {
-                if (!ec.estado().name().equalsIgnoreCase(estado)) {
+            if (estado != null && !estado.isBlank() && !estado.equalsIgnoreCase("TODAS")) {
+                if (estado.equalsIgnoreCase("EN_CURSO") || estado.equalsIgnoreCase("ACTIVAS")) {
+                    if (ec.estado() == EstadoConvocatoria.FINALIZADA || ec.estado() == EstadoConvocatoria.CANCELADA) {
+                        continue;
+                    }
+                } else if (!ec.estado().name().equalsIgnoreCase(estado)) {
                     continue;
                 }
             }
@@ -284,7 +291,10 @@ public class ConvocatoriaController {
         // Incluir procesos individuales o sueltos que no pertenezcan a ninguna convocatoria de escuela
         EstadoProcesoAcreditacion estadoProcesoFiltro = null;
         boolean estadoFiltroEsSoloEscuela = false;
-        if (estado != null && !estado.isBlank()) {
+        if (estado != null && !estado.isBlank()
+                && !estado.equalsIgnoreCase("TODAS")
+                && !estado.equalsIgnoreCase("EN_CURSO")
+                && !estado.equalsIgnoreCase("ACTIVAS")) {
             try {
                 estadoProcesoFiltro = EstadoProcesoAcreditacion.valueOf(estado.trim().toUpperCase());
             } catch (IllegalArgumentException ex) {
@@ -376,7 +386,7 @@ public class ConvocatoriaController {
     }
 
     @PostMapping("/{id}/reiniciar-test")
-    @PreAuthorize("hasRole('AEA')")
+    @PreAuthorize("hasRole('ADMIN_SISTEMA')")
     @Transactional
     public ResponseEntity<ConvocatoriaDetalleResponse> reiniciarConvocatoriaTest(@PathVariable UUID id) {
         reiniciarConvocatoriaEscuelaTestUseCase.reiniciar(id);
@@ -388,8 +398,31 @@ public class ConvocatoriaController {
         return ResponseEntity.ok(construirDetalleResponseDesdeEscuela(detalle));
     }
 
+    @PostMapping("/{id}/cancelar")
+    @PreAuthorize("hasRole('ADMIN_SISTEMA')")
+    @Transactional
+    public ResponseEntity<ConvocatoriaDetalleResponse> cancelarConvocatoria(
+            @PathVariable UUID id,
+            @RequestBody(required = false) java.util.Map<String, String> body
+    ) {
+        Convocatoria convocatoria = convocatoriaEscuelaRepository.findById(id)
+                .orElseThrow(() -> new com.undec.acreditacion.domain.exceptions.ResourceNotFoundException(
+                        "Convocatoria no encontrada: " + id));
+        String estadoAnterior = convocatoria.getEstado().name();
+        String motivo = body != null ? body.get("motivo") : null;
+        convocatoria.cancelar();
+        convocatoriaEscuelaRepository.save(convocatoria);
+
+        ConvocatoriaEscuelaDetalleDto detalle = consultarConvocatoriaEscuelaUseCase.obtenerPorId(id);
+        registrarMovimiento(id, null, null, "CONVOCATORIA", "CONVOCATORIA", id,
+                "CONVOCATORIA_CANCELADA",
+                "Convocatoria " + detalle.codigo() + " cancelada (baja lógica) por Administrador del Sistema",
+                estadoAnterior, "CANCELADA", motivo, null);
+        return ResponseEntity.ok(construirDetalleResponseDesdeEscuela(detalle));
+    }
+
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('AEA')")
+    @PreAuthorize("hasRole('ADMIN_SISTEMA')")
     @Transactional
     public ResponseEntity<Void> eliminarConvocatoria(@PathVariable UUID id) {
         eliminarConvocatoriaUseCase.ejecutar(id);
@@ -638,6 +671,9 @@ public class ConvocatoriaController {
         UUID usuarioId = resolverUsuarioAutenticadoId();
         plan.finalizarActividadElaboracionPlan(usuarioId);
         planTrabajoRepository.save(plan);
+        if (sincronizarFinalizacionService != null) {
+            sincronizarFinalizacionService.verificarYFinalizarPorProceso(id);
+        }
         registrarMovimiento(null, id, null, "PLAN_TRABAJO", "PLAN_TRABAJO", plan.getId(),
                 "ACTIVIDAD_PLAN_FINALIZADA",
                 "Actividad Elaborar Plan de Trabajo (PT-001) finalizada",
@@ -863,7 +899,9 @@ public class ConvocatoriaController {
             return true; // En tests unitarios standalone sin contexto de seguridad
         }
         if (auth.getAuthorities() != null && auth.getAuthorities().stream().anyMatch(a ->
-                a.getAuthority().equals("ROLE_AEA")
+                a.getAuthority().equals("ROLE_ADMIN_SISTEMA")
+                        || a.getAuthority().equals("ADMIN_SISTEMA")
+                        || a.getAuthority().equals("ROLE_AEA")
                         || a.getAuthority().equals("ROLE_SECRETARIA_ACADEMICA")
                         || a.getAuthority().equals("ROLE_INFRAESTRUCTURA") || a.getAuthority().equals("ROLE_BEDELIA")
                         || a.getAuthority().equals("ROLE_HIGIENE_SEGURIDAD") || a.getAuthority().equals("ROLE_BIBLIOTECA")
@@ -874,7 +912,8 @@ public class ConvocatoriaController {
             return true;
         }
         return userOpt.map(u -> u.getRoles().stream()
-                .anyMatch(r -> "AEA".equals(r.getCode())
+                .anyMatch(r -> "ADMIN_SISTEMA".equals(r.getCode())
+                        || "AEA".equals(r.getCode())
                         || "SECRETARIA_ACADEMICA".equals(r.getCode())
                         || "INFRAESTRUCTURA".equals(r.getCode()) || "BEDELIA".equals(r.getCode())
                         || "HIGIENE_SEGURIDAD".equals(r.getCode()) || "BIBLIOTECA".equals(r.getCode())))

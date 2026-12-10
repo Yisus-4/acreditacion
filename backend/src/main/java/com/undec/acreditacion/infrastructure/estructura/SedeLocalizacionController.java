@@ -125,7 +125,7 @@ public class SedeLocalizacionController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('AEA')")
+    @PreAuthorize("hasRole('ADMIN_SISTEMA')")
     public ResponseEntity<Void> eliminar(@PathVariable UUID id) {
         eliminarSedeLocalizacionUseCase.eliminar(id);
         return ResponseEntity.noContent().build();

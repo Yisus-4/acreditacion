@@ -111,7 +111,7 @@ public class UnidadAcademicaController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('AEA')")
+    @PreAuthorize("hasRole('ADMIN_SISTEMA')")
     public ResponseEntity<Void> eliminar(@PathVariable UUID id) {
         eliminarUnidadAcademicaUseCase.eliminar(id);
         return ResponseEntity.noContent().build();

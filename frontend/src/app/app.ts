@@ -5,7 +5,8 @@ import { Auth } from './core/auth/auth';
 import { NotificacionesCampanaComponent } from './core/notifications/notificaciones-campana/notificaciones-campana.component';
 
 const ROL_LABELS: Record<string, string> = {
-  AEA: 'Área de Evaluación y Acreditación (Admin)',
+  ADMIN_SISTEMA: 'Administrador del Sistema',
+  AEA: 'Área de Evaluación y Acreditación',
   SECRETARIA_ACADEMICA: 'Secretaría de Gestión Académica',
   CONSULTA_INSTITUCIONAL: 'Consulta Institucional',
   DIRECTOR_CARRERA: 'Director de Carrera',
@@ -46,10 +47,16 @@ export class App {
     return ROL_LABELS[roles[0]] || roles[0];
   });
 
+  readonly puedeVerEstructura = computed(() => {
+    const roles = this.user()?.roleCodes ?? [];
+    return roles.includes('ADMIN_SISTEMA') || roles.includes('AEA');
+  });
+
   readonly puedeVerAutoevaluacion = computed(() => {
     const roles = this.user()?.roleCodes ?? [];
     return roles.some((r) =>
       [
+        'ADMIN_SISTEMA',
         'AEA',
         'SECRETARIA_ACADEMICA',
         'DIRECTOR_ESCUELA',
@@ -68,6 +75,7 @@ export class App {
     const roles = this.user()?.roleCodes ?? [];
     return roles.some((r) =>
       [
+        'ADMIN_SISTEMA',
         'AEA',
         'SECRETARIA_ACADEMICA',
         'DIRECTOR_DEPARTAMENTO',
@@ -85,6 +93,7 @@ export class App {
     const roles = this.user()?.roleCodes ?? [];
     return roles.some((r) =>
       [
+        'ADMIN_SISTEMA',
         'AEA',
         'SECRETARIA_ACADEMICA',
         'DIRECTOR_DEPARTAMENTO',

@@ -129,7 +129,7 @@ public class UnidadAcademicaConeauController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('AEA')")
+    @PreAuthorize("hasRole('ADMIN_SISTEMA')")
     public ResponseEntity<Void> eliminar(@PathVariable UUID id) {
         UnidadAcademicaConeauJpaEntity entity = uaRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unidad académica no encontrada"));

@@ -183,7 +183,7 @@ public class InstitucionController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('AEA')")
+    @PreAuthorize("hasRole('ADMIN_SISTEMA')")
     public ResponseEntity<Void> eliminarInstitucion(@PathVariable UUID id) {
         eliminarInstitucionUseCase.eliminar(id);
         return ResponseEntity.noContent().build();

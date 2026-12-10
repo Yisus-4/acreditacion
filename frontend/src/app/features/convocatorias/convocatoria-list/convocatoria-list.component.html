@@ -49,10 +49,12 @@
             [ngModel]="filtroEstado()"
             (ngModelChange)="filtroEstado.set($event); cargarConvocatorias()"
           >
-            <option value="">Todos los estados</option>
+            <option value="EN_CURSO">En curso (activas)</option>
+            <option value="TODAS">Todas (incluye finalizadas y canceladas)</option>
             <option value="PENDIENTE_DIRECTOR_ESCUELA">Pendiente Director de Escuela</option>
             <option value="CONFIRMADA_DIRECTOR_ESCUELA">Confirmada Director de Escuela</option>
-            <option value="INICIADO">Iniciado</option>
+            <option value="FINALIZADA">Finalizadas</option>
+            <option value="CANCELADA">Canceladas</option>
           </select>
         </div>
       </div>
@@ -134,20 +136,26 @@
                   <td>
                     <span
                       class="estado-badge"
-                      [class.confirmada]="c.estado === 'CONFIRMADA_DIRECTOR_ESCUELA' || c.estado === 'INICIADO'"
+                      [class.confirmada]="c.estado === 'CONFIRMADA_DIRECTOR_ESCUELA' || c.estado === 'INICIADO' || c.estado === 'EN_CURSO'"
                       [class.pendiente]="c.estado === 'PENDIENTE_DIRECTOR_ESCUELA'"
+                      [class.finalizada]="c.estado === 'FINALIZADA'"
+                      [class.cancelada]="c.estado === 'CANCELADA'"
                     >
                       @if (c.estado === 'PENDIENTE_DIRECTOR_ESCUELA') {
                         Pendiente DE
                       } @else if (c.estado === 'CONFIRMADA_DIRECTOR_ESCUELA') {
                         Confirmada
+                      } @else if (c.estado === 'FINALIZADA') {
+                        Finalizada
+                      } @else if (c.estado === 'CANCELADA') {
+                        Cancelada
                       } @else {
                         {{ c.estado }}
                       }
                     </span>
                   </td>
                   <td style="text-align: right; white-space: nowrap;">
-                    <div style="display: inline-flex; align-items: center; gap: 10px;">
+                    <div style="display: inline-flex; align-items: center; gap: 8px;">
                       <a [routerLink]="['/acreditacion/convocatorias', c.id]" class="btn-link-carreras">
                         @if (c.estado === 'PENDIENTE_DIRECTOR_ESCUELA') {
                           Revisar selección &rarr;
@@ -155,16 +163,27 @@
                           Ver carreras &rarr;
                         }
                       </a>
-                      @if (canDeleteDev()) {
+                      @if (canCancelOrDelete() && c.estado !== 'CANCELADA') {
                         <button
-                        type="button"
-                        (click)="eliminarConvocatoriaDev(c, $event)"
-                        [disabled]="eliminandoId() === c.id"
-                        title="Eliminar convocatoria y sus procesos (Modo Desarrollo)"
-                        style="padding: 4px 10px; font-size: 0.78rem; font-weight: 600; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; cursor: pointer;"
-                      >
-                        {{ eliminandoId() === c.id ? 'Eliminando...' : '🗑 Eliminar' }}
-                      </button>
+                          type="button"
+                          (click)="cancelarConvocatoria(c, $event)"
+                          [disabled]="procesandoId() === c.id"
+                          title="Cancelar convocatoria (baja lógica · solo Administrador del Sistema)"
+                          style="padding: 4px 10px; font-size: 0.78rem; font-weight: 600; color: #8a5a0b; background: #fbf1de; border: 1px solid #e5c97b; border-radius: 6px; cursor: pointer;"
+                        >
+                          {{ procesandoId() === c.id ? 'Procesando...' : 'Cancelar' }}
+                        </button>
+                      }
+                      @if (canCancelOrDelete()) {
+                        <button
+                          type="button"
+                          (click)="eliminarConvocatoriaDev(c, $event)"
+                          [disabled]="procesandoId() === c.id"
+                          title="Eliminar definitivamente (solo Administrador del Sistema)"
+                          style="padding: 4px 10px; font-size: 0.78rem; font-weight: 600; color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; cursor: pointer;"
+                        >
+                          Eliminar
+                        </button>
                       }
                     </div>
                   </td>

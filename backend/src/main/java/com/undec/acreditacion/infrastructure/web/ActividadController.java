@@ -72,6 +72,9 @@ public class ActividadController {
     );
 
     private final CompletarActividadInformarProcesoUseCase completarActividadUseCase;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private SincronizarFinalizacionConvocatoriaService sincronizarFinalizacionService;
     private final DocumentoAcreditacionRepositoryPort documentoRepository;
     private final UserRepository userRepository;
     private PlanTrabajoRepositoryPort planTrabajoRepository;
@@ -207,6 +210,9 @@ public class ActividadController {
         registrarMovimientoActividad(actividad, "ACTIVIDAD_COMPLETADA",
                 "Actividad " + actividad.getCodigoActividad() + " — " + actividad.getNombre() + " completada",
                 "EN_PROGRESO", "COMPLETADA", observacionesFinales, nombreArchivo);
+        if (sincronizarFinalizacionService != null) {
+            sincronizarFinalizacionService.verificarYFinalizarPorPlan(actividad.getPlanTrabajoId());
+        }
 
         List<DocumentoAcreditacion> docs = documentoRepository.findByActividadId(actividad.getId());
         List<DocumentoAcreditacionResponse> docsDto = docs.stream().map(d ->

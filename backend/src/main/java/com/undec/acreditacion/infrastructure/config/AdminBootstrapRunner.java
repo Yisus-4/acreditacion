@@ -21,48 +21,72 @@ public class AdminBootstrapRunner implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(AdminBootstrapRunner.class);
     private static final String ADMIN_ROLE_CODE = "AEA";
+    private static final String SYSADMIN_ROLE_CODE = "ADMIN_SISTEMA";
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordHasher passwordHasher;
     private final String adminEmail;
     private final String adminPassword;
+    private final String sysAdminEmail;
+    private final String sysAdminPassword;
 
     public AdminBootstrapRunner(
             UserRepository userRepository,
             RoleRepository roleRepository,
             PasswordHasher passwordHasher,
+            String adminEmail,
+            String adminPassword
+    ) {
+        this(userRepository, roleRepository, passwordHasher, adminEmail, adminPassword, null, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AdminBootstrapRunner(
+            UserRepository userRepository,
+            RoleRepository roleRepository,
+            PasswordHasher passwordHasher,
             @Value("${security.admin.initial-email}") String adminEmail,
-            @Value("${security.admin.initial-password}") String adminPassword
+            @Value("${security.admin.initial-password}") String adminPassword,
+            @Value("${security.sysadmin.initial-email:sysadmin@undec.edu.ar}") String sysAdminEmail,
+            @Value("${security.sysadmin.initial-password:sysadmin123}") String sysAdminPassword
     ) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.passwordHasher = passwordHasher;
         this.adminEmail = adminEmail;
         this.adminPassword = adminPassword;
+        this.sysAdminEmail = sysAdminEmail;
+        this.sysAdminPassword = sysAdminPassword;
     }
 
     @Override
     @Transactional
     public void run(String... args) {
-        if (userRepository.findByEmail(adminEmail).isPresent()) {
-            log.info("Administrator user '{}' already exists. Skipping bootstrap.", adminEmail);
+        bootstrapUser("admin", adminEmail, adminPassword, ADMIN_ROLE_CODE);
+        bootstrapUser("sysadmin", sysAdminEmail, sysAdminPassword, SYSADMIN_ROLE_CODE);
+    }
+
+    private void bootstrapUser(String username, String email, String rawPassword, String roleCode) {
+        if (email == null || email.isBlank()) {
+            return;
+        }
+        if (userRepository.findByEmail(email).isPresent()) {
+            log.info("Bootstrap user '{}' ({}) already exists. Skipping.", email, roleCode);
             return;
         }
 
-        Optional<Role> adminRoleOpt = roleRepository.findByCode(ADMIN_ROLE_CODE);
-        if (adminRoleOpt.isEmpty()) {
-            log.warn("Role '{}' not found in database. Ensure Flyway migrations have executed.", ADMIN_ROLE_CODE);
+        Optional<Role> roleOpt = roleRepository.findByCode(roleCode);
+        if (roleOpt.isEmpty()) {
+            log.warn("Role '{}' not found in database. Ensure Flyway migrations have executed.", roleCode);
             return;
         }
 
-        Role adminRole = adminRoleOpt.get();
-        String passwordHash = passwordHasher.hash(adminPassword);
+        String passwordHash = passwordHasher.hash(rawPassword);
+        User user = User.register(username, email, passwordHash);
+        user.assignRole(roleOpt.get());
 
-        User adminUser = User.register("admin", adminEmail, passwordHash);
-        adminUser.assignRole(adminRole);
-
-        userRepository.save(adminUser);
-        log.info("Initial administrator user '{}' created successfully with role '{}'.", adminEmail, ADMIN_ROLE_CODE);
+        userRepository.save(user);
+        log.info("Initial user '{}' created successfully with role '{}'.", email, roleCode);
     }
 }

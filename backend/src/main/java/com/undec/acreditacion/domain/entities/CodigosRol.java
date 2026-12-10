@@ -7,6 +7,7 @@ import java.util.Set;
  */
 public final class CodigosRol {
 
+    public static final String ADMIN_SISTEMA = "ADMIN_SISTEMA";
     public static final String AEA = "AEA";
     public static final String DIRECTOR_ESCUELA = "DIRECTOR_ESCUELA";
     public static final String DIRECTOR_CARRERA = "DIRECTOR_CARRERA";
@@ -22,6 +23,7 @@ public final class CodigosRol {
     public static final String PROVEEDOR_INFORMACION = "PROVEEDOR_INFORMACION";
 
     public static final Set<String> TODOS = Set.of(
+            ADMIN_SISTEMA,
             AEA,
             DIRECTOR_ESCUELA,
             DIRECTOR_CARRERA,

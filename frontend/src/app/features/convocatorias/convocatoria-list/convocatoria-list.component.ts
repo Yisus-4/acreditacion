@@ -25,19 +25,14 @@ export class ConvocatoriaListComponent implements OnInit {
   readonly error = signal<string | null>(null);
 
   readonly filtroEscuelaId = signal<string>('');
-  readonly filtroEstado = signal<string>('');
+  readonly filtroEstado = signal<string>('EN_CURSO');
   readonly filtroAnio = signal<string>('');
-  readonly eliminandoId = signal<string | null>(null);
+  readonly procesandoId = signal<string | null>(null);
 
-  readonly canCreate = computed(() => {
-    const session = this.auth.currentSession;
-    if (!session?.user?.roleCodes) return false;
-    return session.user.roleCodes.includes('AEA');
-  });
+  readonly canCreate = computed(() => this.auth.hasRole('AEA'));
 
-  readonly canDeleteDev = computed(() => {
-    return this.auth.hasRole('AEA');
-  });
+  /** Solo ADMIN_SISTEMA puede cancelar (soft delete) o eliminar convocatorias. */
+  readonly canCancelOrDelete = computed(() => this.auth.isSystemAdmin());
 
   ngOnInit(): void {
     this.cargarEscuelas();
@@ -83,31 +78,57 @@ export class ConvocatoriaListComponent implements OnInit {
 
   limpiarFiltros(): void {
     this.filtroEscuelaId.set('');
-    this.filtroEstado.set('');
+    this.filtroEstado.set('EN_CURSO');
     this.filtroAnio.set('');
     this.cargarConvocatorias();
   }
 
+  cancelarConvocatoria(c: ConvocatoriaResumen, event: Event): void {
+    event.stopPropagation();
+    if (!this.canCancelOrDelete()) {
+      alert('Acción restringida: solo el Administrador del Sistema puede cancelar convocatorias.');
+      return;
+    }
+    const motivo = window.prompt(
+      `¿Desea cancelar la convocatoria "${c.codigo}" (baja lógica)?\n\n` +
+        `La convocatoria dejará de mostrarse como "En curso" pero permanecerá en el historial (visible filtrando por "Todas" o "Canceladas").\n\n` +
+        `Ingrese el motivo de cancelación (opcional):`
+    );
+    if (motivo === null) return;
+
+    this.procesandoId.set(c.id);
+    this.convocatoriaService.cancelarConvocatoria(c.id, motivo.trim()).subscribe({
+      next: () => {
+        this.procesandoId.set(null);
+        this.cargarConvocatorias();
+      },
+      error: (err) => {
+        this.procesandoId.set(null);
+        this.error.set(err?.error?.error || err?.error?.message || 'No fue posible cancelar la convocatoria.');
+      },
+    });
+  }
+
   eliminarConvocatoriaDev(c: ConvocatoriaResumen, event: Event): void {
     event.stopPropagation();
-    if (!this.canDeleteDev()) {
-      alert('Acción restringida: solo usuarios de AEA o con rol de desarrollo pueden eliminar convocatorias.');
+    if (!this.canCancelOrDelete()) {
+      alert('Acción restringida: solo el Administrador del Sistema puede eliminar convocatorias.');
       return;
     }
     const ok = window.confirm(
-      `¿Está seguro de que desea eliminar la convocatoria "${c.codigo}" (Modo Desarrollo)?\n\n` +
+      `¿Está seguro de que desea eliminar definitivamente la convocatoria "${c.codigo}"?\n\n` +
         `Esta acción eliminará la convocatoria y todos sus procesos de carrera vinculados en cascada.`
     );
     if (!ok) return;
 
-    this.eliminandoId.set(c.id);
+    this.procesandoId.set(c.id);
     this.convocatoriaService.eliminarConvocatoria(c.id).subscribe({
       next: () => {
-        this.eliminandoId.set(null);
+        this.procesandoId.set(null);
         this.cargarConvocatorias();
       },
       error: (err) => {
-        this.eliminandoId.set(null);
+        this.procesandoId.set(null);
         this.error.set(err?.error?.error || err?.error?.message || 'No fue posible eliminar la convocatoria.');
       },
     });

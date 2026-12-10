@@ -852,22 +852,18 @@ export class ConvocatoriaDetalleComponent implements OnInit, OnDestroy {
   readonly canManage = computed(() => {
     const session = this.auth.currentSession;
     if (!session?.user?.roleCodes) return false;
-    return session.user.roleCodes.includes('AEA');
+    return this.auth.hasRole('AEA');
   });
 
   readonly esAdminOAEA = this.canManage;
 
+  /** Acciones destructivas (reiniciar/eliminar) reservadas a ADMIN_SISTEMA. */
   readonly isAeaOrDev = computed(() => {
-    return this.auth.hasRole('AEA');
+    return this.auth.isSystemAdmin();
   });
 
   readonly canConfirmarDe = computed(() => {
-    const session = this.auth.currentSession;
-    if (!session?.user?.roleCodes) return false;
-    return (
-      session.user.roleCodes.includes('AEA') ||
-      session.user.roleCodes.includes('DIRECTOR_ESCUELA')
-    );
+    return this.auth.hasAnyRole('AEA', 'DIRECTOR_ESCUELA');
   });
 
   readonly conteoInfo = computed(() => {

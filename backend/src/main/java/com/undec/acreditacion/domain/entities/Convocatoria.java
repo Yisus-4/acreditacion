@@ -201,6 +201,25 @@ public final class Convocatoria {
         this.actualizadoEn = Instant.now();
     }
 
+    public void finalizar() {
+        if (this.estado == EstadoConvocatoria.CANCELADA) {
+            throw new DomainValidationException("No se puede finalizar una convocatoria cancelada");
+        }
+        if (this.estado == EstadoConvocatoria.FINALIZADA) {
+            return;
+        }
+        this.estado = EstadoConvocatoria.FINALIZADA;
+        this.actualizadoEn = Instant.now();
+    }
+
+    public void cancelar() {
+        if (this.estado == EstadoConvocatoria.CANCELADA) {
+            throw new DomainValidationException("La convocatoria ya se encuentra cancelada");
+        }
+        this.estado = EstadoConvocatoria.CANCELADA;
+        this.actualizadoEn = Instant.now();
+    }
+
     public void reiniciarParaPruebas() {
         this.estado = EstadoConvocatoria.PENDIENTE_DIRECTOR_ESCUELA;
         this.confirmadoPorDe = null;

@@ -15,8 +15,8 @@
 
       <!-- Derecha: Notificaciones + Usuario ▾ -->
       <div class="header-actions">
-        <!-- Notificaciones (solo AEA) -->
-        @if (user()?.roleCodes?.includes('AEA')) {
+        <!-- Notificaciones (AEA y Administrador del Sistema) -->
+        @if (puedeVerEstructura()) {
           <div class="notificaciones-wrapper">
             <app-notificaciones-campana />
             <span class="notificaciones-label">Notificaciones</span>
@@ -58,7 +58,7 @@
               <span>Inicio / Pantalla principal</span>
             </a>
 
-            @if (user()?.roleCodes?.includes('AEA')) {
+            @if (puedeVerEstructura()) {
               <a routerLink="/admin/estructura" class="user-panel-item" (click)="cerrarMenuUsuario()">
                 <span>Estructura de la Institución</span>
               </a>

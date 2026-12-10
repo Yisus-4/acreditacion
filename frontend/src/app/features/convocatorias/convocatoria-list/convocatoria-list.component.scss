@@ -231,6 +231,14 @@
     &.pendiente {
       color: #b45309;
     }
+
+    &.finalizada {
+      color: #2f5b7c;
+    }
+
+    &.cancelada {
+      color: #9b2c2c;
+    }
   }
 
   .btn-link-carreras {

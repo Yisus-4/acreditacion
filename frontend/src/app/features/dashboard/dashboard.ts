@@ -35,7 +35,7 @@ export class Dashboard implements OnInit {
   }
 
   get canAccessAcreditacion(): boolean {
-    const allowed = [
+    return this.auth.hasAnyRole(
       'AEA',
       'SECRETARIA_ACADEMICA',
       'DIRECTOR_ESCUELA',
@@ -45,9 +45,8 @@ export class Dashboard implements OnInit {
       'INFRAESTRUCTURA',
       'BEDELIA',
       'HIGIENE_SEGURIDAD',
-      'BIBLIOTECA',
-    ];
-    return this.user?.roleCodes?.some((role) => allowed.includes(role)) ?? false;
+      'BIBLIOTECA'
+    );
   }
 
   get session() {
@@ -59,7 +58,7 @@ export class Dashboard implements OnInit {
   }
 
   get isAdmin(): boolean {
-    return this.user?.roleCodes?.includes('AEA') ?? false;
+    return this.auth.hasRole('AEA');
   }
 
   get canAccessEstructura(): boolean {
@@ -67,7 +66,7 @@ export class Dashboard implements OnInit {
   }
 
   get canAccessInstitucion(): boolean {
-    const allowed = [
+    return this.auth.hasAnyRole(
       'AEA',
       'SECRETARIA_ACADEMICA',
       'DIRECTOR_DEPARTAMENTO',
@@ -76,13 +75,12 @@ export class Dashboard implements OnInit {
       'DIRECTOR_CARRERA',
       'INFRAESTRUCTURA',
       'BEDELIA',
-      'HIGIENE_SEGURIDAD',
-    ];
-    return this.user?.roleCodes?.some((role) => allowed.includes(role)) ?? false;
+      'HIGIENE_SEGURIDAD'
+    );
   }
 
   get canAccessAcademica(): boolean {
-    const allowed = [
+    return this.auth.hasAnyRole(
       'AEA',
       'SECRETARIA_ACADEMICA',
       'DIRECTOR_DEPARTAMENTO',
@@ -90,9 +88,8 @@ export class Dashboard implements OnInit {
       'DIRECTOR_ESCUELA',
       'DIRECTOR_CARRERA',
       'INFRAESTRUCTURA',
-      'BEDELIA',
-    ];
-    return this.user?.roleCodes?.some((role) => allowed.includes(role)) ?? false;
+      'BEDELIA'
+    );
   }
 
   get canManageInstitutions(): boolean {

@@ -39,15 +39,24 @@ export class Auth {
     return true;
   }
 
+  isSystemAdmin(): boolean {
+    const user = this.currentSession?.user;
+    return !!user?.roleCodes?.includes('ADMIN_SISTEMA');
+  }
+
   hasRole(roleCode: string): boolean {
     const user = this.currentSession?.user;
-    return !!user?.roleCodes?.includes(roleCode);
+    if (!user?.roleCodes) return false;
+    return (
+      user.roleCodes.includes(roleCode) ||
+      (roleCode === 'AEA' && user.roleCodes.includes('ADMIN_SISTEMA'))
+    );
   }
 
   hasAnyRole(...roleCodes: string[]): boolean {
     const user = this.currentSession?.user;
     if (!user || !user.roleCodes) return false;
-    return roleCodes.some((r) => user.roleCodes.includes(r));
+    return roleCodes.some((r) => this.hasRole(r));
   }
 
   /**

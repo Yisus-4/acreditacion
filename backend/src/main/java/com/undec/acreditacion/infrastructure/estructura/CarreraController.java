@@ -132,7 +132,7 @@ public class CarreraController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('AEA')")
+    @PreAuthorize("hasRole('ADMIN_SISTEMA')")
     public ResponseEntity<Void> eliminar(@PathVariable UUID id) {
         eliminarCarreraUseCase.eliminar(id);
         return ResponseEntity.noContent().build();

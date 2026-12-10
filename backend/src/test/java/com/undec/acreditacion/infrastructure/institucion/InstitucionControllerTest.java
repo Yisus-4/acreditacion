@@ -423,6 +423,6 @@ class InstitucionControllerTest {
         org.junit.jupiter.api.Assertions.assertNotNull(obtenerAuth);
         org.junit.jupiter.api.Assertions.assertEquals("isAuthenticated()", obtenerAuth.value());
         org.junit.jupiter.api.Assertions.assertNotNull(eliminarAuth);
-        org.junit.jupiter.api.Assertions.assertEquals("hasRole('AEA')", eliminarAuth.value());
+        org.junit.jupiter.api.Assertions.assertEquals("hasRole('ADMIN_SISTEMA')", eliminarAuth.value());
     }
 }

@@ -132,6 +132,12 @@ export class ConvocatoriaService {
     });
   }
 
+  cancelarConvocatoria(id: string, motivo?: string): Observable<ConvocatoriaDetalle> {
+    return this.http.post<ConvocatoriaDetalle>(`/api/convocatorias/${id}/cancelar`, {
+      motivo: motivo ?? '',
+    });
+  }
+
   eliminarConvocatoria(id: string): Observable<void> {
     return this.http.delete<void>(`/api/convocatorias/${id}`);
   }
