@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -20,8 +20,10 @@ import { SubnavInstitucionComponent } from '../../institucion/subnav-institucion
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, RouterLink, SubnavInstitucionComponent],
   template: `
-    <div class="acad-wrap">
-      <app-subnav-institucion seccionActual="Cuerpo Académico Troncal"></app-subnav-institucion>
+    <div class="acad-wrap" [class.acad-wrap--embedded]="embedded()">
+      @if (!embedded()) {
+        <app-subnav-institucion seccionActual="Cuerpo Académico Troncal"></app-subnav-institucion>
+      }
 
       @if (errorMessage()) {
         <div class="alert error alert-floating"><span>{{ errorMessage() }}</span><button type="button" (click)="errorMessage.set(null)">✕</button></div>
@@ -308,6 +310,8 @@ import { SubnavInstitucionComponent } from '../../institucion/subnav-institucion
   `,
   styles: [`
     .acad-wrap { max-width: 1240px; margin: 0 auto; padding: 24px; }
+    .acad-wrap--embedded { max-width: none; margin: 0; padding: 0; }
+    .acad-wrap--embedded .panel { overflow-x: auto; }
     .info-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; background: #f8f5f7; border: 1px solid #e5d8df; color: #3f2b35; border-radius: 8px; padding: 12px 16px; margin-bottom: 14px; font-size: 13px; }
     .info-banner a { text-decoration: none; white-space: nowrap; }
     .hist-list { display: flex; flex-direction: column; gap: 12px; }
@@ -366,6 +370,8 @@ export class AcademicaCuerpoAcademicoComponent implements OnInit {
   private readonly auth = inject(Auth);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly embedded = input<boolean>(false);
 
   readonly carreras = signal<CarreraResponse[]>([]);
   readonly departamentos = signal<DepartamentoAcademico[]>([]);

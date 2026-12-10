@@ -8,13 +8,34 @@ import { CatalogosDocentes } from '../../../core/designacion/designacion-paramet
 import { DesignacionParametrosService } from '../../../core/designacion/designacion-parametros.service';
 import { EstructuraService, SedeLocalizacionResponse } from '../../../core/estructura/estructura.service';
 import { InstitucionResponse, InstitucionService } from '../../../core/instituciones/institucion.service';
+import { AcademicaCuerpoAcademicoComponent } from '../../academica/academica-cuerpo-academico/academica-cuerpo-academico.component';
+import {
+  AcademicaDepartamentosParametrosComponent,
+  TabParametro,
+} from '../../academica/academica-departamentos-parametros/academica-departamentos-parametros.component';
 
-type SeccionInstitucion = 'DATOS_INSTITUCION' | 'CUERPO_ACADEMICO' | 'INFRAESTRUCTURA' | 'AMBITOS_PRACTICA';
+type SeccionInstitucion =
+  | 'DATOS_INSTITUCION'
+  | 'CUERPO_ACADEMICO'
+  | 'PARAM_DEPARTAMENTOS'
+  | 'PARAM_CARGOS'
+  | 'PARAM_DEDICACIONES'
+  | 'PARAM_TIPOS'
+  | 'PARAM_MECANISMOS'
+  | 'PARAM_PERIODOS'
+  | 'CUERPO_TRONCAL'
+  | 'INFRAESTRUCTURA'
+  | 'AMBITOS_PRACTICA';
 
 @Component({
   selector: 'app-panel-institucion',
   standalone: true,
-  imports: [CommonModule, RouterLink],
+  imports: [
+    CommonModule,
+    RouterLink,
+    AcademicaDepartamentosParametrosComponent,
+    AcademicaCuerpoAcademicoComponent,
+  ],
   template: `
     <div class="inst-layout">
       <header class="inst-header">
@@ -65,30 +86,66 @@ type SeccionInstitucion = 'DATOS_INSTITUCION' | 'CUERPO_ACADEMICO' | 'INFRAESTRU
               >
                 <span>Resumen Cuerpo Académico</span>
               </button>
-              <a class="sidebar-item" routerLink="/institucion/parametros-docentes" [queryParams]="{ tab: 'DEPARTAMENTOS' }">
+              <button
+                type="button"
+                class="sidebar-item"
+                [class.active]="seccionActiva() === 'PARAM_DEPARTAMENTOS'"
+                (click)="seleccionarSeccion('PARAM_DEPARTAMENTOS')"
+              >
                 <span>Departamentos (Dptos.)</span>
                 <span class="mini-tag">Estructura</span>
-              </a>
-              <a class="sidebar-item" routerLink="/institucion/parametros-docentes" [queryParams]="{ tab: 'CARGOS' }">
+              </button>
+              <button
+                type="button"
+                class="sidebar-item"
+                [class.active]="seccionActiva() === 'PARAM_CARGOS'"
+                (click)="seleccionarSeccion('PARAM_CARGOS')"
+              >
                 <span>Cargos</span>
-              </a>
-              <a class="sidebar-item" routerLink="/institucion/parametros-docentes" [queryParams]="{ tab: 'DEDICACIONES' }">
+              </button>
+              <button
+                type="button"
+                class="sidebar-item"
+                [class.active]="seccionActiva() === 'PARAM_DEDICACIONES'"
+                (click)="seleccionarSeccion('PARAM_DEDICACIONES')"
+              >
                 <span>Dedicaciones</span>
-              </a>
-              <a class="sidebar-item" routerLink="/institucion/parametros-docentes" [queryParams]="{ tab: 'TIPOS' }">
+              </button>
+              <button
+                type="button"
+                class="sidebar-item"
+                [class.active]="seccionActiva() === 'PARAM_TIPOS'"
+                (click)="seleccionarSeccion('PARAM_TIPOS')"
+              >
                 <span>Tipos de designaciones</span>
-              </a>
-              <a class="sidebar-item" routerLink="/institucion/parametros-docentes" [queryParams]="{ tab: 'MECANISMOS' }">
+              </button>
+              <button
+                type="button"
+                class="sidebar-item"
+                [class.active]="seccionActiva() === 'PARAM_MECANISMOS'"
+                (click)="seleccionarSeccion('PARAM_MECANISMOS')"
+              >
                 <span>Mecanismos de evaluación</span>
-              </a>
-              <a class="sidebar-item" routerLink="/institucion/parametros-docentes" [queryParams]="{ tab: 'PERIODOS' }">
+              </button>
+              <button
+                type="button"
+                class="sidebar-item"
+                [class.active]="seccionActiva() === 'PARAM_PERIODOS'"
+                (click)="seleccionarSeccion('PARAM_PERIODOS')"
+              >
                 <span>Períodos académicos</span>
-              </a>
-              <a class="sidebar-item" routerLink="/designaciones">
-                <span>Solicitudes de designación / asignaciones</span>
-              </a>
-              <a class="sidebar-item" routerLink="/institucion/cuerpo-academico">
+              </button>
+              <button
+                type="button"
+                class="sidebar-item"
+                [class.active]="seccionActiva() === 'CUERPO_TRONCAL'"
+                (click)="seleccionarSeccion('CUERPO_TRONCAL')"
+              >
                 <span>Cuerpo académico troncal</span>
+              </button>
+              <a class="sidebar-item sidebar-item--external" routerLink="/designaciones">
+                <span>Solicitudes de designación / asignaciones</span>
+                <span class="ext-arrow" aria-hidden="true">↗</span>
               </a>
             </div>
           }
@@ -124,6 +181,15 @@ type SeccionInstitucion = 'DATOS_INSTITUCION' | 'CUERPO_ACADEMICO' | 'INFRAESTRU
 
         <!-- Panel principal de contenido -->
         <div class="coneau-content">
+          @if (tabParametroActivo(); as tabActivo) {
+            <app-academica-departamentos-parametros
+              [embedded]="true"
+              [forcedTab]="tabActivo"
+              (catalogosActualizados)="recargarCatalogos()"
+            />
+          } @else if (seccionActiva() === 'CUERPO_TRONCAL') {
+            <app-academica-cuerpo-academico [embedded]="true" />
+          } @else {
           <!-- 1. Datos de la Institución -->
           <section class="inst-card" [class.inst-card--highlight]="seccionActiva() === 'DATOS_INSTITUCION'">
             <div class="card-head">
@@ -229,45 +295,45 @@ type SeccionInstitucion = 'DATOS_INSTITUCION' | 'CUERPO_ACADEMICO' | 'INFRAESTRU
               <div class="sub-block">
                 <h3 class="sub-block__title">Parámetros y Catálogos del Cuerpo Académico</h3>
                 <div class="catalog-grid">
-                  <a class="catalog-tile" routerLink="/institucion/parametros-docentes" [queryParams]="{ tab: 'CARGOS' }">
+                  <button type="button" class="catalog-tile" (click)="seleccionarSeccion('PARAM_CARGOS')">
                     <div class="catalog-tile__top">
                       <strong>Cargos</strong>
                       <span class="count-chip">{{ catalogos()?.cargos?.length ?? 0 }}</span>
                     </div>
                     <span class="catalog-tile__desc">Titular, Asociado, Adjunto, JTP, Auxiliar</span>
-                  </a>
+                  </button>
 
-                  <a class="catalog-tile" routerLink="/institucion/parametros-docentes" [queryParams]="{ tab: 'DEDICACIONES' }">
+                  <button type="button" class="catalog-tile" (click)="seleccionarSeccion('PARAM_DEDICACIONES')">
                     <div class="catalog-tile__top">
                       <strong>Dedicaciones</strong>
                       <span class="count-chip">{{ catalogos()?.dedicaciones?.length ?? 0 }}</span>
                     </div>
                     <span class="catalog-tile__desc">Exclusiva (40 hs), Parcial (20 hs), Simple (10 hs)</span>
-                  </a>
+                  </button>
 
-                  <a class="catalog-tile" routerLink="/institucion/parametros-docentes" [queryParams]="{ tab: 'TIPOS' }">
+                  <button type="button" class="catalog-tile" (click)="seleccionarSeccion('PARAM_TIPOS')">
                     <div class="catalog-tile__top">
                       <strong>Tipos de designaciones</strong>
                       <span class="count-chip">{{ catalogos()?.tiposDesignacion?.length ?? 0 }}</span>
                     </div>
                     <span class="catalog-tile__desc">Regular rentado, interino, ad honorem</span>
-                  </a>
+                  </button>
 
-                  <a class="catalog-tile" routerLink="/institucion/parametros-docentes" [queryParams]="{ tab: 'MECANISMOS' }">
+                  <button type="button" class="catalog-tile" (click)="seleccionarSeccion('PARAM_MECANISMOS')">
                     <div class="catalog-tile__top">
                       <strong>Mecanismos de evaluación</strong>
                       <span class="count-chip">{{ catalogos()?.mecanismosEvaluacion?.length ?? 0 }}</span>
                     </div>
                     <span class="catalog-tile__desc">Concurso público, evaluación periódica, reválida</span>
-                  </a>
+                  </button>
 
-                  <a class="catalog-tile" routerLink="/institucion/parametros-docentes" [queryParams]="{ tab: 'PERIODOS' }">
+                  <button type="button" class="catalog-tile" (click)="seleccionarSeccion('PARAM_PERIODOS')">
                     <div class="catalog-tile__top">
                       <strong>Períodos académicos</strong>
                       <span class="count-chip">{{ catalogos()?.periodos?.length ?? 0 }}</span>
                     </div>
                     <span class="catalog-tile__desc">Ciclos lectivos vigentes e históricos</span>
-                  </a>
+                  </button>
                 </div>
               </div>
 
@@ -290,9 +356,9 @@ type SeccionInstitucion = 'DATOS_INSTITUCION' | 'CUERPO_ACADEMICO' | 'INFRAESTRU
                     <p class="action-box__desc">
                       Padrón institucional unificado de docentes por departamento académico (datos personales, legajo y referencia SIU-Mapuche).
                     </p>
-                    <a class="btn btn--primary" routerLink="/institucion/cuerpo-academico">
+                    <button type="button" class="btn btn--primary" (click)="seleccionarSeccion('CUERPO_TRONCAL')">
                       {{ canManageCuerpoAcademico() ? 'Administrar cuerpo académico troncal' : 'Consultar cuerpo académico troncal' }}
-                    </a>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -326,6 +392,7 @@ type SeccionInstitucion = 'DATOS_INSTITUCION' | 'CUERPO_ACADEMICO' | 'INFRAESTRU
                 </section>
               }
             </div>
+          }
           }
         </div>
       </main>
@@ -382,12 +449,12 @@ type SeccionInstitucion = 'DATOS_INSTITUCION' | 'CUERPO_ACADEMICO' | 'INFRAESTRU
     }
 
     .inst-main {
-      max-width: 1200px;
+      max-width: 1320px;
       width: 100%;
       margin: 0 auto;
       padding: 1.75rem 1.5rem 2.5rem;
       display: grid;
-      grid-template-columns: 270px 1fr;
+      grid-template-columns: 270px minmax(0, 1fr);
       gap: 1.5rem;
       align-items: start;
 
@@ -457,6 +524,12 @@ type SeccionInstitucion = 'DATOS_INSTITUCION' | 'CUERPO_ACADEMICO' | 'INFRAESTRU
         font-weight: 700;
         border-left: 3px solid var(--color-secondary, #e5b115);
       }
+    }
+
+    .ext-arrow {
+      font-size: 0.78rem;
+      color: var(--color-primary, #826170);
+      font-weight: 700;
     }
 
     .mini-tag {
@@ -667,11 +740,15 @@ type SeccionInstitucion = 'DATOS_INSTITUCION' | 'CUERPO_ACADEMICO' | 'INFRAESTRU
       display: flex;
       flex-direction: column;
       gap: 0.3rem;
+      width: 100%;
       padding: 0.85rem 1rem;
       background: var(--color-surface, #ffffff);
       border: 1px solid var(--border-color, #e5e7eb);
       border-radius: var(--radius-sm, 4px);
       text-decoration: none;
+      text-align: left;
+      font-family: inherit;
+      cursor: pointer;
       color: var(--color-text, #1f1a1d);
       transition: border-color 0.15s ease, background-color 0.15s ease;
 
@@ -685,6 +762,7 @@ type SeccionInstitucion = 'DATOS_INSTITUCION' | 'CUERPO_ACADEMICO' | 'INFRAESTRU
         align-items: center;
         justify-content: space-between;
         gap: 0.5rem;
+        width: 100%;
         font-size: 0.9rem;
       }
 
@@ -749,6 +827,25 @@ export class PanelInstitucionComponent implements OnInit {
   readonly sedes = signal<SedeLocalizacionResponse[]>([]);
   readonly catalogos = signal<CatalogosDocentes | null>(null);
 
+  readonly tabParametroActivo = computed<TabParametro | null>(() => {
+    switch (this.seccionActiva()) {
+      case 'PARAM_DEPARTAMENTOS':
+        return 'DEPARTAMENTOS';
+      case 'PARAM_CARGOS':
+        return 'CARGOS';
+      case 'PARAM_DEDICACIONES':
+        return 'DEDICACIONES';
+      case 'PARAM_TIPOS':
+        return 'TIPOS';
+      case 'PARAM_MECANISMOS':
+        return 'MECANISMOS';
+      case 'PARAM_PERIODOS':
+        return 'PERIODOS';
+      default:
+        return null;
+    }
+  });
+
   readonly institucionPrincipal = computed(() => {
     const list = this.instituciones();
     return list.find((i) => i.activo) || list[0] || null;
@@ -801,5 +898,16 @@ export class PanelInstitucionComponent implements OnInit {
 
   seleccionarSeccion(sec: SeccionInstitucion): void {
     this.seccionActiva.set(sec);
+  }
+
+  recargarCatalogos(): void {
+    if (!this.canAccessCuerpoAcademico()) return;
+    this.parametrosService
+      .obtenerCatalogos(false)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (catalogos) => this.catalogos.set(catalogos),
+        error: () => {},
+      });
   }
 }

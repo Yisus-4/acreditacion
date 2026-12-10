@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -16,7 +16,7 @@ import { DesignacionParametrosService } from '../../../core/designacion/designac
 import { SubnavGestionInstitucionalComponent } from '../../estructura/subnav-gestion-institucional/subnav-gestion-institucional.component';
 import { SubnavInstitucionComponent } from '../../institucion/subnav-institucion/subnav-institucion.component';
 
-type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'MECANISMOS' | 'PERIODOS';
+export type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'MECANISMOS' | 'PERIODOS';
 
 @Component({
   selector: 'app-academica-departamentos-parametros',
@@ -30,11 +30,13 @@ type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'MEC
     SubnavInstitucionComponent,
   ],
   template: `
-    <div class="acad-wrap">
-      @if (esContextoEstructura()) {
-        <app-subnav-gestion-institucional seccionActual="Departamentos"></app-subnav-gestion-institucional>
-      } @else {
-        <app-subnav-institucion seccionActual="Parámetros Cuerpo Académico"></app-subnav-institucion>
+    <div class="acad-wrap" [class.acad-wrap--embedded]="embedded()">
+      @if (!embedded()) {
+        @if (esContextoEstructura()) {
+          <app-subnav-gestion-institucional seccionActual="Departamentos"></app-subnav-gestion-institucional>
+        } @else {
+          <app-subnav-institucion seccionActual="Parámetros Cuerpo Académico"></app-subnav-institucion>
+        }
       }
 
       @if (errorMessage()) {
@@ -52,28 +54,32 @@ type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'MEC
 
       <section class="panel">
         <div class="bar">
-          <div class="inner-tabs" role="tablist">
-            <button type="button" class="itab" [class.on]="tab() === 'DEPARTAMENTOS'" (click)="tab.set('DEPARTAMENTOS')">
-              Departamentos Académicos ({{ departamentos().length }})
-            </button>
-            @if (!esContextoEstructura()) {
-              <button type="button" class="itab" [class.on]="tab() === 'CARGOS'" (click)="tab.set('CARGOS')">
-                Cargos Docentes ({{ cargos().length }})
+          @if (embedded()) {
+            <h2 class="embedded-title">{{ tituloTabActual() }}</h2>
+          } @else {
+            <div class="inner-tabs" role="tablist">
+              <button type="button" class="itab" [class.on]="tab() === 'DEPARTAMENTOS'" (click)="tab.set('DEPARTAMENTOS')">
+                Departamentos Académicos ({{ departamentos().length }})
               </button>
-              <button type="button" class="itab" [class.on]="tab() === 'DEDICACIONES'" (click)="tab.set('DEDICACIONES')">
-                Dedicaciones ({{ dedicaciones().length }})
-              </button>
-              <button type="button" class="itab" [class.on]="tab() === 'TIPOS'" (click)="tab.set('TIPOS')">
-                Tipos de Designación ({{ tiposDesignacion().length }})
-              </button>
-              <button type="button" class="itab" [class.on]="tab() === 'MECANISMOS'" (click)="tab.set('MECANISMOS')">
-                Mecanismos de Evaluación ({{ mecanismosEvaluacion().length }})
-              </button>
-              <button type="button" class="itab" [class.on]="tab() === 'PERIODOS'" (click)="tab.set('PERIODOS')">
-                Períodos Académicos ({{ periodos().length }})
-              </button>
-            }
-          </div>
+              @if (!esContextoEstructura()) {
+                <button type="button" class="itab" [class.on]="tab() === 'CARGOS'" (click)="tab.set('CARGOS')">
+                  Cargos Docentes ({{ cargos().length }})
+                </button>
+                <button type="button" class="itab" [class.on]="tab() === 'DEDICACIONES'" (click)="tab.set('DEDICACIONES')">
+                  Dedicaciones ({{ dedicaciones().length }})
+                </button>
+                <button type="button" class="itab" [class.on]="tab() === 'TIPOS'" (click)="tab.set('TIPOS')">
+                  Tipos de Designación ({{ tiposDesignacion().length }})
+                </button>
+                <button type="button" class="itab" [class.on]="tab() === 'MECANISMOS'" (click)="tab.set('MECANISMOS')">
+                  Mecanismos de Evaluación ({{ mecanismosEvaluacion().length }})
+                </button>
+                <button type="button" class="itab" [class.on]="tab() === 'PERIODOS'" (click)="tab.set('PERIODOS')">
+                  Períodos Académicos ({{ periodos().length }})
+                </button>
+              }
+            </div>
+          }
 
           <div class="right-controls">
             <label class="chk-inline">
@@ -499,7 +505,9 @@ type TabParametro = 'DEPARTAMENTOS' | 'CARGOS' | 'DEDICACIONES' | 'TIPOS' | 'MEC
   `,
   styles: [`
     .acad-wrap { max-width: 1200px; margin: 0 auto; padding: 24px; }
-    .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; }
+    .acad-wrap--embedded { max-width: none; margin: 0; padding: 0; }
+    .embedded-title { margin: 0; font-size: 1.05rem; font-weight: 700; color: #1f1a1d; }
+    .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; overflow-x: auto; }
     .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
     .inner-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
     .itab { background: #f9fafb; border: 1px solid #e5e7eb; color: #5a4a53; padding: 7px 12px; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer; }
@@ -541,12 +549,42 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly embedded = input<boolean>(false);
+  readonly forcedTab = input<TabParametro | null>(null);
+  readonly catalogosActualizados = output<void>();
+
   readonly esContextoEstructura = signal(this.route.snapshot.data['contexto'] === 'ESTRUCTURA');
   readonly esAea = computed(() => this.auth.hasRole('AEA'));
 
   readonly tab = signal<TabParametro>(
     this.route.snapshot.data['contexto'] === 'ESTRUCTURA' ? 'DEPARTAMENTOS' : 'CARGOS'
   );
+
+  readonly tituloTabActual = computed(() => {
+    switch (this.tab()) {
+      case 'DEPARTAMENTOS':
+        return `Departamentos Académicos (${this.departamentos().length})`;
+      case 'CARGOS':
+        return `Cargos Docentes (${this.cargos().length})`;
+      case 'DEDICACIONES':
+        return `Dedicaciones (${this.dedicaciones().length})`;
+      case 'TIPOS':
+        return `Tipos de Designación (${this.tiposDesignacion().length})`;
+      case 'MECANISMOS':
+        return `Mecanismos de Evaluación (${this.mecanismosEvaluacion().length})`;
+      case 'PERIODOS':
+        return `Períodos Académicos (${this.periodos().length})`;
+    }
+  });
+
+  constructor() {
+    effect(() => {
+      const ft = this.forcedTab();
+      if (ft) {
+        this.tab.set(ft);
+      }
+    });
+  }
   readonly incluirInactivos = signal(false);
   readonly departamentos = signal<DepartamentoAcademico[]>([]);
   readonly cargos = signal<CargoDocente[]>([]);
@@ -731,6 +769,7 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
         this.modalDepto.set(false);
         this.successMessage.set('Departamento académico guardado correctamente.');
         this.cargarTodo();
+        this.catalogosActualizados.emit();
       },
       error: (err) => this.errorMessage.set(err.error?.error || err.error?.message || 'Error al guardar departamento.'),
     });
@@ -759,6 +798,7 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
         this.modalCargo.set(false);
         this.successMessage.set('Cargo docente guardado correctamente.');
         this.cargarTodo();
+        this.catalogosActualizados.emit();
       },
       error: (err) => this.errorMessage.set(err.error?.error || err.error?.message || 'Error al guardar cargo.'),
     });
@@ -788,6 +828,7 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
         this.modalDedicacion.set(false);
         this.successMessage.set('Dedicación docente guardada correctamente.');
         this.cargarTodo();
+        this.catalogosActualizados.emit();
       },
       error: (err) => this.errorMessage.set(err.error?.error || err.error?.message || 'Error al guardar dedicación.'),
     });
@@ -817,6 +858,7 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
         this.modalTipo.set(false);
         this.successMessage.set('Tipo de designación guardado correctamente.');
         this.cargarTodo();
+        this.catalogosActualizados.emit();
       },
       error: (err) => this.errorMessage.set(err.error?.error || err.error?.message || 'Error al guardar tipo de designación.'),
     });
@@ -846,6 +888,7 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
         this.modalMecanismo.set(false);
         this.successMessage.set('Mecanismo de evaluación guardado correctamente.');
         this.cargarTodo();
+        this.catalogosActualizados.emit();
       },
       error: (err) => this.errorMessage.set(err.error?.error || err.error?.message || 'Error al guardar mecanismo de evaluación.'),
     });
@@ -887,6 +930,7 @@ export class AcademicaDepartamentosParametrosComponent implements OnInit {
         this.modalPeriodo.set(false);
         this.successMessage.set('Período académico guardado correctamente.');
         this.cargarTodo();
+        this.catalogosActualizados.emit();
       },
       error: (err) => this.errorMessage.set(err.error?.error || err.error?.message || 'Error al guardar período académico.'),
     });
