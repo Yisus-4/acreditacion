@@ -13,6 +13,8 @@ import {
   AcademicaDepartamentosParametrosComponent,
   TabParametro,
 } from '../../academica/academica-departamentos-parametros/academica-departamentos-parametros.component';
+import { InfraestructuraComponent } from '../../autoevaluacion/infraestructura/infraestructura.component';
+import { AdminAmbitosPracticaComponent } from '../../estructura/admin-ambitos-practica/admin-ambitos-practica.component';
 
 type SeccionInstitucion =
   | 'DATOS_INSTITUCION'
@@ -35,6 +37,8 @@ type SeccionInstitucion =
     RouterLink,
     AcademicaDepartamentosParametrosComponent,
     AcademicaCuerpoAcademicoComponent,
+    InfraestructuraComponent,
+    AdminAmbitosPracticaComponent,
   ],
   template: `
     <div class="inst-layout">
@@ -189,6 +193,10 @@ type SeccionInstitucion =
             />
           } @else if (seccionActiva() === 'CUERPO_TRONCAL') {
             <app-academica-cuerpo-academico [embedded]="true" />
+          } @else if (seccionActiva() === 'INFRAESTRUCTURA') {
+            <app-infraestructura [embedded]="true" />
+          } @else if (seccionActiva() === 'AMBITOS_PRACTICA') {
+            <app-admin-ambitos-practica [embedded]="true" />
           } @else {
           <!-- 1. Datos de la Institución -->
           <section class="inst-card" [class.inst-card--highlight]="seccionActiva() === 'DATOS_INSTITUCION'">
@@ -374,9 +382,9 @@ type SeccionInstitucion =
                   <p class="card-desc">
                     Padrón maestro de inmuebles, espacios físicos, subespacios, capacidades y su vinculación con actividades curriculares (RG-005).
                   </p>
-                  <a class="btn btn--primary" routerLink="/admin/infraestructura">
+                  <button type="button" class="btn btn--primary" (click)="seleccionarSeccion('INFRAESTRUCTURA')">
                     Administrar infraestructura
-                  </a>
+                  </button>
                 </section>
               }
 
@@ -386,9 +394,9 @@ type SeccionInstitucion =
                   <p class="card-desc">
                     Padrón maestro de ámbitos de formación práctica internos, externos, unidades demostrativas, CAM (RG-006) y convenios institucionales (RG-007).
                   </p>
-                  <a class="btn btn--primary" routerLink="/admin/ambitos-practica">
+                  <button type="button" class="btn btn--primary" (click)="seleccionarSeccion('AMBITOS_PRACTICA')">
                     Administrar ámbitos de práctica
-                  </a>
+                  </button>
                 </section>
               }
             </div>

@@ -5,6 +5,7 @@ import {
   DestroyRef,
   effect,
   inject,
+  input,
   OnInit,
   signal,
 } from '@angular/core';
@@ -92,6 +93,7 @@ export class InfraestructuraComponent implements OnInit {
   readonly actividadSeleccionada = signal<'INFRAESTRUCTURA' | 'HIGIENE_SEGURIDAD' | 'EQUIPAMIENTO_BIBLIOTECA' | null>(null);
   readonly filtroActividadesTexto = signal<string>('');
   readonly modoVista = signal<'MAESTRO' | 'PROCESO'>('MAESTRO');
+  readonly embedded = input<boolean>(false);
   readonly esRutaMaestra = signal<boolean>(false);
   readonly procesoId = signal<string | null>(null);
   readonly infraestructuraConfirmadaCarrera = signal<boolean>(false);
@@ -334,6 +336,10 @@ export class InfraestructuraComponent implements OnInit {
   constructor() {
     this.esRutaMaestra.set(this.route.snapshot.data['modoMaestro'] === true);
     effect(() => {
+      const esMaestro = this.embedded() || this.route.snapshot.data['modoMaestro'] === true;
+      if (this.esRutaMaestra() !== esMaestro) {
+        this.esRutaMaestra.set(esMaestro);
+      }
       const convId = this.contextService.convocatoriaSeleccionadaId() || '';
       const carId = this.contextService.carreraSeleccionadaId() || '';
       const ctxProcesoId = this.contextService.procesoIdActivo() || '';
@@ -372,6 +378,7 @@ export class InfraestructuraComponent implements OnInit {
 
   ngOnInit(): void {
     this.notif.registrarTeardown(this.destroyRef);
+    this.esRutaMaestra.set(this.embedded() || this.route.snapshot.data['modoMaestro'] === true);
     this.route.queryParamMap
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((params) => {

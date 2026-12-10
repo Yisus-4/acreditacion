@@ -1,5 +1,13 @@
 @use '../../estructura/estructura-comun.scss' as *;
 
+.vista-gestion-layout--embedded {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  min-height: auto;
+  background: transparent;
+}
+
 .banner-procedimiento {
   background: #ffffff;
   border-left: 4px solid var(--color-primary, #826170);

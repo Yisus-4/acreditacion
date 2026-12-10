@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AmbitoPracticaService } from '../../../core/ambitos-practica/ambito-practica.service';
@@ -13,8 +13,10 @@ import { SubnavInstitucionComponent } from '../../institucion/subnav-institucion
   standalone: true,
   imports: [CommonModule, FormsModule, ReactiveFormsModule, SubnavInstitucionComponent],
   template: `
-    <div class="vista-gestion-layout">
-      <app-subnav-institucion seccionActual="Ámbitos de Práctica"></app-subnav-institucion>
+    <div class="vista-gestion-layout" [class.vista-gestion-layout--embedded]="embedded()">
+      @if (!embedded()) {
+        <app-subnav-institucion seccionActual="Ámbitos de Práctica"></app-subnav-institucion>
+      }
 
       @if (errorMessage()) {
         <div class="alert-banner error">
@@ -137,6 +139,8 @@ import { SubnavInstitucionComponent } from '../../institucion/subnav-institucion
     .tabs-row { display: flex; gap: 10px; margin-bottom: 16px; }
     .tabs-row button { padding: 8px 14px; border: 1px solid #d1d5db; background: #fff; border-radius: 6px; cursor: pointer; font-weight: 600; }
     .tabs-row button.on { background: #6b2442; color: #fff; border-color: #6b2442; }
+    .vista-gestion-layout--embedded { max-width: none; margin: 0; padding: 0; }
+    .vista-gestion-layout--embedded .tabla { display: block; overflow-x: auto; }
     .toolbar { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
     .toolbar input { flex: 1; padding: 8px 12px; border: 1px solid #d1d5db; border-radius: 6px; }
     .tabla { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; }
@@ -164,6 +168,8 @@ export class AdminAmbitosPracticaComponent implements OnInit {
   private readonly convenioService = inject(ConvenioService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly embedded = input<boolean>(false);
 
   readonly subTab = signal<'ambitos' | 'convenios'>('ambitos');
   readonly busqueda = signal('');
