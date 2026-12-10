@@ -23,68 +23,72 @@
           </div>
         }
 
-        <!-- Usuario con dropdown -->
+        <!-- Usuario con Popover API nativo (top-layer + light-dismiss) -->
         <div class="user-menu-wrapper">
           <button
             type="button"
             class="user-dropdown-btn"
-            (click)="toggleMenuUsuario()"
+            popovertarget="user-menu-popover"
             [attr.aria-expanded]="menuUsuarioAbierto()"
             title="Perfil de usuario y acciones"
           >
             <span class="user-name-role">{{ nombreUsuario() }} · {{ rolPrincipal() }} ▾</span>
           </button>
 
-          @if (menuUsuarioAbierto()) {
-            <div class="user-dropdown-panel" (mouseleave)="cerrarMenuUsuario()">
-              <div class="user-panel-header">
-                <p class="panel-name">{{ user()?.displayName || nombreUsuario() }}</p>
-                <p class="panel-email">{{ user()?.email }}</p>
-                <div class="panel-roles">
-                  @for (role of user()?.roleCodes || []; track role) {
-                    <span class="role-pill">{{ role }}</span>
-                  }
-                </div>
+          <div
+            #userMenuPopover
+            id="user-menu-popover"
+            popover="auto"
+            class="user-dropdown-panel"
+            (toggle)="onMenuToggle($event)"
+          >
+            <div class="user-panel-header">
+              <p class="panel-name">{{ user()?.displayName || nombreUsuario() }}</p>
+              <p class="panel-email">{{ user()?.email }}</p>
+              <div class="panel-roles">
+                @for (role of user()?.roleCodes || []; track role) {
+                  <span class="role-pill">{{ role }}</span>
+                }
               </div>
-
-              <div class="user-panel-divider"></div>
-
-              <a routerLink="/dashboard" class="user-panel-item" (click)="cerrarMenuUsuario()">
-                <span>Inicio / Pantalla principal</span>
-              </a>
-
-              @if (user()?.roleCodes?.includes('AEA')) {
-                <a routerLink="/admin/estructura" class="user-panel-item" (click)="cerrarMenuUsuario()">
-                  <span>Estructura de la Institución</span>
-                </a>
-              }
-
-              @if (puedeVerInstitucion()) {
-                <a routerLink="/institucion" class="user-panel-item" (click)="cerrarMenuUsuario()">
-                  <span>Gestión de la Institución</span>
-                </a>
-              }
-
-              @if (puedeVerAcademica()) {
-                <a routerLink="/academica" class="user-panel-item" (click)="cerrarMenuUsuario()">
-                  <span>Gestión Académica</span>
-                </a>
-              }
-
-              @if (puedeVerAutoevaluacion()) {
-                <a routerLink="/acreditacion/convocatorias" class="user-panel-item" (click)="cerrarMenuUsuario()">
-                  <span>Gestión de Convocatorias</span>
-                </a>
-                <a routerLink="/autoevaluacion" class="user-panel-item" (click)="cerrarMenuUsuario()">
-                  <span>Autoevaluación de la Carrera</span>
-                </a>
-              }
-
-              <button type="button" class="user-panel-item logout-item" (click)="onSignOut()">
-                <span>Cerrar sesión</span>
-              </button>
             </div>
-          }
+
+            <div class="user-panel-divider"></div>
+
+            <a routerLink="/dashboard" class="user-panel-item" (click)="cerrarMenuUsuario()">
+              <span>Inicio / Pantalla principal</span>
+            </a>
+
+            @if (user()?.roleCodes?.includes('AEA')) {
+              <a routerLink="/admin/estructura" class="user-panel-item" (click)="cerrarMenuUsuario()">
+                <span>Estructura de la Institución</span>
+              </a>
+            }
+
+            @if (puedeVerInstitucion()) {
+              <a routerLink="/institucion" class="user-panel-item" (click)="cerrarMenuUsuario()">
+                <span>Gestión de la Institución</span>
+              </a>
+            }
+
+            @if (puedeVerAcademica()) {
+              <a routerLink="/academica" class="user-panel-item" (click)="cerrarMenuUsuario()">
+                <span>Gestión Académica</span>
+              </a>
+            }
+
+            @if (puedeVerAutoevaluacion()) {
+              <a routerLink="/acreditacion/convocatorias" class="user-panel-item" (click)="cerrarMenuUsuario()">
+                <span>Gestión de Convocatorias</span>
+              </a>
+              <a routerLink="/autoevaluacion" class="user-panel-item" (click)="cerrarMenuUsuario()">
+                <span>Autoevaluación de la Carrera</span>
+              </a>
+            }
+
+            <button type="button" class="user-panel-item logout-item" (click)="onSignOut()">
+              <span>Cerrar sesión</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>

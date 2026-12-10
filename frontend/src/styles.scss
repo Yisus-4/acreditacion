@@ -80,6 +80,28 @@ body {
   outline-offset: 2px;
 }
 
+/* ── Modern Web Guidance: validación tras interacción, accesibilidad y rendimiento ── */
+:is(input, select, textarea):user-invalid {
+  border-color: var(--color-danger, #dc2626);
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.deferred-list-item {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 52px;
+}
+
 /* ── Banner Institucional de Estado / Éxito ───────────────────────────── */
 .banner-institucional-exito {
   display: flex;

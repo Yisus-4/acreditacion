@@ -419,6 +419,7 @@
           <input
             id="create-password"
             type="password"
+            autocomplete="new-password"
             [formControl]="createForm.controls.password"
             placeholder="Mínimo 6 caracteres"
           />
@@ -780,6 +781,8 @@
           <input
             id="edit-email"
             type="email"
+            autocomplete="off"
+            spellcheck="false"
             formControlName="email"
           />
           @if (editForm.controls.email.invalid && editForm.controls.email.touched) {
@@ -792,6 +795,7 @@
           <input
             id="edit-password"
             type="password"
+            autocomplete="new-password"
             formControlName="newPassword"
             placeholder="Dejar en blanco para mantener la contraseña actual"
           />

@@ -474,6 +474,7 @@ type SeccionInstitucion = 'DATOS_INSTITUCION' | 'CUERPO_ACADEMICO' | 'INFRAESTRU
       display: flex;
       flex-direction: column;
       gap: 1.25rem;
+      container-type: inline-size;
     }
 
     .inst-card {

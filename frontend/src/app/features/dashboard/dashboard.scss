@@ -12,6 +12,7 @@
   display: flex;
   flex-direction: column;
   gap: 28px;
+  container-type: inline-size;
 }
 
 .inicio-title {
@@ -110,6 +111,12 @@
 
   @media (max-width: 900px) {
     flex-direction: column;
+  }
+
+  @supports (container-type: inline-size) {
+    @container (max-width: 720px) {
+      flex-direction: column;
+    }
   }
 }
 

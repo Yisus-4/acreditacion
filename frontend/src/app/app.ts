@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { RouterLink, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { Auth } from './core/auth/auth';
@@ -33,6 +33,7 @@ export class App {
   readonly user = computed(() => this.session()?.user ?? null);
 
   readonly menuUsuarioAbierto = signal<boolean>(false);
+  readonly userMenuPopover = viewChild<ElementRef<HTMLElement>>('userMenuPopover');
 
   readonly nombreUsuario = computed(() => {
     const u = this.user();
@@ -96,11 +97,22 @@ export class App {
     );
   });
 
-  toggleMenuUsuario(): void {
-    this.menuUsuarioAbierto.update((v) => !v);
+  onMenuToggle(event: Event): void {
+    const newState = (event as Event & { newState?: string }).newState;
+    this.menuUsuarioAbierto.set(newState === 'open');
   }
 
   cerrarMenuUsuario(): void {
+    const el = this.userMenuPopover()?.nativeElement as (HTMLElement & { hidePopover?: () => void }) | undefined;
+    if (el && typeof el.hidePopover === 'function') {
+      try {
+        if (el.matches(':popover-open')) {
+          el.hidePopover();
+        }
+      } catch {
+        // Fallback silencioso si el navegador no soporta :popover-open
+      }
+    }
     this.menuUsuarioAbierto.set(false);
   }
 

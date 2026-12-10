@@ -37,9 +37,10 @@
           formControlName="email"
           autocomplete="email"
           inputmode="email"
+          spellcheck="false"
           placeholder="nombre@undec.edu.ar"
           [attr.aria-invalid]="emailHasError()"
-          aria-describedby="email-error"
+          [attr.aria-describedby]="emailHasError() ? 'email-error' : null"
         />
         @if (emailHasError()) {
           <p class="login-field__error" id="email-error" role="alert">
@@ -62,7 +63,7 @@
           autocomplete="current-password"
           placeholder="Ingresá tu contraseña"
           [attr.aria-invalid]="passwordHasError()"
-          aria-describedby="password-error"
+          [attr.aria-describedby]="passwordHasError() ? 'password-error' : null"
         />
         @if (passwordHasError()) {
           <p class="login-field__error" id="password-error" role="alert">
