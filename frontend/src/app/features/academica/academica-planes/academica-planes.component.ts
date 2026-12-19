@@ -4,7 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
-import { EstandarDetalle } from '../../../core/estandares/estandar.models';
+import { EstandarResumen } from '../../../core/estandares/estandar.models';
 import { EstandarService } from '../../../core/estandares/estandar.service';
 import { EstructuraService, CarreraResponse } from '../../../core/estructura/estructura.service';
 import { PlanEstudioService } from '../../../core/planes-estudio/plan-estudio.service';
@@ -17,7 +17,9 @@ import {
   normalizarEstadoDictado,
 } from '../../../core/planes-estudio/plan-estudio.models';
 import {
+  CrearPlanEstudioMaestroRequest,
   DatosCentralesService,
+  OrientacionPlanFt001,
   PlanEstudioMaestro,
 } from '../../../core/services/datos-centrales.service';
 import { ActividadEstandarModalComponent } from '../../autoevaluacion/estructura-curricular/actividad-estandar-modal.component';
@@ -50,25 +52,37 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
       <section class="panel">
         <div class="bar">
           <div class="filters">
-            <select [ngModel]="carreraId()" (ngModelChange)="carreraId.set($event); cargarPlanes()">
+            <select [ngModel]="carreraId()" (ngModelChange)="carreraId.set($event); cargarPlanes()" aria-label="Filtrar por carrera">
               <option value="">Todas las Carreras</option>
               @for (c of carreras(); track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
             </select>
-            <select [ngModel]="vigencia()" (ngModelChange)="vigencia.set($event); cargarPlanes()">
+            <select [ngModel]="vigencia()" (ngModelChange)="vigencia.set($event); cargarPlanes()" aria-label="Filtrar por vigencia">
               <option value="">Todos los Estados</option>
               <option value="VIGENTE">Vigente</option>
               <option value="NO_VIGENTE">No Vigente</option>
             </select>
           </div>
-          @if (canEdit()) {
-            <button type="button" class="btn-pri" (click)="abrirModalPlan()">+ Nuevo Plan de Estudio</button>
-          }
+          <div class="bar-actions">
+            <a routerLink="/academica/actividades" class="btn-link-actividades">
+              Gestionar en Actividades Curriculares →
+            </a>
+            @if (canEdit()) {
+              <button type="button" class="btn-pri" (click)="abrirModalPlan()">+ Nuevo Plan de Estudio</button>
+            }
+          </div>
         </div>
 
         <table class="tabla">
           <thead>
             <tr>
-              <th>Carrera</th><th>Plan</th><th>Estándar</th><th>Año / Impl.</th><th>Actividades</th><th>Estado</th><th>Acciones</th>
+              <th>Carrera</th>
+              <th>Plan (FT-001)</th>
+              <th>Estándar</th>
+              <th>Año / Impl.</th>
+              <th>Duración / Hs</th>
+              <th>Actividades</th>
+              <th>Estado</th>
+              <th>Acciones</th>
             </tr>
           </thead>
           <tbody>
@@ -79,6 +93,11 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                   <strong>{{ p.nombrePlan }}</strong>
                   @if (p.codigoResolucion) {
                     <div class="sub">{{ p.codigoResolucion }}</div>
+                  }
+                  @if (contarOrientaciones(p.orientacionesJson) > 0) {
+                    <div class="sub orient-count">
+                      {{ contarOrientaciones(p.orientacionesJson) }} orientación(es)
+                    </div>
                   }
                 </td>
                 <td>
@@ -91,13 +110,19 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                     <span class="sub">Sin estándar</span>
                   }
                 </td>
-                <td>
+                <td class="num">
                   {{ p.anioAprobacion || '—' }}
                   @if (p.anioInicio && p.anioInicio !== p.anioAprobacion) {
                     <span class="sub">(Impl. {{ p.anioInicio }})</span>
                   }
                 </td>
-                <td>{{ p.cantidadAsignaturas ?? 0 }}</td>
+                <td class="num">
+                  <div>{{ formatearDuracion(p.duracionAnios, p.duracionMeses) }}</div>
+                  @if (p.horasTotales != null) {
+                    <div class="sub">{{ p.horasTotales }} hs</div>
+                  }
+                </td>
+                <td class="num">{{ p.cantidadAsignaturas ?? 0 }}</td>
                 <td>
                   <span class="badge" [class.vigente]="p.estadoVigencia === 'VIGENTE'" [class.no-vigente]="p.estadoVigencia !== 'VIGENTE'">
                     {{ p.estadoVigencia === 'VIGENTE' ? 'VIGENTE' : 'NO VIGENTE' }}
@@ -115,7 +140,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                   }
                 </td>
               </tr>
-            } @empty { <tr><td colspan="7" class="empty">Sin planes registrados.</td></tr> }
+            } @empty { <tr><td colspan="8" class="empty">Sin planes registrados.</td></tr> }
           </tbody>
         </table>
       </section>
@@ -132,9 +157,14 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                 }
               </p>
             </div>
-            @if (canEdit()) {
-              <button type="button" class="btn-pri" (click)="abrirModalAsignatura()">+ Nueva Actividad Curricular</button>
-            }
+            <div class="bar-actions">
+              <a routerLink="/academica/actividades" class="btn-link-actividades">
+                Gestionar en Actividades Curriculares →
+              </a>
+              @if (canEdit()) {
+                <button type="button" class="btn-pri" (click)="abrirModalAsignatura()">+ Nueva Actividad Curricular</button>
+              }
+            </div>
           </div>
 
           @if (planSeleccionado()?.estandarId) {
@@ -151,7 +181,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
             <tbody>
               @for (a of asignaturas(); track a.id) {
                 <tr>
-                  <td>{{ a.numeroOrden }}</td>
+                  <td class="num">{{ a.numeroOrden }}</td>
                   <td>{{ a.codigo || '—' }}</td>
                   <td>
                     <strong>{{ a.nombre }}</strong>
@@ -160,7 +190,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                     }
                   </td>
                   <td>{{ a.grupo || '—' }} · {{ a.subgrupo || '—' }}</td>
-                  <td>
+                  <td class="num">
                     <div><strong>{{ a.horasReloj }} hs tot.</strong></div>
                     @if (a.horasSemanales != null && a.horasSemanales > 0) {
                       <div class="sub">{{ a.horasSemanales }} hs/sem</div>
@@ -227,56 +257,244 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
       }
 
       @if (modalPlan()) {
-        <div class="modal-bg">
-          <div class="modal-box">
-            <h3>{{ planEditando() ? 'Editar Plan de Estudio' : 'Nuevo Plan de Estudio' }}</h3>
+        <div class="modal-bg" (keydown.escape)="cerrarModalPlan()">
+          <div class="modal-box modal-ft001" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-plan">
+            <div class="modal-head">
+              <div>
+                <h3 id="titulo-modal-plan">{{ planEditando() ? 'Editar Plan de Estudio (CONEAU FT-001)' : 'Nuevo Plan de Estudio (CONEAU FT-001)' }}</h3>
+                <p class="sub">Identificación estructural, duración y orientaciones del plan maestro.</p>
+              </div>
+              <button type="button" class="btn-close" (click)="cerrarModalPlan()" aria-label="Cerrar modal">✕</button>
+            </div>
+
             @if (planError()) {
               <div class="alert error"><span>{{ planError() }}</span><button type="button" (click)="planError.set(null)">✕</button></div>
             }
-            <form [formGroup]="planForm" (ngSubmit)="guardarPlan()">
-              <label>Carrera *
-                <select formControlName="carreraId" (change)="verificarEstandarVigenteParaCarrera($any($event.target).value)">
-                  <option value="">Seleccione carrera</option>
-                  @for (c of carreras(); track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
-                </select>
-              </label>
 
-              @if (!planEditando()) {
-                @if (verificandoEstandar()) {
-                  <div class="alert" style="background:#f9fafb; border:1px solid #e5e7eb; color:#4b5563;">
-                    <span>Verificando estándar vigente de la carrera...</span>
-                  </div>
-                } @else if (estandarVigentePreview(); as est) {
-                  <div class="alert success">
-                    <span>Estándar vigente que se asignará al plan: <strong>{{ est.nombre }}</strong> ({{ est.tipoSeccion22 }})</span>
-                  </div>
-                } @else if (errorEstandarFaltante()) {
-                  <div class="alert error" style="flex-direction:column; align-items:flex-start; gap:4px;">
-                    <span>{{ errorEstandarFaltante() }}</span>
-                    <a routerLink="/academica/estandares" style="color:#6b4c5b; font-weight:700; text-decoration:underline;">
-                      Ir a configurar Estándares por Carrera
-                    </a>
-                  </div>
-                }
+            <form [formGroup]="planForm" (ngSubmit)="guardarPlan()" novalidate>
+              <div class="grid2">
+                <label class="field">
+                  <span>Carrera *</span>
+                  <select
+                    formControlName="carreraId"
+                    required
+                    [class.input-error]="planSubmitIntentado() && planForm.controls.carreraId.invalid"
+                    (change)="onCarreraPlanChange($any($event.target).value)"
+                  >
+                    <option value="">Seleccione carrera</option>
+                    @for (c of carreras(); track c.id) { <option [value]="c.id">{{ c.nombre }}</option> }
+                  </select>
+                  <span class="error-inline-msg">Seleccione una carrera.</span>
+                </label>
+
+                <label class="field">
+                  <span>Estándar vigente *</span>
+                  <select
+                    formControlName="estandarId"
+                    [class.input-error]="planSubmitIntentado() && !planEditando() && planForm.controls.estandarId.invalid"
+                  >
+                    @if (verificandoEstandar()) {
+                      <option value="">Consultando estándares vigentes...</option>
+                    } @else if (opcionesEstandarModal().length === 0) {
+                      <option value="">Sin estándar vigente configurado</option>
+                    } @else {
+                      @for (est of opcionesEstandarModal(); track est.id) {
+                        <option [value]="est.id">
+                          {{ est.nombre }}{{ est.resolucionMinisterial ? ' (' + est.resolucionMinisterial + ')' : '' }}
+                        </option>
+                      }
+                    }
+                  </select>
+                  @if (verificandoEstandar()) {
+                    <span class="field-hint">Buscando estándar vigente de la carrera...</span>
+                  } @else if (estandaresVigentes().length > 0 && planForm.controls.estandarId.value) {
+                    <span class="field-hint hint-ok">Estándar vigente preseleccionado automáticamente.</span>
+                  }
+                </label>
+              </div>
+
+              @if (!verificandoEstandar() && avisoEstandarFaltante()) {
+                <div class="alert warn-estandar">
+                  <span>{{ avisoEstandarFaltante() }}</span>
+                  <a routerLink="/academica/estandares" class="alert-link">
+                    Ir a configurar Estándares CONEAU →
+                  </a>
+                </div>
               }
 
               <div class="grid2">
-                <label>Nombre Plan *<input type="text" formControlName="nombrePlan" placeholder="Plan 2026" /></label>
-                <label>Resolución / Norma<input type="text" formControlName="codigoResolucion" placeholder="Ej: Ord. HCS 015/24" /></label>
+                <label class="field">
+                  <span>Nombre del Plan *</span>
+                  <input
+                    type="text"
+                    formControlName="nombrePlan"
+                    required
+                    minlength="3"
+                    placeholder="Ej: Plan 2026"
+                    [class.input-error]="planSubmitIntentado() && planForm.controls.nombrePlan.invalid"
+                  />
+                  <span class="error-inline-msg">Ingrese un nombre de al menos 3 caracteres.</span>
+                </label>
+                <label class="field">
+                  <span>Resolución / Norma de Aprobación</span>
+                  <input
+                    type="text"
+                    formControlName="codigoResolucion"
+                    placeholder="Ej: Ord. HCS 015/24"
+                  />
+                </label>
               </div>
+
+              <div class="grid4">
+                <label class="field">
+                  <span>Año de Aprobación *</span>
+                  <input
+                    type="number"
+                    formControlName="anioAprobacion"
+                    required
+                    min="1970"
+                    [class.input-error]="planSubmitIntentado() && planForm.controls.anioAprobacion.invalid"
+                  />
+                  <span class="error-inline-msg">Año ≥ 1970.</span>
+                </label>
+                <label class="field">
+                  <span>Año de Inicio</span>
+                  <input
+                    type="number"
+                    formControlName="anioInicio"
+                    min="1970"
+                    [class.input-error]="planSubmitIntentado() && planForm.controls.anioInicio.invalid"
+                  />
+                  <span class="error-inline-msg">Año ≥ 1970.</span>
+                </label>
+                <label class="field">
+                  <span>Duración (Años) *</span>
+                  <input
+                    type="number"
+                    formControlName="duracionAnios"
+                    required
+                    min="1"
+                    [class.input-error]="planSubmitIntentado() && planForm.controls.duracionAnios.invalid"
+                  />
+                  <span class="error-inline-msg">Mínimo 1 año.</span>
+                </label>
+                <label class="field">
+                  <span>Duración (Meses)</span>
+                  <input
+                    type="number"
+                    formControlName="duracionMeses"
+                    min="0"
+                    max="11"
+                    [class.input-error]="planSubmitIntentado() && planForm.controls.duracionMeses.invalid"
+                  />
+                  <span class="error-inline-msg">Entre 0 y 11.</span>
+                </label>
+              </div>
+
               <div class="grid2">
-                <label>Año de Aprobación *<input type="number" formControlName="anioAprobacion" /></label>
-                <label>Año de Implementación<input type="number" formControlName="anioInicio" /></label>
+                <label class="field">
+                  <span>Horas Totales *</span>
+                  <input
+                    type="number"
+                    formControlName="horasTotales"
+                    required
+                    min="100"
+                    [class.input-error]="planSubmitIntentado() && planForm.controls.horasTotales.invalid"
+                  />
+                  <span class="error-inline-msg">Mínimo 100 hs.</span>
+                </label>
+                <div class="duracion-preview-box">
+                  <span class="field-hint">Duración registrada (FT-001)</span>
+                  <strong>{{ formatearDuracion(planForm.controls.duracionAnios.value, planForm.controls.duracionMeses.value) }}</strong>
+                </div>
               </div>
-              <div class="grid2">
-                <label>Duración (años)<input type="number" formControlName="duracionAnios" /></label>
-                <label>Horas Totales<input type="number" formControlName="horasTotales" /></label>
+
+              <fieldset class="orientaciones-box">
+                <legend>Orientaciones (CONEAU FT-001)</legend>
+                <div class="orientaciones-head">
+                  <p class="sub">Agregue las orientaciones, menciones o terminalidades previstas en la resolución del plan.</p>
+                  <button type="button" class="btn-xs" (click)="agregarOrientacion()">+ Agregar orientación</button>
+                </div>
+
+                @if (orientaciones().length === 0) {
+                  <p class="orientaciones-empty">Sin orientaciones registradas (opcional).</p>
+                } @else {
+                  <div class="orientaciones-table-wrap">
+                    <table class="tabla-orientaciones">
+                      <thead>
+                        <tr>
+                          <th>Denominación de la orientación</th>
+                          <th>Resolución</th>
+                          <th>Observaciones</th>
+                          <th style="width: 72px;"></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (o of orientaciones(); track $index) {
+                          <tr>
+                            <td>
+                              <input
+                                type="text"
+                                [value]="o.denominacion"
+                                (input)="actualizarOrientacion($index, 'denominacion', $any($event.target).value)"
+                                placeholder="Ej: Sistemas de Información"
+                                [attr.aria-label]="'Denominación de la orientación ' + ($index + 1)"
+                              />
+                            </td>
+                            <td>
+                              <input
+                                type="text"
+                                [value]="o.resolucionAprobacion"
+                                (input)="actualizarOrientacion($index, 'resolucionAprobacion', $any($event.target).value)"
+                                placeholder="Ej: Ord. HCS 020/26"
+                                [attr.aria-label]="'Resolución de la orientación ' + ($index + 1)"
+                              />
+                            </td>
+                            <td>
+                              <input
+                                type="text"
+                                [value]="o.observaciones"
+                                (input)="actualizarOrientacion($index, 'observaciones', $any($event.target).value)"
+                                placeholder="Observaciones opcionales"
+                                [attr.aria-label]="'Observaciones de la orientación ' + ($index + 1)"
+                              />
+                            </td>
+                            <td class="col-quitar">
+                              <button
+                                type="button"
+                                class="btn-danger-xs"
+                                (click)="eliminarOrientacion($index)"
+                                [attr.aria-label]="'Eliminar orientación ' + ($index + 1)"
+                              >
+                                Quitar
+                              </button>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                }
+              </fieldset>
+
+              <div class="nota-ft001">
+                Los puntos 2 y 3 de la ficha CONEAU FT-001 (fundamentación de modificaciones y estructura sintética narrativa) se completan en el contexto de cada Convocatoria / Autoevaluación.
               </div>
+
               <div class="m-actions">
-                <button type="button" class="btn-sec" (click)="modalPlan.set(false)" [disabled]="guardandoPlan()">Cancelar</button>
-                <button type="submit" class="btn-pri" [disabled]="guardandoPlan() || (!planEditando() && (!!errorEstandarFaltante() || verificandoEstandar()))">
-                  {{ guardandoPlan() ? 'Guardando...' : 'Guardar' }}
-                </button>
+                <a routerLink="/academica/actividades" class="btn-link-actividades" (click)="cerrarModalPlan()">
+                  Gestionar en Actividades Curriculares →
+                </a>
+                <div class="m-actions-right">
+                  <button type="button" class="btn-sec" (click)="cerrarModalPlan()" [disabled]="guardandoPlan()">Cancelar</button>
+                  <button
+                    type="submit"
+                    class="btn-pri"
+                    [disabled]="guardandoPlan() || (!planEditando() && (!!avisoEstandarFaltante() || verificandoEstandar()))"
+                  >
+                    {{ guardandoPlan() ? 'Guardando...' : 'Guardar Plan' }}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -284,30 +502,30 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
       }
 
       @if (modalAsignatura()) {
-        <div class="modal-bg">
-          <div class="modal-box">
-            <h3>{{ asigEditando() ? 'Editar Actividad Curricular' : 'Nueva Actividad Curricular' }}</h3>
-            <form [formGroup]="asigForm" (ngSubmit)="guardarAsignatura()">
+        <div class="modal-bg" (keydown.escape)="modalAsignatura.set(false)">
+          <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-asig">
+            <h3 id="titulo-modal-asig">{{ asigEditando() ? 'Editar Actividad Curricular' : 'Nueva Actividad Curricular' }}</h3>
+            <form [formGroup]="asigForm" (ngSubmit)="guardarAsignatura()" novalidate>
               <div class="grid2">
-                <label>Código<input type="text" formControlName="codigo" /></label>
-                <label>Nombre *<input type="text" formControlName="nombre" /></label>
+                <label class="field"><span>Código</span><input type="text" formControlName="codigo" /></label>
+                <label class="field"><span>Nombre *</span><input type="text" formControlName="nombre" required /></label>
               </div>
               <div class="grid2">
-                <label>Área / Bloque (Grupo) *<input type="text" formControlName="grupo" placeholder="C.B.I. / T.B. / T.A." /></label>
-                <label>Año (Subgrupo) *<input type="text" formControlName="subgrupo" placeholder="1º / 2º / 3º" /></label>
+                <label class="field"><span>Área / Bloque (Grupo) *</span><input type="text" formControlName="grupo" required placeholder="C.B.I. / T.B. / T.A." /></label>
+                <label class="field"><span>Año (Subgrupo) *</span><input type="text" formControlName="subgrupo" required placeholder="1º / 2º / 3º" /></label>
               </div>
               <div class="grid2">
-                <label>Carga Horaria Total (Hs Reloj) *<input type="number" formControlName="horasReloj" min="0" /></label>
-                <label>Carga Horaria Semanal (Hs)<input type="number" formControlName="horasSemanales" min="0" placeholder="Ej: 6" /></label>
+                <label class="field"><span>Carga Horaria Total (Hs Reloj) *</span><input type="number" formControlName="horasReloj" required min="0" /></label>
+                <label class="field"><span>Carga Horaria Semanal (Hs)</span><input type="number" formControlName="horasSemanales" min="0" placeholder="Ej: 6" /></label>
               </div>
-              <label>Situación Curricular en el Plan *
-                <select formControlName="estadoDictado">
+              <label class="field"><span>Situación Curricular en el Plan *</span>
+                <select formControlName="estadoDictado" required>
                   <option value="ACTIVA">Activa — Desarrolla clases y evalúa exámenes finales</option>
                   <option value="SOLO_EXAMENES_FINALES">Solo Exámenes Finales — No dicta clases, sí toma finales</option>
                   <option value="INACTIVA">Inactiva — No desarrolla clases ni evalúa finales</option>
                 </select>
               </label>
-              <div class="m-actions">
+              <div class="m-actions-right">
                 <button type="button" class="btn-sec" (click)="modalAsignatura.set(false)">Cancelar</button>
                 <button type="submit" class="btn-pri" [disabled]="asigForm.invalid">Guardar</button>
               </div>
@@ -318,44 +536,296 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
     </div>
   `,
   styles: [`
-    .acad-wrap { max-width: 1240px; margin: 0 auto; padding: 24px; }
-    .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 16px; }
+    :host {
+      --esmeralda: #1f6e5c;
+      --esmeralda-hover: #175748;
+      --esmeralda-tint: #eef7f4;
+      --esmeralda-border: #a8d2c6;
+      --texto: #1f2933;
+      --texto-muted: #52606d;
+    }
+    .acad-wrap { max-width: 1240px; margin: 0 auto; padding: 24px; color: var(--texto); }
+    .panel { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 18px; }
     .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+    .bar-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
     .filters { display: flex; gap: 10px; flex-wrap: wrap; }
-    .filters select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; }
-    .sub { margin: 4px 0 0; color: #6b7280; font-size: 13px; }
-    h3 { margin: 0; font-size: 17px; }
-    .tabla { width: 100%; border-collapse: collapse; font-size: 14px; }
-    .tabla thead th { background: #f7f3f5; color: #5a4a53; font-weight: 600; font-size: 13px; border-bottom: 1px solid #e5dde1; padding: 10px 10px; text-align: left; }
+    .filters select { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; }
+    .sub { margin: 4px 0 0; color: #6b7280; font-size: 12.5px; }
+    .orient-count { color: var(--esmeralda); font-weight: 600; }
+    h3 { margin: 0; font-size: 17px; color: var(--texto); }
+    .num { font-variant-numeric: tabular-nums; }
+    .btn-link-actividades {
+      color: var(--esmeralda);
+      font-size: 13px;
+      font-weight: 600;
+      text-decoration: none;
+      padding: 6px 8px;
+      border-radius: 6px;
+      transition: background-color 0.15s ease;
+    }
+    .btn-link-actividades:hover {
+      background: var(--esmeralda-tint);
+      text-decoration: underline;
+    }
+    .tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    .tabla thead th {
+      background: var(--esmeralda-tint);
+      color: #184f42;
+      font-weight: 600;
+      font-size: 12.5px;
+      border-bottom: 1px solid var(--esmeralda-border);
+      padding: 10px 10px;
+      text-align: left;
+    }
     .tabla td { padding: 9px 10px; border-bottom: 1px solid #f3f4f6; text-align: left; vertical-align: middle; }
-    .tabla tr.sel { background: #faf4f7; box-shadow: inset 3px 0 0 #6b4c5b; }
+    .tabla tr.sel { background: var(--esmeralda-tint); box-shadow: inset 3px 0 0 var(--esmeralda); }
     .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; display: inline-block; }
-    .badge.vigente { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+    .badge.vigente { background: #ecfdf5; color: #166534; border: 1px solid #a7f3d0; }
     .badge.solo-finales { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
     .badge.no-vigente { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
     .sel-situacion { padding: 4px 8px; border-radius: 6px; font-size: 12px; font-weight: 600; cursor: pointer; }
-    .sel-situacion.vigente { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+    .sel-situacion.vigente { background: #ecfdf5; color: #166534; border: 1px solid #a7f3d0; }
     .sel-situacion.solo-finales { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
     .sel-situacion.no-vigente { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
     .acciones { display: flex; gap: 6px; flex-wrap: wrap; }
-    .btn-pri { background: #6b4c5b; color: #ffffff; border: none; padding: 8px 14px; border-radius: 6px; cursor: pointer; font-weight: 600; transition: background-color 0.15s ease; }
-    .btn-pri:hover { background: #553c48; }
-    .btn-sec { background: #ffffff; color: #5a4a53; border: 1px solid #d1d5db; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.15s ease; }
-    .btn-sec:hover { background: #fdfafb; border-color: #d9c5ce; color: #6b4c5b; }
-    .btn-xs { background: #fdfafb; color: #6b4c5b; border: 1px solid #d9c5ce; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.15s ease; }
-    .btn-xs:hover { background: #f5eef1; border-color: #6b4c5b; }
-    .btn-danger { background: #fff5f5; color: #991b1b; border: 1px solid #fecaca; padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; transition: background-color 0.15s ease; }
+    .btn-pri {
+      background: var(--esmeralda);
+      color: #ffffff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background-color 0.15s ease;
+    }
+    .btn-pri:hover:not(:disabled) { background: var(--esmeralda-hover); }
+    .btn-pri:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-sec {
+      background: #ffffff;
+      color: var(--texto-muted);
+      border: 1px solid #d1d5db;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: all 0.15s ease;
+    }
+    .btn-sec:hover:not(:disabled) { background: var(--esmeralda-tint); border-color: var(--esmeralda-border); color: var(--esmeralda); }
+    .btn-xs {
+      background: var(--esmeralda-tint);
+      color: var(--esmeralda);
+      border: 1px solid var(--esmeralda-border);
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .btn-xs:hover { background: #dceee8; border-color: var(--esmeralda); }
+    .btn-danger {
+      background: #fff5f5;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      transition: background-color 0.15s ease;
+    }
     .btn-danger:hover { background: #fee2e2; }
+    .btn-danger-xs {
+      background: #fff5f5;
+      color: #991b1b;
+      border: 1px solid #fecaca;
+      padding: 5px 8px;
+      border-radius: 5px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .btn-danger-xs:hover { background: #fee2e2; }
+    .btn-close {
+      background: transparent;
+      border: none;
+      color: #6b7280;
+      font-size: 18px;
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 6px;
+    }
+    .btn-close:hover { background: #f3f4f6; color: #111827; }
     .empty { text-align: center; padding: 24px; color: #6b7280; }
-    .alert { display: flex; justify-content: space-between; padding: 10px 14px; border-radius: 6px; margin-bottom: 12px; }
+    .alert {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 6px;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+    .alert button { background: transparent; border: none; color: inherit; cursor: pointer; font-weight: 700; }
     .alert.error { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
-    .alert.success { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
-    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.45); display: flex; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
-    .modal-box { background: #fff; border-radius: 10px; padding: 20px; width: 100%; max-width: 580px; }
-    label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; margin-bottom: 10px; }
-    input, select { padding: 8px; border: 1px solid #d1d5db; border-radius: 6px; font-weight: 400; }
-    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .m-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
+    .alert.success { background: #ecfdf5; color: #166534; border: 1px solid #a7f3d0; }
+    .alert.warn-estandar {
+      flex-direction: column;
+      align-items: flex-start;
+      background: #fffbeb;
+      color: #92400e;
+      border: 1px solid #fde68a;
+    }
+    .alert-link { color: var(--esmeralda); font-weight: 700; text-decoration: underline; }
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      padding: 16px;
+    }
+    .modal-box {
+      background: #fff;
+      border-radius: 10px;
+      padding: 20px;
+      width: 100%;
+      max-width: 580px;
+      max-height: 92vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.22);
+    }
+    .modal-box.modal-ft001 { max-width: 820px; }
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      color: var(--texto);
+    }
+    input, select {
+      padding: 8px 10px;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      font-weight: 400;
+      font-size: 13.5px;
+      background: #fff;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--esmeralda);
+      box-shadow: 0 0 0 3px rgba(31, 110, 92, 0.14);
+    }
+    .field .error-inline-msg {
+      display: none;
+      color: #b91c1c;
+      font-size: 11.5px;
+      font-weight: 500;
+    }
+    .field :is(input, select):is(:user-invalid, .input-error) {
+      border-color: #dc2626;
+      background-color: #fef2f2;
+    }
+    .field :is(input, select):is(:user-invalid, .input-error) + .error-inline-msg {
+      display: block;
+    }
+    .field-hint { font-size: 11.5px; font-weight: 500; color: #6b7280; }
+    .field-hint.hint-ok { color: var(--esmeralda); }
+    .duracion-preview-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      background: var(--esmeralda-tint);
+      border: 1px solid var(--esmeralda-border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      font-size: 13.5px;
+      color: #184f42;
+    }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .orientaciones-box {
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin: 8px 0 12px;
+      background: #fafafa;
+    }
+    .orientaciones-box legend {
+      padding: 0 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #184f42;
+    }
+    .orientaciones-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .orientaciones-head .sub { margin: 0; }
+    .orientaciones-empty {
+      margin: 4px 0;
+      font-size: 12.5px;
+      color: #6b7280;
+      font-style: italic;
+    }
+    .orientaciones-table-wrap { overflow-x: auto; }
+    .tabla-orientaciones { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .tabla-orientaciones th {
+      text-align: left;
+      padding: 6px 6px;
+      font-weight: 600;
+      color: #374151;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .tabla-orientaciones td { padding: 6px 6px; vertical-align: middle; }
+    .tabla-orientaciones input { width: 100%; box-sizing: border-box; padding: 6px 8px; font-size: 12.5px; }
+    .col-quitar { text-align: right; }
+    .nota-ft001 {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #4b5563;
+      background: #f3f6f5;
+      border-left: 3px solid var(--esmeralda);
+      border-radius: 4px;
+      padding: 8px 12px;
+      margin-bottom: 14px;
+    }
+    .m-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid #e5e7eb;
+      flex-wrap: wrap;
+    }
+    .m-actions-right { display: flex; justify-content: flex-end; gap: 10px; }
+    @media (max-width: 720px) {
+      .grid2, .grid4 { grid-template-columns: 1fr; }
+    }
   `],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -368,6 +838,8 @@ export class AcademicaPlanesComponent implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
 
+  private estandarReqSeq = 0;
+
   readonly carreras = signal<CarreraResponse[]>([]);
   readonly planes = signal<PlanEstudioMaestro[]>([]);
   readonly planSeleccionado = signal<PlanEstudioMaestro | null>(null);
@@ -379,18 +851,34 @@ export class AcademicaPlanesComponent implements OnInit {
   readonly modalPlan = signal(false);
   readonly planEditando = signal<PlanEstudioMaestro | null>(null);
   readonly planError = signal<string | null>(null);
+  readonly planSubmitIntentado = signal(false);
   readonly guardandoPlan = signal(false);
   readonly modalAsignatura = signal(false);
   readonly asigEditando = signal<ActividadCurricularPlan | null>(null);
-  readonly estandarVigentePreview = signal<EstandarDetalle | null>(null);
+  readonly estandaresVigentes = signal<EstandarResumen[]>([]);
+  readonly estandarActualPlanEditando = signal<{ id: string; nombre: string; resolucionMinisterial?: string | null } | null>(null);
   readonly verificandoEstandar = signal(false);
-  readonly errorEstandarFaltante = signal<string | null>(null);
+  readonly avisoEstandarFaltante = signal<string | null>(null);
+  readonly orientaciones = signal<OrientacionPlanFt001[]>([]);
   readonly modalFichaPlanId = signal<string | null>(null);
   readonly modalFichaActividadId = signal<string | null>(null);
   readonly cumplimientoRefreshTick = signal<number>(0);
 
   readonly isAea = computed(() => this.auth.hasAnyRole('AEA', 'SECRETARIA_ACADEMICA'));
   readonly canEdit = computed(() => this.auth.hasAnyRole('AEA', 'SECRETARIA_ACADEMICA'));
+
+  readonly opcionesEstandarModal = computed(() => {
+    const vigentes = this.estandaresVigentes().map((e) => ({
+      id: e.id,
+      nombre: e.nombre,
+      resolucionMinisterial: e.resolucionMinisterial,
+    }));
+    const actual = this.estandarActualPlanEditando();
+    if (actual && !vigentes.some((e) => e.id === actual.id)) {
+      return [...vigentes, actual];
+    }
+    return vigentes;
+  });
 
   readonly countActiva = computed(
     () => this.asignaturas().filter((a) => normalizarEstadoDictado(a.estadoDictado) === 'ACTIVA').length
@@ -404,11 +892,13 @@ export class AcademicaPlanesComponent implements OnInit {
 
   readonly planForm = this.fb.group({
     carreraId: ['', Validators.required],
+    estandarId: ['', Validators.required],
     nombrePlan: ['', [Validators.required, Validators.minLength(3)]],
     codigoResolucion: [''],
     anioAprobacion: [new Date().getFullYear(), [Validators.required, Validators.min(1970)]],
     anioInicio: [new Date().getFullYear(), [Validators.min(1970)]],
     duracionAnios: [5, [Validators.required, Validators.min(1)]],
+    duracionMeses: [0, [Validators.min(0), Validators.max(11)]],
     horasTotales: [3000, [Validators.required, Validators.min(100)]],
   });
 
@@ -438,10 +928,33 @@ export class AcademicaPlanesComponent implements OnInit {
     return 'ACTIVA (CLASES + FINALES)';
   }
 
+  formatearDuracion(anios?: number | null, meses?: number | null): string {
+    const a = anios ?? 0;
+    const m = meses ?? 0;
+    if (!a && !m) return '—';
+    const partes: string[] = [];
+    if (a > 0) partes.push(`${a} ${a === 1 ? 'año' : 'años'}`);
+    if (m > 0) partes.push(`${m} ${m === 1 ? 'mes' : 'meses'}`);
+    return partes.join(' ');
+  }
+
+  contarOrientaciones(raw?: string | null): number {
+    return this.parsearOrientaciones(raw).length;
+  }
+
   cargarPlanes(): void {
     this.datos.getPlanesEstudio(this.carreraId() || undefined, this.vigencia() || undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe((ps) => this.planes.set(ps));
+      .subscribe((ps) => {
+        this.planes.set(ps);
+        const sel = this.planSeleccionado();
+        if (sel) {
+          const refreshed = ps.find((p) => p.id === sel.id);
+          if (refreshed) {
+            this.planSeleccionado.set(refreshed);
+          }
+        }
+      });
   }
 
   cambiarVigencia(plan: PlanEstudioMaestro, estado: 'VIGENTE' | 'NO_VIGENTE'): void {
@@ -458,52 +971,175 @@ export class AcademicaPlanesComponent implements OnInit {
 
   abrirModalPlan(plan?: PlanEstudioMaestro): void {
     this.planError.set(null);
+    this.planSubmitIntentado.set(false);
     this.planEditando.set(plan || null);
     const carreraInicial = plan?.carreraId || this.carreraId() || '';
     const anioDefault = plan?.anioAprobacion || new Date().getFullYear();
+
+    if (plan?.estandarId) {
+      this.estandarActualPlanEditando.set({
+        id: plan.estandarId,
+        nombre: plan.estandarNombre || 'Estándar asignado',
+        resolucionMinisterial: plan.estandarResolucion || null,
+      });
+    } else {
+      this.estandarActualPlanEditando.set(null);
+    }
+
     this.planForm.reset({
       carreraId: carreraInicial,
+      estandarId: plan?.estandarId || '',
       nombrePlan: plan?.nombrePlan || '',
       codigoResolucion: plan?.codigoResolucion || '',
       anioAprobacion: anioDefault,
       anioInicio: plan?.anioInicio || anioDefault,
-      duracionAnios: plan?.duracionAnios || 5,
-      horasTotales: plan?.horasTotales || 3000,
+      duracionAnios: plan?.duracionAnios ?? 5,
+      duracionMeses: plan?.duracionMeses ?? 0,
+      horasTotales: plan?.horasTotales ?? 3000,
     });
-    if (!plan) {
-      this.verificarEstandarVigenteParaCarrera(carreraInicial);
-    } else {
-      this.estandarVigentePreview.set(null);
-      this.errorEstandarFaltante.set(null);
-    }
+
+    this.orientaciones.set(this.parsearOrientaciones(plan?.orientacionesJson));
+    this.cargarEstandaresVigentesParaCarrera(carreraInicial, !plan?.estandarId);
     this.modalPlan.set(true);
   }
 
-  verificarEstandarVigenteParaCarrera(cId: string): void {
+  cerrarModalPlan(): void {
+    if (this.guardandoPlan()) return;
+    this.modalPlan.set(false);
+  }
+
+  onCarreraPlanChange(cId: string): void {
+    const editando = this.planEditando();
+    const mismaCarrera = editando && editando.carreraId === cId;
+    if (mismaCarrera && editando.estandarId) {
+      this.estandarActualPlanEditando.set({
+        id: editando.estandarId,
+        nombre: editando.estandarNombre || 'Estándar asignado',
+        resolucionMinisterial: editando.estandarResolucion || null,
+      });
+    } else {
+      this.estandarActualPlanEditando.set(null);
+    }
+    this.cargarEstandaresVigentesParaCarrera(cId, !mismaCarrera || !editando?.estandarId);
+  }
+
+  cargarEstandaresVigentesParaCarrera(cId: string, autoseleccionar: boolean): void {
+    const seq = ++this.estandarReqSeq;
+    this.estandaresVigentes.set([]);
+    this.avisoEstandarFaltante.set(null);
+
     if (!cId) {
-      this.estandarVigentePreview.set(null);
-      this.errorEstandarFaltante.set(null);
+      this.verificandoEstandar.set(false);
+      this.planForm.controls.estandarId.setValue('');
       return;
     }
+
     this.verificandoEstandar.set(true);
-    this.estandarVigentePreview.set(null);
-    this.errorEstandarFaltante.set(null);
     this.estandarService
-      .obtenerVigentePorCarrera(cId)
+      .listar(cId, 'VIGENTE')
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (det) => {
+        next: (lista) => {
+          if (seq !== this.estandarReqSeq) return;
           this.verificandoEstandar.set(false);
-          this.estandarVigentePreview.set(det);
+          const vigentes = lista || [];
+          this.estandaresVigentes.set(vigentes);
+
+          if (vigentes.length > 0) {
+            const actual = this.planForm.controls.estandarId.value;
+            const actualValido =
+              actual &&
+              (vigentes.some((e) => e.id === actual) ||
+                this.estandarActualPlanEditando()?.id === actual);
+            if (autoseleccionar || !actualValido) {
+              this.planForm.controls.estandarId.setValue(vigentes[0].id);
+            }
+            this.avisoEstandarFaltante.set(null);
+          } else {
+            if (autoseleccionar) {
+              this.planForm.controls.estandarId.setValue('');
+            }
+            this.avisoEstandarFaltante.set(
+              'La carrera seleccionada aún no tiene un Estándar vigente configurado. Configúrelo en Estándares CONEAU antes de crear un nuevo plan.'
+            );
+          }
         },
         error: (err) => {
+          if (seq !== this.estandarReqSeq) return;
           this.verificandoEstandar.set(false);
-          this.errorEstandarFaltante.set(
+          if (autoseleccionar) {
+            this.planForm.controls.estandarId.setValue('');
+          }
+          this.avisoEstandarFaltante.set(
             err.error?.message ||
-              'La carrera seleccionada no posee un Estándar vigente. Configúrelo antes de dar de alta el plan.'
+              'No se pudo consultar el Estándar vigente de la carrera seleccionada.'
           );
         },
       });
+  }
+
+  agregarOrientacion(): void {
+    this.orientaciones.update((lista) => [
+      ...lista,
+      { denominacion: '', resolucionAprobacion: '', observaciones: '' },
+    ]);
+  }
+
+  actualizarOrientacion(
+    index: number,
+    campo: keyof OrientacionPlanFt001,
+    valor: string
+  ): void {
+    this.orientaciones.update((lista) =>
+      lista.map((item, i) => (i === index ? { ...item, [campo]: valor } : item))
+    );
+  }
+
+  eliminarOrientacion(index: number): void {
+    this.orientaciones.update((lista) => lista.filter((_, i) => i !== index));
+  }
+
+  private parsearOrientaciones(raw?: string | null): OrientacionPlanFt001[] {
+    if (!raw || !raw.trim()) return [];
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        return parsed
+          .map((item): OrientacionPlanFt001 | null => {
+            if (typeof item === 'string') {
+              const t = item.trim();
+              return t ? { denominacion: t, resolucionAprobacion: '', observaciones: '' } : null;
+            }
+            if (item && typeof item === 'object') {
+              const rec = item as Record<string, unknown>;
+              const denominacion = String(rec['denominacion'] ?? rec['nombre'] ?? rec['titulo'] ?? '').trim();
+              const resolucionAprobacion = String(rec['resolucionAprobacion'] ?? rec['resolucion'] ?? '').trim();
+              const observaciones = String(rec['observaciones'] ?? '').trim();
+              if (!denominacion && !resolucionAprobacion && !observaciones) return null;
+              return { denominacion, resolucionAprobacion, observaciones };
+            }
+            return null;
+          })
+          .filter((x): x is OrientacionPlanFt001 => x !== null);
+      }
+      if (parsed && typeof parsed === 'object') {
+        return [];
+      }
+    } catch {
+      return [{ denominacion: raw.trim(), resolucionAprobacion: '', observaciones: '' }];
+    }
+    return [];
+  }
+
+  private serializarOrientaciones(lista: OrientacionPlanFt001[]): string {
+    const limpias = lista
+      .map((o) => ({
+        denominacion: (o.denominacion || '').trim(),
+        resolucionAprobacion: (o.resolucionAprobacion || '').trim(),
+        observaciones: (o.observaciones || '').trim(),
+      }))
+      .filter((o) => o.denominacion || o.resolucionAprobacion || o.observaciones);
+    return JSON.stringify(limpias);
   }
 
   abrirModalFicha(asig: ActividadCurricularPlan): void {
@@ -530,22 +1166,41 @@ export class AcademicaPlanesComponent implements OnInit {
 
   guardarPlan(): void {
     this.planError.set(null);
-    if (this.planForm.invalid) {
+    this.planSubmitIntentado.set(true);
+    const editando = this.planEditando();
+
+    const controlesInvalidos =
+      this.planForm.controls.carreraId.invalid ||
+      this.planForm.controls.nombrePlan.invalid ||
+      this.planForm.controls.anioAprobacion.invalid ||
+      this.planForm.controls.anioInicio.invalid ||
+      this.planForm.controls.duracionAnios.invalid ||
+      this.planForm.controls.duracionMeses.invalid ||
+      this.planForm.controls.horasTotales.invalid ||
+      (!editando && this.planForm.controls.estandarId.invalid);
+
+    if (controlesInvalidos) {
       this.planForm.markAllAsTouched();
-      this.planError.set('Revise los campos obligatorios del formulario.');
+      this.planError.set('Revise los campos obligatorios y que los meses estén entre 0 y 11.');
       return;
     }
+
     const v = this.planForm.value;
-    const payload = {
+    const payload: CrearPlanEstudioMaestroRequest = {
       carreraId: v.carreraId!,
-      nombrePlan: v.nombrePlan!,
-      codigoResolucion: v.codigoResolucion || undefined,
+      nombrePlan: v.nombrePlan!.trim(),
+      codigoResolucion: v.codigoResolucion?.trim() || undefined,
       anioAprobacion: Number(v.anioAprobacion),
       anioInicio: v.anioInicio ? Number(v.anioInicio) : Number(v.anioAprobacion),
       duracionAnios: Number(v.duracionAnios),
+      duracionMeses: v.duracionMeses !== null && v.duracionMeses !== undefined && String(v.duracionMeses) !== ''
+        ? Number(v.duracionMeses)
+        : 0,
       horasTotales: Number(v.horasTotales),
+      orientacionesJson: this.serializarOrientaciones(this.orientaciones()),
+      estandarId: v.estandarId || undefined,
     };
-    const editando = this.planEditando();
+
     this.guardandoPlan.set(true);
     const obs$ = editando
       ? this.datos.actualizarPlanEstudio(editando.id, payload)
@@ -561,7 +1216,7 @@ export class AcademicaPlanesComponent implements OnInit {
       },
       error: (err) => {
         this.guardandoPlan.set(false);
-        const msg = err.error?.message || (err.status === 403 ? 'Solo usuarios autorizados pueden editar planes de estudio.' : err.message);
+        const msg = err.error?.error || err.error?.message || (err.status === 403 ? 'Solo usuarios autorizados pueden editar planes de estudio.' : err.message);
         this.planError.set('Error al guardar plan: ' + msg);
       },
     });

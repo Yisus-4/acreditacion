@@ -52,6 +52,9 @@ public class PlanEstudioFt001JpaEntity {
     @Column(name = "duracion_anios")
     private Integer duracionAnios;
 
+    @Column(name = "duracion_meses")
+    private Integer duracionMeses = 0;
+
     @Column(name = "orientaciones_json", columnDefinition = "TEXT")
     private String orientacionesJson;
 
@@ -201,6 +204,14 @@ public class PlanEstudioFt001JpaEntity {
 
     public void setDuracionAnios(Integer duracionAnios) {
         this.duracionAnios = duracionAnios;
+    }
+
+    public Integer getDuracionMeses() {
+        return duracionMeses;
+    }
+
+    public void setDuracionMeses(Integer duracionMeses) {
+        this.duracionMeses = duracionMeses;
     }
 
     public String getOrientacionesJson() {
