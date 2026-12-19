@@ -228,4 +228,39 @@ class AmbitoPracticaActividadesMaestrasTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(0)));
     }
+
+    @Test
+    @DisplayName("PUT rechaza vincular una actividad de plan clonado de proceso a un ámbito maestro")
+    void debeRechazarActividadDePlanClonadoEnAmbitoMaestro() throws Exception {
+        UUID ambitoId = UUID.randomUUID();
+        UUID actClonadaId = UUID.randomUUID();
+
+        AmbitoPracticaJpaEntity laboratorioMaestro = new AmbitoPracticaJpaEntity();
+        laboratorioMaestro.setId(ambitoId);
+        laboratorioMaestro.setDenominacion("Laboratorio Maestro");
+        laboratorioMaestro.setTipoCategoria("INTERNO");
+        laboratorioMaestro.setEsMaestro(true);
+        laboratorioMaestro.setActivo(true);
+
+        PlanEstudioFt001JpaEntity planClonado = new PlanEstudioFt001JpaEntity();
+        planClonado.setId(UUID.randomUUID());
+        planClonado.setNombrePlan("Plan 2024 (Clonado)");
+        planClonado.setEsMaestro(false);
+        planClonado.setProcesoId(UUID.randomUUID());
+
+        ActividadCurricularPlanJpaEntity actClonada = new ActividadCurricularPlanJpaEntity();
+        actClonada.setId(actClonadaId);
+        actClonada.setNombre("Física Clonada");
+        actClonada.setPlanEstudio(planClonado);
+
+        when(ambitoRepository.findById(ambitoId)).thenReturn(Optional.of(laboratorioMaestro));
+        when(actividadCurricularRepository.findAllById(any())).thenReturn(List.of(actClonada));
+
+        mockMvc.perform(put("/api/ambitos-practica/{ambitoId}/actividades-maestras", ambitoId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(
+                                Map.of("actividadCurricularIds", List.of(actClonadaId.toString()))
+                        )))
+                .andExpect(status().isUnprocessableEntity());
+    }
 }

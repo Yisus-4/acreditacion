@@ -320,6 +320,13 @@ public class AmbitoPracticaController {
             for (UUID id : requestedIds) {
                 ActividadCurricularPlanJpaEntity act = porId.get(id);
                 if (act != null) {
+                    if (Boolean.TRUE.equals(ambito.getEsMaestro())) {
+                        PlanEstudioFt001JpaEntity plan = act.getPlanEstudio();
+                        if (plan != null && !Boolean.TRUE.equals(plan.getEsMaestro())) {
+                            throw new DomainValidationException(
+                                    "Solo se pueden vincular actividades curriculares de planes maestros a un ámbito maestro.");
+                        }
+                    }
                     actividadesValidas.put(id, act);
                 }
             }

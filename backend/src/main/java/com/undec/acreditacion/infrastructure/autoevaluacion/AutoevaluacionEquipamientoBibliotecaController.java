@@ -78,7 +78,7 @@ public class AutoevaluacionEquipamientoBibliotecaController {
     ) {
         validar(dto);
         Instant now = Instant.now();
-        boolean esCopiaProceso = dto.procesoId() != null && Boolean.FALSE.equals(dto.esMaestro());
+        boolean esCopiaProceso = dto.procesoId() != null && !Boolean.TRUE.equals(dto.esMaestro());
 
         EquipamientoBibliotecaGt002JpaEntity entity = new EquipamientoBibliotecaGt002JpaEntity();
         entity.setId(UUID.randomUUID());

@@ -391,6 +391,9 @@ export class InfraestructuraComponent implements OnInit {
   });
 
   private ultimoContextoClave = '';
+  private initCompletado = false;
+  private catalogosBaseCargados = false;
+  private readonly msgErrorInmuebles = 'Error al cargar registro de inmuebles';
 
   constructor() {
     this.esRutaMaestra.set(this.route.snapshot.data['modoMaestro'] === true);
@@ -405,22 +408,19 @@ export class InfraestructuraComponent implements OnInit {
       const clave = `${convId}|${carId}|${ctxProcesoId}`;
 
       const forced = this.forcedActividad();
-      if (forced && this.actividadSeleccionada() !== forced) {
+      const cambioForced = !!forced && this.actividadSeleccionada() !== forced;
+      if (cambioForced && forced) {
         this.actividadSeleccionada.set(forced);
-        this.errorMessage.set(null);
-        this.successMessage.set(null);
-        if (forced === 'HIGIENE_SEGURIDAD') {
-          this.cargarGuiaHigiene();
-        } else if (forced === 'EQUIPAMIENTO_BIBLIOTECA') {
-          this.cargarEquipamiento();
-          this.cargarInmuebles();
-        } else {
-          this.cargarInmuebles();
+        if (this.initCompletado) {
+          this.errorMessage.set(null);
+          this.successMessage.set(null);
         }
       }
 
-      if (clave !== this.ultimoContextoClave) {
-        const cambioCarreraOConvocatoria = this.ultimoContextoClave !== '';
+      const cambioContexto = clave !== this.ultimoContextoClave;
+      let cambioCarreraOConvocatoria = false;
+      if (cambioContexto) {
+        cambioCarreraOConvocatoria = this.ultimoContextoClave !== '';
         this.ultimoContextoClave = clave;
         if (this.esRutaMaestra()) {
           this.procesoId.set(null);
@@ -434,17 +434,24 @@ export class InfraestructuraComponent implements OnInit {
           this.notif.limpiar(this.errorMessage);
           this.notif.limpiar(this.successMessage);
         }
+      }
 
-        if (this.actividadSeleccionada() === 'HIGIENE_SEGURIDAD') {
-          this.cargarGuiaHigiene();
-        } else if (this.actividadSeleccionada() === 'EQUIPAMIENTO_BIBLIOTECA') {
-          this.cargarEquipamiento();
-          this.cargarInmuebles();
-        } else {
-          this.cargarInmuebles();
-        }
+      if (this.initCompletado && (cambioForced || cambioCarreraOConvocatoria)) {
+        this.cargarDatosDeActividadActual();
       }
     });
+  }
+
+  private cargarDatosDeActividadActual(): void {
+    const act = this.actividadSeleccionada();
+    if (act === 'HIGIENE_SEGURIDAD') {
+      this.cargarGuiaHigiene();
+    } else if (act === 'EQUIPAMIENTO_BIBLIOTECA') {
+      this.cargarEquipamiento();
+      this.cargarInmuebles();
+    } else {
+      this.cargarInmuebles();
+    }
   }
 
   volverAlListado(): void {
@@ -483,6 +490,7 @@ export class InfraestructuraComponent implements OnInit {
         ) {
           this.actividadSeleccionada.set(act);
         }
+        this.initCompletado = true;
         this.cargarDatosIniciales();
       });
 
@@ -499,14 +507,12 @@ export class InfraestructuraComponent implements OnInit {
   }
 
   cargarDatosIniciales(): void {
-    if (this.actividadSeleccionada() === 'HIGIENE_SEGURIDAD') {
-      this.cargarGuiaHigiene();
-    } else if (this.actividadSeleccionada() === 'EQUIPAMIENTO_BIBLIOTECA') {
-      this.cargarEquipamiento();
-      this.cargarInmuebles();
-    } else {
-      this.cargarInmuebles();
+    this.cargarDatosDeActividadActual();
+
+    if (this.catalogosBaseCargados) {
+      return;
     }
+    this.catalogosBaseCargados = true;
 
     this.estructuraService.listarSedes()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -574,10 +580,12 @@ export class InfraestructuraComponent implements OnInit {
       )
       .subscribe({
         next: (data) => {
-          this.notif.limpiar(this.errorMessage);
+          if (this.errorMessage() === this.msgErrorInmuebles) {
+            this.notif.limpiar(this.errorMessage);
+          }
           this.inmuebles.set(data);
         },
-        error: () => this.notif.mostrar(this.errorMessage, 'Error al cargar registro de inmuebles', 6000),
+        error: () => this.notif.mostrar(this.errorMessage, this.msgErrorInmuebles, 6000),
       });
   }
 

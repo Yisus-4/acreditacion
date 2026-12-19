@@ -206,4 +206,28 @@ class AutoevaluacionEquipamientoBibliotecaControllerTest {
 
         assertFalse(entity.isActivo());
     }
+
+    @Test
+    @DisplayName("POST con procesoId y esMaestro=null crea registro de proceso (no maestro)")
+    void debeCrearRegistroDeProcesoCuandoEsMaestroEsNull() throws Exception {
+        UUID procesoId = UUID.randomUUID();
+        when(repository.save(any(EquipamientoBibliotecaGt002JpaEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        EquipamientoBibliotecaGt002Dto req = new EquipamientoBibliotecaGt002Dto(
+                null,
+                "Espectrofotómetro UV-Vis",
+                "EQUIPAMIENTO_DIDACTICO",
+                null, null, null, null,
+                2, null, "Uso exclusivo de proceso", null,
+                "OPERATIVO", "Laboratorio Central", null,
+                null, procesoId, true, null, null
+        );
+
+        mockMvc.perform(post("/api/autoevaluacion/equipamiento-biblioteca")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(req)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.esMaestro", is(false)))
+                .andExpect(jsonPath("$.procesoId", is(procesoId.toString())));
+    }
 }

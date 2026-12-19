@@ -738,7 +738,7 @@ export class AdminAmbitosPracticaComponent implements OnInit {
       .listarPlanes()
       .pipe(takeUntilDestroyed(this.destroyRef), catchError(() => of([])))
       .subscribe((planes) => {
-        const planesConId = planes.filter((p) => !!p.id);
+        const planesConId = planes.filter((p) => !!p.id && !p.procesoId && p.activo !== false);
         if (planesConId.length === 0) {
           this.asignaturasDisponibles.set([]);
           return;
