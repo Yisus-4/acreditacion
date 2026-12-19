@@ -479,7 +479,8 @@ public class ActividadEstandarFichaService {
         evaluacion22Repository.deleteByActividadCurricularId(asig.getId());
         evaluacion22Repository.flush();
 
-        if (estandar.getTipoSeccion22() == TipoSeccionEstandar22.NINGUNA
+        if (Boolean.FALSE.equals(estandar.getDesarrollaCompetencias22())
+                || estandar.getTipoSeccion22() == TipoSeccionEstandar22.NINGUNA
                 || estandar.getTipoEvaluacion22() == TipoEvaluacionEstandar22.NINGUNA) {
             return;
         }
@@ -514,6 +515,12 @@ public class ActividadEstandarFichaService {
             if (escala == null) {
                 throw new DomainValidationException(
                         "Se envió una escala de evaluación que no pertenece al estándar del plan.");
+            }
+            if (!escalaCompatibleConItem(item, escala)) {
+                throw new DomainValidationException(
+                        "La escala seleccionada ('" + escala.getEtiqueta()
+                                + "') no pertenece a la forma de evaluación asignada al ítem '"
+                                + item.getEnunciado() + "'.");
             }
             if (estandar.getTipoEvaluacion22() == TipoEvaluacionEstandar22.ESCALA_UNICA) {
                 UUID prev = singleScalePerItem.putIfAbsent(item.getId(), escala.getId());
@@ -800,6 +807,7 @@ public class ActividadEstandarFichaService {
                 asig.getCodigo(),
                 asig.getNombre(),
                 asig.getHorasReloj(),
+                asig.getSituacionCurricular(),
                 asig.getDocenteResponsableId(),
                 asig.getDocenteResponsableNombre(),
                 puedeEditarFicha(asig),
@@ -819,7 +827,8 @@ public class ActividadEstandarFichaService {
             Set<UUID> escalasValidas,
             List<ActividadCurricularEvaluacion22JpaEntity> evalEntities
     ) {
-        if (estandar.getTipoSeccion22() == TipoSeccionEstandar22.NINGUNA
+        if (Boolean.FALSE.equals(estandar.getDesarrollaCompetencias22())
+                || estandar.getTipoSeccion22() == TipoSeccionEstandar22.NINGUNA
                 || estandar.getTipoEvaluacion22() == TipoEvaluacionEstandar22.NINGUNA
                 || itemsHabilitados.isEmpty()) {
             return true;
@@ -828,7 +837,8 @@ public class ActividadEstandarFichaService {
                 .filter(e -> e.getEstandarItem() != null
                         && itemsHabilitados.contains(e.getEstandarItem().getId())
                         && e.getEscalaEvaluacion() != null
-                        && escalasValidas.contains(e.getEscalaEvaluacion().getId()))
+                        && escalasValidas.contains(e.getEscalaEvaluacion().getId())
+                        && escalaCompatibleConItem(e.getEstandarItem(), e.getEscalaEvaluacion()))
                 .toList();
 
         if (estandar.getTipoEvaluacion22() == TipoEvaluacionEstandar22.ESCALA_UNICA) {
@@ -924,6 +934,19 @@ public class ActividadEstandarFichaService {
             return false;
         }
         return semPP <= semTP && semPD <= semTD;
+    }
+
+    private boolean escalaCompatibleConItem(
+            EstandarItem22JpaEntity item,
+            EstandarEscalaEvaluacionJpaEntity escala
+    ) {
+        if (item == null || item.getFormaEvaluacion() == null || item.getFormaEvaluacion().getId() == null) {
+            return true;
+        }
+        UUID escalaFormaId = escala != null && escala.getFormaEvaluacion() != null
+                ? escala.getFormaEvaluacion().getId()
+                : null;
+        return item.getFormaEvaluacion().getId().equals(escalaFormaId);
     }
 
     private Set<UUID> resolveEnabledItemIds(UUID estandarId) {

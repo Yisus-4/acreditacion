@@ -19,6 +19,13 @@ public class ActividadCurricularPlanJpaEntity {
     @JoinColumn(name = "plan_estudio_id", nullable = false)
     private PlanEstudioFt001JpaEntity planEstudio;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "actividad_catalogo_id")
+    private ActividadCurricularCatalogoJpaEntity actividadCatalogo;
+
+    @Column(name = "situacion_curricular", length = 60)
+    private String situacionCurricular = "OBLIGATORIA";
+
     @Column(name = "numero_orden", nullable = false)
     private Integer numeroOrden;
 
@@ -85,6 +92,25 @@ public class ActividadCurricularPlanJpaEntity {
 
     public void setPlanEstudio(PlanEstudioFt001JpaEntity planEstudio) {
         this.planEstudio = planEstudio;
+    }
+
+    public ActividadCurricularCatalogoJpaEntity getActividadCatalogo() {
+        return actividadCatalogo;
+    }
+
+    public void setActividadCatalogo(ActividadCurricularCatalogoJpaEntity actividadCatalogo) {
+        this.actividadCatalogo = actividadCatalogo;
+    }
+
+    public String getSituacionCurricular() {
+        if (situacionCurricular != null && !situacionCurricular.isBlank()) {
+            return situacionCurricular;
+        }
+        return Boolean.FALSE.equals(esObligatoria) ? "OPTATIVA" : "OBLIGATORIA";
+    }
+
+    public void setSituacionCurricular(String situacionCurricular) {
+        this.situacionCurricular = situacionCurricular;
     }
 
     public Integer getNumeroOrden() {
