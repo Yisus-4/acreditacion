@@ -31,3 +31,7 @@ frontend/agents/
 
 # pnpm
 pnpm-debug.log
+
+# Git worktrees & Superpowers SDD workspace
+.worktrees/
+.superpowers/
