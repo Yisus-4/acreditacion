@@ -35,6 +35,65 @@
   &:hover .campana-icon {
     transform: rotate(8deg);
   }
+
+  &--pill {
+    width: auto;
+    height: 40px;
+    padding: 4px 12px 4px 14px;
+    gap: 8px;
+    background-color: #f6f2f4;
+    border: 1px solid #e2d8dd;
+    border-radius: 9999px;
+    color: #4e3441;
+    font-family: inherit;
+
+    &:hover,
+    &.active {
+      background-color: #f0eaed;
+      border-color: #c9b7c0;
+      color: #4e3441;
+    }
+
+    .campana-icon {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .campana-label {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+
+      @media (max-width: 960px) {
+        display: none;
+      }
+    }
+
+    .badge-notif {
+      position: static;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      background-color: #4e3441;
+      border: none;
+      box-shadow: none;
+    }
+
+    @media (max-width: 960px) {
+      padding: 4px 10px;
+      min-width: 40px;
+
+      .badge-notif {
+        position: absolute;
+        top: -3px;
+        right: -3px;
+        min-width: 18px;
+        height: 18px;
+        border: 2px solid #f6f2f4;
+      }
+    }
+  }
 }
 
 .badge-notif {

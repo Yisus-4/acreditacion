@@ -271,7 +271,7 @@ type SubItemDatos = 'DATOS_GENERALES' | 'SEDE_CENTRAL';
                 </h2>
               </div>
               <p class="card-desc">
-                Espacio reservado para el registro institucional de programas, cursos y acciones de actualización y perfeccionamiento docente correspondientes al formulario PRG-002 (GT-009).
+                Espacio reservado para el registro institucional de programas, cursos y acciones de {{ ref('actualización y perfeccionamiento docente', 'GT-009') }}.
               </p>
               <p class="muted">
                 Este módulo se conectará con el padrón de actividades de capacitación en la siguiente integración de Ola 1.
@@ -404,7 +404,7 @@ type SubItemDatos = 'DATOS_GENERALES' | 'SEDE_CENTRAL';
                     (click)="seleccionarSeccion('GT_009')"
                   >
                     <strong class="catalog-tile__title">Actualización y perfeccionamiento</strong>
-                    <span class="catalog-tile__desc">Capacitaciones docentes (GT-009)</span>
+                    <span class="catalog-tile__desc">Capacitaciones docentes</span>
                   </button>
 
                   <button
@@ -741,6 +741,12 @@ type SubItemDatos = 'DATOS_GENERALES' | 'SEDE_CENTRAL';
       }
 
       @supports (container-type: inline-size) {
+        @media (max-width: 720px) {
+          .info-columns {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
         @container (max-width: 560px) {
           .info-columns {
             grid-template-columns: 1fr;
@@ -828,6 +834,12 @@ type SubItemDatos = 'DATOS_GENERALES' | 'SEDE_CENTRAL';
           }
         }
 
+        @media (max-width: 560px) {
+          .catalog-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+        }
+
         @container (max-width: 720px) {
           .catalog-grid {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -907,6 +919,12 @@ type SubItemDatos = 'DATOS_GENERALES' | 'SEDE_CENTRAL';
       }
 
       @supports (container-type: inline-size) {
+        @media (max-width: 640px) {
+          .cuerpo-actions__row {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
         @container (max-width: 540px) {
           .cuerpo-actions__row {
             grid-template-columns: 1fr;
@@ -927,6 +945,12 @@ type SubItemDatos = 'DATOS_GENERALES' | 'SEDE_CENTRAL';
       }
 
       @supports (container-type: inline-size) {
+        @media (max-width: 720px) {
+          .bottom-cards-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
         @container (max-width: 600px) {
           .bottom-cards-grid {
             grid-template-columns: 1fr;

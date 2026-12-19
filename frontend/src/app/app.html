@@ -19,10 +19,7 @@
       <!-- Derecha: Pill Notificaciones + Pill Usuario -->
       <div class="header-actions">
         @if (puedeVerEstructura()) {
-          <div class="notificaciones-pill">
-            <app-notificaciones-campana />
-            <span class="notificaciones-label" aria-hidden="true">Notificaciones</span>
-          </div>
+          <app-notificaciones-campana [mostrarEtiqueta]="true" />
         }
 
         <div class="user-menu-wrapper">

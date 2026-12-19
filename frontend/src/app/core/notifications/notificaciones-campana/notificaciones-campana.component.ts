@@ -8,6 +8,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
@@ -33,6 +34,7 @@ export class NotificacionesCampanaComponent implements OnInit, OnDestroy {
     initialValue: this.auth.currentSession,
   });
 
+  readonly mostrarEtiqueta = input<boolean>(false);
   readonly dropdownAbierto = signal<boolean>(false);
   readonly procesandoId = signal<string | null>(null);
 
@@ -48,7 +50,7 @@ export class NotificacionesCampanaComponent implements OnInit, OnDestroy {
 
   readonly puedeGestionar = computed(() => {
     const r = this.userRoles();
-    return r.includes('AEA');
+    return r.includes('AEA') || r.includes('ADMIN_SISTEMA');
   });
 
   constructor() {
