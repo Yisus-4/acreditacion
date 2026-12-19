@@ -18,6 +18,14 @@ public class EstandarAreaCargaHorariaJpaEntity {
     @JoinColumn(name = "estandar_id", nullable = false)
     private EstandarJpaEntity estandar;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "ccb_grupo_id")
+    private EstandarCcbGrupoJpaEntity ccbGrupo;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "practica_grupo_24_id")
+    private EstandarPracticaGrupo24JpaEntity practicaGrupo24;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "tipo_seccion", nullable = false, length = 30)
     private TipoSeccionCargaHoraria tipoSeccion = TipoSeccionCargaHoraria.CARGA_TOTAL_311;
@@ -57,6 +65,22 @@ public class EstandarAreaCargaHorariaJpaEntity {
 
     public void setEstandar(EstandarJpaEntity estandar) {
         this.estandar = estandar;
+    }
+
+    public EstandarCcbGrupoJpaEntity getCcbGrupo() {
+        return ccbGrupo;
+    }
+
+    public void setCcbGrupo(EstandarCcbGrupoJpaEntity ccbGrupo) {
+        this.ccbGrupo = ccbGrupo;
+    }
+
+    public EstandarPracticaGrupo24JpaEntity getPracticaGrupo24() {
+        return practicaGrupo24;
+    }
+
+    public void setPracticaGrupo24(EstandarPracticaGrupo24JpaEntity practicaGrupo24) {
+        this.practicaGrupo24 = practicaGrupo24;
     }
 
     public TipoSeccionCargaHoraria getTipoSeccion() {

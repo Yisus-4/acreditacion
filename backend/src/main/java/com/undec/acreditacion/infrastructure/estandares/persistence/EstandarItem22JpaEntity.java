@@ -17,6 +17,10 @@ public class EstandarItem22JpaEntity {
     @JoinColumn(name = "grupo_id", nullable = false)
     private EstandarGrupo22JpaEntity grupo;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "forma_evaluacion_id")
+    private EstandarFormaEvaluacion22JpaEntity formaEvaluacion;
+
     @Column(name = "orden", nullable = false)
     private Integer orden;
 
@@ -40,6 +44,14 @@ public class EstandarItem22JpaEntity {
 
     public void setGrupo(EstandarGrupo22JpaEntity grupo) {
         this.grupo = grupo;
+    }
+
+    public EstandarFormaEvaluacion22JpaEntity getFormaEvaluacion() {
+        return formaEvaluacion;
+    }
+
+    public void setFormaEvaluacion(EstandarFormaEvaluacion22JpaEntity formaEvaluacion) {
+        this.formaEvaluacion = formaEvaluacion;
     }
 
     public Integer getOrden() {

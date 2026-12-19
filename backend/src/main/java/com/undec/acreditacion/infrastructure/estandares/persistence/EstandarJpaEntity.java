@@ -30,6 +30,9 @@ public class EstandarJpaEntity {
     @Column(name = "resolucion_ministerial", length = 180)
     private String resolucionMinisterial;
 
+    @Column(name = "descripcion", columnDefinition = "TEXT")
+    private String descripcion;
+
     @Column(name = "anio_vigencia")
     private Integer anioVigencia;
 
@@ -50,6 +53,21 @@ public class EstandarJpaEntity {
 
     @Column(name = "observaciones", columnDefinition = "TEXT")
     private String observaciones;
+
+    @Column(name = "duracion_minima_anios")
+    private Integer duracionMinimaAnios;
+
+    @Column(name = "ccb_organizados_por_grupos", nullable = false)
+    private Boolean ccbOrganizadosPorGrupos = false;
+
+    @Column(name = "desarrolla_competencias_22", nullable = false)
+    private Boolean desarrollaCompetencias22 = true;
+
+    @Column(name = "agrupa_competencias_22", nullable = false)
+    private Boolean agrupaCompetencias22 = true;
+
+    @Column(name = "practica_distribuida_en_grupos", nullable = false)
+    private Boolean practicaDistribuidaEnGrupos = false;
 
     @Column(name = "habilitar_311", nullable = false)
     private Boolean habilitar311 = true;
@@ -115,6 +133,14 @@ public class EstandarJpaEntity {
         this.resolucionMinisterial = resolucionMinisterial;
     }
 
+    public String getDescripcion() {
+        return descripcion;
+    }
+
+    public void setDescripcion(String descripcion) {
+        this.descripcion = descripcion;
+    }
+
     public Integer getAnioVigencia() {
         return anioVigencia;
     }
@@ -161,6 +187,46 @@ public class EstandarJpaEntity {
 
     public void setObservaciones(String observaciones) {
         this.observaciones = observaciones;
+    }
+
+    public Integer getDuracionMinimaAnios() {
+        return duracionMinimaAnios;
+    }
+
+    public void setDuracionMinimaAnios(Integer duracionMinimaAnios) {
+        this.duracionMinimaAnios = duracionMinimaAnios;
+    }
+
+    public Boolean getCcbOrganizadosPorGrupos() {
+        return ccbOrganizadosPorGrupos;
+    }
+
+    public void setCcbOrganizadosPorGrupos(Boolean ccbOrganizadosPorGrupos) {
+        this.ccbOrganizadosPorGrupos = ccbOrganizadosPorGrupos != null ? ccbOrganizadosPorGrupos : false;
+    }
+
+    public Boolean getDesarrollaCompetencias22() {
+        return desarrollaCompetencias22;
+    }
+
+    public void setDesarrollaCompetencias22(Boolean desarrollaCompetencias22) {
+        this.desarrollaCompetencias22 = desarrollaCompetencias22 != null ? desarrollaCompetencias22 : true;
+    }
+
+    public Boolean getAgrupaCompetencias22() {
+        return agrupaCompetencias22;
+    }
+
+    public void setAgrupaCompetencias22(Boolean agrupaCompetencias22) {
+        this.agrupaCompetencias22 = agrupaCompetencias22 != null ? agrupaCompetencias22 : true;
+    }
+
+    public Boolean getPracticaDistribuidaEnGrupos() {
+        return practicaDistribuidaEnGrupos;
+    }
+
+    public void setPracticaDistribuidaEnGrupos(Boolean practicaDistribuidaEnGrupos) {
+        this.practicaDistribuidaEnGrupos = practicaDistribuidaEnGrupos != null ? practicaDistribuidaEnGrupos : false;
     }
 
     public Boolean getHabilitar311() {
