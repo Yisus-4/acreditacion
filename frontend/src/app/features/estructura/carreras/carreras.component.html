@@ -21,14 +21,14 @@
 
   <!-- Toolbar de Búsqueda y Acción Nuevo -->
   <div class="vista-toolbar">
-    <div style="display: flex; gap: 12px; align-items: center; flex: 1 1 500px; flex-wrap: wrap;">
-      <div class="search-box-figma" style="flex: 1 1 300px;">
-        <svg class="icon-search" viewBox="0 0 20 20" fill="currentColor">
+    <div class="toolbar-filtros">
+      <div class="search-box-figma search-box-carreras">
+        <svg class="icon-search" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
           <path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" />
         </svg>
         <input
           type="text"
-          placeholder="Buscar por nombre o sigla"
+          placeholder="Buscar por nombre, sigla, título o resolución"
           [value]="searchQuery()"
           (input)="onSearch($event)"
         />
@@ -36,9 +36,10 @@
 
       <!-- Filtro por Escuela -->
       <select
+        class="filtro-select-figma"
+        aria-label="Filtrar por escuela"
         [value]="selectedUaFilter()"
         (change)="onFilterUa($event)"
-        style="padding: 10px 14px; border: 1px solid var(--border-color, #e5e7eb); border-radius: var(--radius-md, 8px); background: #ffffff; font-size: 14px; color: var(--color-text, #1f1a1d);"
       >
         <option value="">Todas las escuelas</option>
         @for (ua of unidades(); track ua.id) {
@@ -61,11 +62,11 @@
 
   <!-- Tabla de Carreras -->
   @if (loading()) {
-    <div class="tabla-figma-wrapper" style="padding: 32px; text-align: center; color: var(--color-text-muted);">
-      Cargando carreras de grado...
+    <div class="tabla-figma-wrapper tabla-estado-vacio">
+      Cargando carreras...
     </div>
   } @else if (filteredCarreras().length === 0) {
-    <div class="tabla-figma-wrapper" style="padding: 32px; text-align: center; color: var(--color-text-muted);">
+    <div class="tabla-figma-wrapper tabla-estado-vacio">
       No se encontraron carreras registradas.
     </div>
   } @else {
@@ -73,13 +74,14 @@
       <table class="tabla-figma">
         <thead>
           <tr>
-            <th style="width: 260px;">Carrera</th>
-            <th style="width: 80px;">Sigla</th>
-            <th>Escuela</th>
-            <th style="width: 140px;">Modalidad</th>
-            <th style="width: 100px;">Estado</th>
+            <th>Carrera</th>
+            <th>Siglas</th>
+            <th>Tipo</th>
+            <th>Unidad Académica / Escuela</th>
+            <th>Modalidad</th>
+            <th>Estado</th>
             @if (canManage()) {
-              <th class="col-acciones" style="width: 180px;">Acciones</th>
+              <th class="col-acciones">Acciones</th>
             }
           </tr>
         </thead>
@@ -88,16 +90,29 @@
             <tr>
               <td class="col-nombre">
                 <div>{{ c.nombre }}</div>
-                @if (c.tituloOtorgado) {
-                  <small style="color: var(--color-text-muted); font-size: 12px; font-weight: normal;">
-                    Título: {{ c.tituloOtorgado }}
+                @if (c.tituloTroncalNombre || c.tituloOtorgado) {
+                  <small class="subtexto-carrera">
+                    Título: {{ c.tituloTroncalNombre || c.tituloOtorgado }}
+                  </small>
+                }
+                @if (c.nroResolucionMinisterial) {
+                  <small class="subtexto-carrera">
+                    Res. Min.: {{ c.nroResolucionMinisterial }}
                   </small>
                 }
               </td>
               <td><code>{{ c.sigla || '-' }}</code></td>
-              <td class="col-desc">{{ getNombreUnidad(c.unidadAcademicaId) }}</td>
               <td>
-                <span style="font-size: 13px; color: var(--color-text-muted);">
+                <span class="badge-tipo-carrera">
+                  {{ formatearTipoCarrera(c.tipoCarrera || c.nivel) }}
+                </span>
+              </td>
+              <td class="col-desc">
+                <div>{{ getNombreUnidadConeau(c.unidadAcademicaConeauId, c.unidadAcademicaConeauNombre) }}</div>
+                <small class="subtexto-carrera">{{ getNombreUnidad(c.unidadAcademicaId) }}</small>
+              </td>
+              <td>
+                <span class="subtexto-modalidad">
                   {{ formatearModalidad(c.modalidad) }}
                 </span>
               </td>
@@ -105,6 +120,9 @@
                 <span class="badge-estado-figma" [class.activa]="c.activo" [class.inactiva]="!c.activo">
                   {{ c.activo ? 'Activa' : 'Inactiva' }}
                 </span>
+                <small class="subtexto-carrera">
+                  {{ c.estado === 'NUEVA' ? 'Nueva (proyecto)' : 'En funcionamiento' }}
+                </small>
               </td>
               @if (canManage()) {
                 <td class="col-acciones">
@@ -141,115 +159,292 @@
     </div>
   }
 
-  <!-- Panel Lateral Deslizante (Drawer) Figma Frame 8:201 -->
+  <!-- Panel Lateral Deslizante (Drawer) CONEAU -->
   @if (showForm() && canManage()) {
     <div class="drawer-backdrop" (click)="cancelarFormulario()"></div>
 
-    <aside class="drawer-panel-figma" role="dialog" aria-modal="true" style="width: 480px;">
+    <aside class="drawer-panel-figma drawer-carreras-coneau" role="dialog" aria-modal="true" aria-labelledby="drawer-carrera-title">
       <div class="drawer-header-figma">
-        <h2>{{ editingId() ? 'Editar carrera' : 'Nueva carrera' }}</h2>
+        <h2 id="drawer-carrera-title">{{ editingId() ? 'Editar carrera' : 'Nueva carrera' }}</h2>
         <button type="button" class="btn-cerrar-drawer" (click)="cancelarFormulario()" aria-label="Cerrar">✕</button>
       </div>
 
-      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="drawer-body-figma">
-        <div class="form-group-figma">
-          <label for="unidadAcademicaId">Escuela *</label>
-          <select id="unidadAcademicaId" formControlName="unidadAcademicaId">
-            @for (ua of unidades(); track ua.id) {
-              <option [value]="ua.id">{{ ua.nombre }}</option>
-            }
-          </select>
-        </div>
-
-        <div class="form-group-figma">
-          <label for="nombre">Nombre de la carrera *</label>
-          <input
-            id="nombre"
-            type="text"
-            [class.input-error]="isFieldInvalid(form.controls.nombre)"
-            placeholder="Ej. Ingeniería en Sistemas de Información"
-            formControlName="nombre"
-          />
-          @if (isFieldInvalid(form.controls.nombre)) {
-            <span class="error-texto">El nombre de la carrera es obligatorio.</span>
-          }
-        </div>
-
+      <form [formGroup]="form" (ngSubmit)="onSubmit()" class="drawer-body-figma" novalidate>
+        <!-- 1. Unidad Académica (CONEAU) y 2. Escuela -->
         <div class="form-row-2">
           <div class="form-group-figma">
-            <label for="sigla">Sigla / Código</label>
+            <label for="unidadAcademicaConeauId">Unidad Académica</label>
+            <select
+              id="unidadAcademicaConeauId"
+              formControlName="unidadAcademicaConeauId"
+              (change)="onUnidadAcademicaConeauSelect($event)"
+            >
+              <option value="">Todas / Sin especificar</option>
+              @for (ua of unidadesConeau(); track ua.id) {
+                <option [value]="ua.id">{{ ua.denominacion }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-group-figma">
+            <label for="unidadAcademicaId">Escuela *</label>
+            <select
+              id="unidadAcademicaId"
+              formControlName="unidadAcademicaId"
+              required
+              [class.input-error]="isFieldInvalid(form.controls.unidadAcademicaId)"
+              [attr.aria-invalid]="isFieldInvalid(form.controls.unidadAcademicaId)"
+            >
+              <option value="">Seleccione una escuela</option>
+              @for (ua of unidades(); track ua.id) {
+                <option [value]="ua.id">{{ ua.nombre }}</option>
+              }
+            </select>
+            <span class="error-texto error-inline-msg" id="error-escuela">
+              Seleccione la escuela responsable de la carrera.
+            </span>
+          </div>
+        </div>
+
+        <!-- 3. Denominación y 4. Siglas -->
+        <div class="form-row-nombre-sigla">
+          <div class="form-group-figma">
+            <label for="nombre">Denominación de la carrera *</label>
+            <input
+              id="nombre"
+              type="text"
+              required
+              maxlength="255"
+              [class.input-error]="isFieldInvalid(form.controls.nombre)"
+              [attr.aria-invalid]="isFieldInvalid(form.controls.nombre)"
+              placeholder="Ej. Ingeniería en Sistemas de Información"
+              formControlName="nombre"
+            />
+            <span class="error-texto error-inline-msg" id="error-nombre">
+              La denominación de la carrera es obligatoria (máx. 255 caracteres).
+            </span>
+          </div>
+
+          <div class="form-group-figma">
+            <label for="sigla">Siglas</label>
             <input
               id="sigla"
               type="text"
+              maxlength="50"
               placeholder="Ej. ISI"
               formControlName="sigla"
             />
           </div>
+        </div>
+
+        <!-- 5. Duración (años + meses) -->
+        <div class="form-row-2">
           <div class="form-group-figma">
             <label for="duracionAnios">Duración (años)</label>
             <input
               id="duracionAnios"
               type="number"
-              min="1"
-              max="10"
+              min="0"
+              max="15"
               placeholder="5"
               formControlName="duracionAnios"
+              [class.input-error]="isFieldInvalid(form.controls.duracionAnios)"
+            />
+            <span class="error-texto error-inline-msg">
+              Ingrese un valor entre 0 y 15 años.
+            </span>
+          </div>
+          <div class="form-group-figma">
+            <label for="duracionMeses">Duración (meses)</label>
+            <input
+              id="duracionMeses"
+              type="number"
+              min="0"
+              max="11"
+              placeholder="0"
+              formControlName="duracionMeses"
+              [class.input-error]="isFieldInvalid(form.controls.duracionMeses)"
+            />
+            <span class="error-texto error-inline-msg">
+              Ingrese un valor entre 0 y 11 meses.
+            </span>
+          </div>
+        </div>
+
+        <!-- 6. Estado, 7. Tipo de carrera, 8. Modalidad -->
+        <div class="form-row-3">
+          <div class="form-group-figma">
+            <label for="estado">Estado *</label>
+            <select id="estado" formControlName="estado" required>
+              @for (opt of estadosCarreraOpciones; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-group-figma">
+            <label for="tipoCarrera">Tipo de carrera *</label>
+            <select id="tipoCarrera" formControlName="tipoCarrera" required>
+              @for (opt of tiposCarreraOpciones; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="form-group-figma">
+            <label for="modalidad">Modalidad *</label>
+            <select id="modalidad" formControlName="modalidad" required>
+              @for (opt of modalidadesCarreraOpciones; track opt.value) {
+                <option [value]="opt.value">{{ opt.label }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <!-- 9. Título troncal (+ Agregar al catálogo para AEA) -->
+        <div class="form-group-figma">
+          <div class="label-with-action">
+            <label for="tituloTroncalId">Título troncal</label>
+            @if (canManage()) {
+              <button
+                type="button"
+                class="btn-link-catalogo"
+                (click)="abrirDialogTituloTroncal()"
+              >
+                + Agregar al catálogo
+              </button>
+            }
+          </div>
+          <select id="tituloTroncalId" formControlName="tituloTroncalId">
+            <option value="">Sin especificar</option>
+            @for (tt of titulosTroncales(); track tt.id) {
+              <option [value]="tt.id">{{ tt.denominacion }}</option>
+            }
+          </select>
+        </div>
+
+        <!-- 10. Título intermedio y 11. Nro. Resolución Ministerial -->
+        <div class="form-row-2">
+          <div class="form-group-figma">
+            <label for="tituloIntermedio">Título intermedio</label>
+            <input
+              id="tituloIntermedio"
+              type="text"
+              maxlength="255"
+              placeholder="Ej. Analista Universitario"
+              formControlName="tituloIntermedio"
+            />
+          </div>
+
+          <div class="form-group-figma">
+            <label for="nroResolucionMinisterial">Nro. Res. Ministerial</label>
+            <input
+              id="nroResolucionMinisterial"
+              type="text"
+              maxlength="120"
+              placeholder="Ej. RM 1234/2023"
+              formControlName="nroResolucionMinisterial"
             />
           </div>
         </div>
 
-        <div class="form-group-figma">
-          <label for="tituloOtorgado">Título otorgado</label>
-          <input
-            id="tituloOtorgado"
-            type="text"
-            placeholder="Ej. Ingeniero/a en Sistemas de Información"
-            formControlName="tituloOtorgado"
-          />
-        </div>
-
+        <!-- 12. Año de creación y 13. Año de inicio -->
         <div class="form-row-2">
           <div class="form-group-figma">
-            <label for="modalidad">Modalidad *</label>
-            <select id="modalidad" formControlName="modalidad">
-              <option value="PRESENCIAL">Presencial</option>
-              <option value="A_DISTANCIA">A Distancia</option>
-              <option value="HIBRIDA">Híbrida</option>
-            </select>
+            <label for="anioCreacion">Año de creación</label>
+            <input
+              id="anioCreacion"
+              type="number"
+              min="1900"
+              max="2100"
+              placeholder="Ej. 2010"
+              formControlName="anioCreacion"
+              [class.input-error]="isFieldInvalid(form.controls.anioCreacion)"
+            />
+            <span class="error-texto error-inline-msg">
+              Ingrese un año válido entre 1900 y 2100.
+            </span>
+          </div>
+
+          <div class="form-group-figma">
+            <label for="anioInicio">Año de inicio</label>
+            <input
+              id="anioInicio"
+              type="number"
+              min="1900"
+              max="2100"
+              placeholder="Ej. 2011"
+              formControlName="anioInicio"
+              [class.input-error]="isFieldInvalid(form.controls.anioInicio) || (form.hasError('anioInicioAnterior') && (form.controls.anioInicio.touched || form.controls.anioCreacion.touched))"
+            />
+            <span class="error-texto error-inline-msg">
+              Ingrese un año válido entre 1900 y 2100.
+            </span>
+            @if (form.hasError('anioInicioAnterior') && (form.controls.anioInicio.touched || form.controls.anioCreacion.touched)) {
+              <span class="error-texto">
+                El año de inicio debe ser mayor o igual al año de creación.
+              </span>
+            }
+          </div>
+        </div>
+
+        <!-- 14. Carrera activa -->
+        <div class="form-group-figma">
+          <label class="checkbox-activa-label">
+            <input type="checkbox" formControlName="activo" />
+            <span>Carrera activa</span>
+          </label>
+        </div>
+
+        <!-- 15. Localización/Sedes filtradas dinámicamente por Unidad Académica -->
+        <div class="form-group-figma">
+          <label>
+            Localizaciones / Sedes de dictado
+            @if (selectedUnidadAcademicaConeauId()) {
+              <small class="hint-cascade">(filtradas por la Unidad Académica seleccionada)</small>
+            }
+          </label>
+          <div class="sedes-chips-selector">
+            @if (sedesFiltradasPorUa().length === 0) {
+              <span class="sin-sedes-hint">
+                No hay sedes asociadas a la Unidad Académica seleccionada.
+              </span>
+            } @else {
+              @for (s of sedesFiltradasPorUa(); track s.id) {
+                <label class="chip-item">
+                  <input
+                    type="checkbox"
+                    [checked]="isSedeSelected(s.id)"
+                    (change)="toggleSede(s.id)"
+                  />
+                  <span>{{ s.nombre }}</span>
+                </label>
+              }
+            }
+          </div>
+        </div>
+
+        <!-- Campos complementarios opcionales -->
+        <div class="form-row-2">
+          <div class="form-group-figma">
+            <label for="tituloOtorgado">Título otorgado (detalle)</label>
+            <input
+              id="tituloOtorgado"
+              type="text"
+              maxlength="255"
+              placeholder="Ej. Ingeniero/a en Sistemas de Información"
+              formControlName="tituloOtorgado"
+            />
           </div>
           <div class="form-group-figma">
-            <label for="estado">Estado de la carrera *</label>
-            <select id="estado" formControlName="estado">
-              <option value="EN_FUNCIONAMIENTO">En Funcionamiento</option>
-              <option value="NUEVA">Nueva (sin egresados)</option>
-              <option value="CERRADA">Cerrada</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="form-group-figma">
-          <label for="areaDisciplinaria">Área Disciplinaria *</label>
-          <input
-            id="areaDisciplinaria"
-            type="text"
-            placeholder="Ej. Ciencias Aplicadas - Informática"
-            formControlName="areaDisciplinaria"
-          />
-        </div>
-
-        <div class="form-group-figma">
-          <label>Sedes de dictado</label>
-          <div class="sedes-chips-selector">
-            @for (s of sedes(); track s.id) {
-              <label class="chip-item">
-                <input
-                  type="checkbox"
-                  [checked]="isSedeSelected(s.id)"
-                  (change)="toggleSede(s.id)"
-                />
-                <span>{{ s.nombre }}</span>
-              </label>
-            }
+            <label for="areaDisciplinaria">Área disciplinaria</label>
+            <input
+              id="areaDisciplinaria"
+              type="text"
+              maxlength="150"
+              placeholder="Ej. Ciencias Aplicadas"
+              formControlName="areaDisciplinaria"
+            />
           </div>
         </div>
 
@@ -278,4 +473,83 @@
       </form>
     </aside>
   }
+
+  <!-- Modal nativo <dialog> para alta rápida de Título Troncal -->
+  <dialog
+    #dialogTituloTroncal
+    class="dialog-titulo-troncal"
+    closedby="any"
+    aria-labelledby="titulo-troncal-dialog-title"
+    (close)="onDialogTituloClose()"
+  >
+    <div class="dialog-header">
+      <h1 id="titulo-troncal-dialog-title">Agregar título troncal</h1>
+      <button
+        type="button"
+        class="btn-cerrar-drawer"
+        (click)="cerrarDialogTituloTroncal()"
+        aria-label="Cerrar modal"
+      >
+        ✕
+      </button>
+    </div>
+
+    @if (tituloDialogError()) {
+      <div class="alert-banner-figma error dialog-alert">
+        <span>{{ tituloDialogError() }}</span>
+      </div>
+    }
+
+    <form
+      [formGroup]="tituloTroncalForm"
+      (ngSubmit)="guardarTituloTroncal()"
+      class="dialog-body"
+      novalidate
+    >
+      <div class="form-group-figma">
+        <label for="tt-denominacion">Denominación *</label>
+        <input
+          id="tt-denominacion"
+          type="text"
+          required
+          maxlength="255"
+          autofocus
+          placeholder="Ej. Licenciado en Biotecnología"
+          formControlName="denominacion"
+          [class.input-error]="isFieldInvalid(tituloTroncalForm.controls.denominacion)"
+        />
+        <span class="error-texto error-inline-msg">
+          Ingrese la denominación del título troncal.
+        </span>
+      </div>
+
+      <div class="form-group-figma">
+        <label for="tt-codigo">Código (opcional)</label>
+        <input
+          id="tt-codigo"
+          type="text"
+          maxlength="60"
+          placeholder="Se genera automáticamente si se deja vacío"
+          formControlName="codigo"
+        />
+      </div>
+
+      <div class="dialog-footer">
+        <button
+          type="button"
+          class="btn-cancelar-figma"
+          (click)="cerrarDialogTituloTroncal()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="submit"
+          class="btn-guardar-figma"
+          [disabled]="creatingTitulo()"
+        >
+          {{ creatingTitulo() ? 'Agregando...' : 'Agregar al catálogo' }}
+        </button>
+      </div>
+    </form>
+  </dialog>
 </div>

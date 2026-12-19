@@ -1,16 +1,160 @@
 @use '../estructura-comun.scss' as *;
 
+.toolbar-filtros {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex: 1 1 500px;
+  flex-wrap: wrap;
+}
+
+.search-box-carreras {
+  flex: 1 1 300px;
+}
+
+.filtro-select-figma {
+  padding: 10px 14px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--radius-md, 8px);
+  background: #ffffff;
+  font-size: 14px;
+  color: var(--color-text, #1f1a1d);
+}
+
+.tabla-estado-vacio {
+  padding: 32px;
+  text-align: center;
+  color: var(--color-text-muted);
+}
+
+.subtexto-carrera {
+  display: block;
+  color: var(--color-text-muted, #5a4a53);
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 2px;
+}
+
+.subtexto-modalidad {
+  font-size: 13px;
+  color: var(--color-text-muted, #5a4a53);
+}
+
+.badge-tipo-carrera {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--color-primary-tint, #eae3e7);
+  color: var(--color-primary-dark, #6b4c5b);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.drawer-carreras-coneau {
+  width: 600px;
+  max-width: 96vw;
+  overscroll-behavior: contain;
+}
+
 .form-row-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+.form-row-nombre-sigla {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 130px;
+  gap: 12px;
+}
+
+.form-row-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 640px) {
+  .form-row-2,
+  .form-row-nombre-sigla,
+  .form-row-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.label-with-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-link-catalogo {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-primary-dark, #6b4c5b);
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.checkbox-activa-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text, #1f1a1d);
+
+  input[type='checkbox'] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--color-primary, #826170);
+    cursor: pointer;
+  }
+}
+
+.hint-cascade {
+  color: var(--color-text-muted, #5a4a53);
+  font-weight: 400;
+  font-size: 12px;
+  margin-left: 4px;
+}
+
+.sin-sedes-hint {
+  font-size: 13px;
+  color: var(--color-text-muted, #5a4a53);
+  font-style: italic;
+}
+
+/* Validación moderna tras interacción (:user-invalid) + fallback Angular */
+.form-group-figma {
+  .error-inline-msg {
+    display: none;
+  }
+
+  :is(input, select, textarea):is(:user-invalid, .input-error) {
+    border-color: #dc2626;
+    background-color: #fef2f2;
+  }
+
+  :is(input, select, textarea):is(:user-invalid, .input-error) + .error-inline-msg {
+    display: block;
+  }
 }
 
 .sedes-chips-selector {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 140px;
+  max-height: 150px;
   overflow-y: auto;
   padding: 10px;
   border: 1px solid var(--border-color, #e5e7eb);
@@ -25,9 +169,100 @@
     color: var(--color-text, #1f1a1d);
     cursor: pointer;
 
-    input[type="checkbox"] {
+    input[type='checkbox'] {
+      width: auto;
       accent-color: var(--color-primary, #826170);
       cursor: pointer;
+    }
+  }
+}
+
+/* Modal nativo <dialog> para alta rápida de Título Troncal */
+.dialog-titulo-troncal {
+  width: min(460px, 92vw);
+  padding: 24px;
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-radius: var(--radius-md, 8px);
+  background: var(--color-surface, #ffffff);
+  color: var(--color-text, #1f1a1d);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+  margin: auto;
+}
+
+.dialog-titulo-troncal:modal {
+  overscroll-behavior: contain;
+}
+
+.dialog-titulo-troncal::backdrop {
+  background: rgba(31, 26, 29, 0.45);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+.dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+
+  h1 {
+    font-size: 20px;
+    font-weight: 700;
+    margin: 0;
+    color: var(--color-text, #1f1a1d);
+  }
+}
+
+.dialog-alert {
+  margin-bottom: 12px;
+}
+
+.dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-color, #e5e7eb);
+
+  .btn-cancelar-figma {
+    border: 1px solid var(--color-primary, #826170);
+    background: transparent;
+    color: var(--color-primary-dark, #6b4c5b);
+    padding: 10px 16px;
+    border-radius: var(--radius-md, 8px);
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-primary-tint, #eae3e7);
+    }
+  }
+
+  .btn-guardar-figma {
+    background: var(--color-primary, #826170);
+    color: #ffffff;
+    border: none;
+    padding: 10px 16px;
+    border-radius: var(--radius-md, 8px);
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--color-primary-dark, #6b4c5b);
+    }
+
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
   }
 }

@@ -7,11 +7,13 @@ import {
   ActualizarSedeLocalizacionData,
   ActualizarUnidadAcademicaData,
   CarreraResponse,
+  CrearTituloTroncalData,
   GuardarUnidadAcademicaConeauData,
   RegistrarCarreraData,
   RegistrarSedeLocalizacionData,
   RegistrarUnidadAcademicaData,
   SedeLocalizacionResponse,
+  TituloTroncalResponse,
   UnidadAcademicaConeauResponse,
   UnidadAcademicaResponse,
 } from './estructura.types';
@@ -95,7 +97,17 @@ export class EstructuraService {
     return this.http.delete<void>(`/api/sedes-localizaciones/${id}`);
   }
 
-  // ──────────────────────────── Carreras de Grado ────────────────────────────
+  // ──────────────────────────── Catálogo de Títulos Troncales CONEAU ────────────────────────────
+  listarTitulosTroncales(incluirInactivos = false): Observable<TituloTroncalResponse[]> {
+    const params = new HttpParams().set('incluirInactivos', incluirInactivos.toString());
+    return this.http.get<TituloTroncalResponse[]>('/api/catalogos/titulos-troncales', { params });
+  }
+
+  crearTituloTroncal(data: CrearTituloTroncalData): Observable<TituloTroncalResponse> {
+    return this.http.post<TituloTroncalResponse>('/api/catalogos/titulos-troncales', data);
+  }
+
+  // ──────────────────────────── Carreras (Tipificación CONEAU) ────────────────────────────
   listarCarreras(unidadAcademicaId?: string): Observable<CarreraResponse[]> {
     let params = new HttpParams();
     if (unidadAcademicaId) {
