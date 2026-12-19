@@ -21,8 +21,66 @@ public record CarreraResponse(
         boolean activo,
         List<UUID> sedesIds,
         Instant creadoEn,
-        Instant actualizadoEn
+        Instant actualizadoEn,
+        UUID unidadAcademicaConeauId,
+        String unidadAcademicaConeauNombre,
+        UUID escuelaId,
+        Integer duracionMeses,
+        String tipoCarrera,
+        UUID tituloTroncalId,
+        String tituloTroncalNombre,
+        String tituloIntermedio,
+        String nroResolucionMinisterial,
+        Integer anioCreacion,
+        Integer anioInicio
 ) {
+    public CarreraResponse(
+            UUID id,
+            UUID unidadAcademicaId,
+            String nombre,
+            String sigla,
+            String descripcion,
+            String nivel,
+            String areaDisciplinaria,
+            String modalidad,
+            String estado,
+            String tituloOtorgado,
+            Integer duracionAnios,
+            boolean activo,
+            List<UUID> sedesIds,
+            Instant creadoEn,
+            Instant actualizadoEn
+    ) {
+        this(
+                id,
+                unidadAcademicaId,
+                nombre,
+                sigla,
+                descripcion,
+                nivel,
+                areaDisciplinaria,
+                modalidad,
+                estado,
+                tituloOtorgado,
+                duracionAnios,
+                activo,
+                sedesIds,
+                creadoEn,
+                actualizadoEn,
+                null,
+                null,
+                unidadAcademicaId,
+                0,
+                nivel != null ? nivel : "GRADO",
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
+
     public static CarreraResponse fromDomain(Carrera domain) {
         if (domain == null) return null;
         return new CarreraResponse(
@@ -40,7 +98,18 @@ public record CarreraResponse(
                 domain.isActivo(),
                 domain.getSedesIds(),
                 domain.getCreadoEn(),
-                domain.getActualizadoEn()
+                domain.getActualizadoEn(),
+                domain.getUnidadAcademicaConeauId(),
+                domain.getUnidadAcademicaConeauNombre(),
+                domain.getUnidadAcademicaId(),
+                domain.getDuracionMeses() != null ? domain.getDuracionMeses() : 0,
+                domain.getTipoCarrera() != null ? domain.getTipoCarrera().name() : domain.getNivel(),
+                domain.getTituloTroncalId(),
+                domain.getTituloTroncalNombre(),
+                domain.getTituloIntermedio(),
+                domain.getNroResolucionMinisterial(),
+                domain.getAnioCreacion(),
+                domain.getAnioInicio()
         );
     }
 }

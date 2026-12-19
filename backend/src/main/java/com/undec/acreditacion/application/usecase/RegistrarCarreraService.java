@@ -3,12 +3,16 @@ package com.undec.acreditacion.application.usecase;
 import com.undec.acreditacion.application.input.RegistrarCarreraCommand;
 import com.undec.acreditacion.application.input.RegistrarCarreraUseCase;
 import com.undec.acreditacion.domain.entities.Carrera;
+import com.undec.acreditacion.domain.entities.SedeLocalizacion;
+import com.undec.acreditacion.domain.entities.TipoCarrera;
 import com.undec.acreditacion.domain.exceptions.DomainValidationException;
 import com.undec.acreditacion.domain.ports.CarreraRepositoryPort;
 import com.undec.acreditacion.domain.ports.SedeLocalizacionRepositoryPort;
 import com.undec.acreditacion.domain.ports.UnidadAcademicaRepositoryPort;
 
+import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 
 public class RegistrarCarreraService implements RegistrarCarreraUseCase {
 
@@ -40,25 +44,48 @@ public class RegistrarCarreraService implements RegistrarCarreraUseCase {
         }
 
         if (command.sedesIds() != null && !command.sedesIds().isEmpty()) {
-            var sedesEncontradas = sedeLocalizacionRepository.findByIds(command.sedesIds());
+            List<SedeLocalizacion> sedesEncontradas = sedeLocalizacionRepository.findByIds(command.sedesIds());
             if (sedesEncontradas.size() != command.sedesIds().size()) {
                 throw new DomainValidationException("Una o más sedes asociadas no existen");
             }
+            validarSedesPorUnidadAcademicaConeau(sedesEncontradas, command.unidadAcademicaConeauId());
         }
 
-        Carrera carrera = Carrera.registrar(
+        Carrera carrera = Carrera.registrarConeau(
+                command.unidadAcademicaConeauId(),
                 command.unidadAcademicaId(),
                 command.nombre(),
                 command.sigla(),
+                command.tipoCarrera() != null ? command.tipoCarrera() : TipoCarrera.GRADO,
                 command.areaDisciplinaria(),
                 command.modalidad(),
                 command.estado(),
                 command.tituloOtorgado(),
+                command.tituloTroncalId(),
+                command.tituloIntermedio(),
+                command.nroResolucionMinisterial(),
                 command.duracionAnios(),
+                command.duracionMeses(),
+                command.anioCreacion(),
+                command.anioInicio(),
                 command.descripcion(),
                 command.sedesIds()
         );
 
         return carreraRepository.save(carrera);
+    }
+
+    private void validarSedesPorUnidadAcademicaConeau(List<SedeLocalizacion> sedes, UUID unidadAcademicaConeauId) {
+        if (unidadAcademicaConeauId == null) {
+            return;
+        }
+        for (SedeLocalizacion sede : sedes) {
+            if (sede != null && sede.getUnidadAcademicaId() != null
+                    && !sede.getUnidadAcademicaId().equals(unidadAcademicaConeauId)) {
+                throw new DomainValidationException(
+                        "La sede '" + sede.getNombre() + "' pertenece a otra Unidad Académica y no puede asociarse a esta carrera"
+                );
+            }
+        }
     }
 }
