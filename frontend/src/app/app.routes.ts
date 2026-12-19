@@ -3,7 +3,7 @@ import { Routes } from '@angular/router';
 import { authGuard } from './core/auth/guards/auth.guard';
 import { roleGuard } from './core/auth/guards/role.guard';
 
-const APP_TITLE = 'Sistema de Gestión de Evaluaciones de Grado — UNdeC';
+const APP_TITLE = 'Sistema de Gestión para Evaluaciones de Grado — UNdeC';
 
 const ROLES_ADMIN = ['AEA'];
 const ROLES_INSTITUCION = [
@@ -231,6 +231,16 @@ export const routes: Routes = [
     path: 'academica/planes',
     title: `Planes de Estudio y Actividades Curriculares — ${APP_TITLE}`,
     canActivate: [authGuard, roleGuard(...ROLES_ACADEMICA)],
+    loadComponent: () =>
+      import(
+        './features/academica/academica-planes/academica-planes.component'
+      ).then((m) => m.AcademicaPlanesComponent),
+  },
+  {
+    path: 'academica/actividades',
+    title: `Actividades Curriculares — ${APP_TITLE}`,
+    canActivate: [authGuard, roleGuard(...ROLES_ACADEMICA)],
+    data: { vista: 'actividades' },
     loadComponent: () =>
       import(
         './features/academica/academica-planes/academica-planes.component'
