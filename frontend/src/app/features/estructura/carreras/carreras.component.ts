@@ -57,6 +57,21 @@ const aniosCoherentesValidator: ValidatorFn = (control: AbstractControl): Valida
   return anioInicio < anioCreacion ? { anioInicioAnterior: true } : null;
 };
 
+const duracionValidaValidator: ValidatorFn = (control: AbstractControl): ValidationErrors | null => {
+  const aniosRaw = control.get('duracionAnios')?.value;
+  const mesesRaw = control.get('duracionMeses')?.value;
+  if (aniosRaw === null || aniosRaw === '' || aniosRaw === undefined) {
+    return null;
+  }
+  const anios = Number(aniosRaw);
+  const meses =
+    mesesRaw === null || mesesRaw === '' || mesesRaw === undefined ? 0 : Number(mesesRaw);
+  if (Number.isNaN(anios) || Number.isNaN(meses)) {
+    return null;
+  }
+  return anios === 0 && meses === 0 ? { duracionInvalida: true } : null;
+};
+
 @Component({
   selector: 'app-carreras',
   imports: [ReactiveFormsModule, SubnavAcademicaComponent, SubnavGestionInstitucionalComponent],
@@ -145,7 +160,7 @@ export class CarrerasComponent implements OnInit {
       tituloOtorgado: ['', [Validators.maxLength(255)]],
       descripcion: [''],
     },
-    { validators: [aniosCoherentesValidator] }
+    { validators: [aniosCoherentesValidator, duracionValidaValidator] }
   );
 
   readonly tituloTroncalForm = this.fb.group({
@@ -492,8 +507,8 @@ export class CarrerasComponent implements OnInit {
       estado: val.estado!,
       tituloOtorgado: val.tituloOtorgado?.trim() || undefined,
       tituloTroncalId: val.tituloTroncalId || undefined,
-      tituloIntermedio: val.tituloIntermedio?.trim() ?? '',
-      nroResolucionMinisterial: val.nroResolucionMinisterial?.trim() ?? '',
+      tituloIntermedio: val.tituloIntermedio?.trim() || undefined,
+      nroResolucionMinisterial: val.nroResolucionMinisterial?.trim() || undefined,
       duracionAnios: toOptionalNumber(val.duracionAnios),
       duracionMeses: toOptionalNumber(val.duracionMeses) ?? 0,
       anioCreacion: toOptionalNumber(val.anioCreacion),
@@ -530,8 +545,6 @@ export class CarrerasComponent implements OnInit {
         .crearCarrera({
           ...payloadComun,
           unidadAcademicaId: val.unidadAcademicaId!,
-          tituloIntermedio: val.tituloIntermedio?.trim() || undefined,
-          nroResolucionMinisterial: val.nroResolucionMinisterial?.trim() || undefined,
         })
         .pipe(
           finalize(() => this.submitting.set(false)),

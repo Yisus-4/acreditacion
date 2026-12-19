@@ -26,8 +26,54 @@ public record ActualizarCarreraCommand(
         String tituloIntermedio,
         String nroResolucionMinisterial,
         Integer anioCreacion,
-        Integer anioInicio
+        Integer anioInicio,
+        boolean actualizarCamposConeau
 ) {
+    public ActualizarCarreraCommand(
+            UUID id,
+            String nombre,
+            String sigla,
+            String areaDisciplinaria,
+            ModalidadCarrera modalidad,
+            EstadoCarrera estado,
+            String tituloOtorgado,
+            Integer duracionAnios,
+            String descripcion,
+            Boolean activo,
+            List<UUID> sedesIds,
+            UUID unidadAcademicaConeauId,
+            Integer duracionMeses,
+            TipoCarrera tipoCarrera,
+            UUID tituloTroncalId,
+            String tituloIntermedio,
+            String nroResolucionMinisterial,
+            Integer anioCreacion,
+            Integer anioInicio
+    ) {
+        this(
+                id,
+                nombre,
+                sigla,
+                areaDisciplinaria,
+                modalidad,
+                estado,
+                tituloOtorgado,
+                duracionAnios,
+                descripcion,
+                activo,
+                sedesIds,
+                unidadAcademicaConeauId,
+                duracionMeses,
+                tipoCarrera,
+                tituloTroncalId,
+                tituloIntermedio,
+                nroResolucionMinisterial,
+                anioCreacion,
+                anioInicio,
+                true
+        );
+    }
+
     public ActualizarCarreraCommand(
             UUID id,
             String nombre,
@@ -60,7 +106,8 @@ public record ActualizarCarreraCommand(
                 null,
                 null,
                 null,
-                null
+                null,
+                false
         );
     }
 }

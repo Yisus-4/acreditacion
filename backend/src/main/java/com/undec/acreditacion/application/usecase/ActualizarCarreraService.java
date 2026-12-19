@@ -38,7 +38,9 @@ public final class ActualizarCarreraService implements ActualizarCarreraUseCase 
             }
         }
 
-        UUID uaConeauEfectiva = command.unidadAcademicaConeauId() != null
+        boolean actualizarConeau = command.actualizarCamposConeau();
+
+        UUID uaConeauEfectiva = actualizarConeau
                 ? command.unidadAcademicaConeauId()
                 : carrera.getUnidadAcademicaConeauId();
 
@@ -50,25 +52,25 @@ public final class ActualizarCarreraService implements ActualizarCarreraUseCase 
             validarSedesPorUnidadAcademicaConeau(sedes, uaConeauEfectiva);
         }
 
-        TipoCarrera tipoEfectivo = command.tipoCarrera() != null
+        TipoCarrera tipoEfectivo = (actualizarConeau && command.tipoCarrera() != null)
                 ? command.tipoCarrera()
                 : carrera.getTipoCarrera();
-        Integer duracionMesesEfectiva = command.duracionMeses() != null
-                ? command.duracionMeses()
+        Integer duracionMesesEfectiva = actualizarConeau
+                ? (command.duracionMeses() != null ? command.duracionMeses() : 0)
                 : carrera.getDuracionMeses();
-        UUID tituloTroncalEfectivo = command.tituloTroncalId() != null
+        UUID tituloTroncalEfectivo = actualizarConeau
                 ? command.tituloTroncalId()
                 : carrera.getTituloTroncalId();
-        String tituloIntermedioEfectivo = command.tituloIntermedio() != null
+        String tituloIntermedioEfectivo = actualizarConeau
                 ? command.tituloIntermedio()
                 : carrera.getTituloIntermedio();
-        String nroResolucionEfectivo = command.nroResolucionMinisterial() != null
+        String nroResolucionEfectivo = actualizarConeau
                 ? command.nroResolucionMinisterial()
                 : carrera.getNroResolucionMinisterial();
-        Integer anioCreacionEfectivo = command.anioCreacion() != null
+        Integer anioCreacionEfectivo = actualizarConeau
                 ? command.anioCreacion()
                 : carrera.getAnioCreacion();
-        Integer anioInicioEfectivo = command.anioInicio() != null
+        Integer anioInicioEfectivo = actualizarConeau
                 ? command.anioInicio()
                 : carrera.getAnioInicio();
 

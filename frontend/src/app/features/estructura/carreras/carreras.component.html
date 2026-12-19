@@ -263,11 +263,16 @@
               max="11"
               placeholder="0"
               formControlName="duracionMeses"
-              [class.input-error]="isFieldInvalid(form.controls.duracionMeses)"
+              [class.input-error]="isFieldInvalid(form.controls.duracionMeses) || (form.hasError('duracionInvalida') && (form.controls.duracionAnios.touched || form.controls.duracionMeses.touched))"
             />
             <span class="error-texto error-inline-msg">
               Ingrese un valor entre 0 y 11 meses.
             </span>
+            @if (form.hasError('duracionInvalida') && (form.controls.duracionAnios.touched || form.controls.duracionMeses.touched)) {
+              <span class="error-texto">
+                La duración total debe ser mayor a 0 (años o meses).
+              </span>
+            }
           </div>
         </div>
 

@@ -133,7 +133,8 @@ public class CarreraController {
                 request.tituloIntermedio(),
                 request.nroResolucionMinisterial(),
                 request.anioCreacion(),
-                request.anioInicio()
+                request.anioInicio(),
+                true
         );
 
         Carrera actualizada = actualizarCarreraUseCase.actualizar(command);

@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -253,5 +254,153 @@ class RegistrarCarreraConeauServiceTest {
         assertEquals(2025, creada.getAnioCreacion());
         assertEquals(2026, creada.getAnioInicio());
         assertEquals(List.of(sedeUa1Id), creada.getSedesIds());
+    }
+
+    @Test
+    @DisplayName("Fix Round 1: actualizar CONEAU debe limpiar campos opcionales en null y permitir sede de otra UA")
+    void debeLimpiarCamposOpcionalesConeauYPermitirSedeDeOtraUaAlActualizar() {
+        UUID carreraId = UUID.randomUUID();
+        UUID escuelaId = UUID.randomUUID();
+        UUID ua1Id = UUID.randomUUID();
+        UUID ua2Id = UUID.randomUUID();
+        UUID sedeUa2Id = UUID.randomUUID();
+        UUID tituloTroncalId = UUID.randomUUID();
+
+        Carrera existente = Carrera.registrarConeau(
+                ua1Id,
+                escuelaId,
+                "Ingeniería en Sistemas",
+                "ISI",
+                TipoCarrera.GRADO,
+                "Ingeniería",
+                ModalidadCarrera.PRESENCIAL,
+                EstadoCarrera.EN_FUNCIONAMIENTO,
+                "Ingeniero en Sistemas",
+                tituloTroncalId,
+                "Analista",
+                "RM 100/2020",
+                5,
+                6,
+                2010,
+                2011,
+                "Desc",
+                List.of()
+        );
+
+        SedeLocalizacion sedeUa2 = SedeLocalizacion.rehydrate(
+                sedeUa2Id,
+                UUID.randomUUID(),
+                ua2Id,
+                "Unidad Académica 2",
+                "Sede Anexo",
+                "Av. Belgrano",
+                "456",
+                null,
+                "5360",
+                1L,
+                1L,
+                1L,
+                true,
+                true,
+                Instant.now(),
+                Instant.now()
+        );
+
+        when(carreraRepository.findById(carreraId)).thenReturn(Optional.of(existente));
+        when(sedeLocalizacionRepository.findByIds(List.of(sedeUa2Id))).thenReturn(List.of(sedeUa2));
+        when(carreraRepository.save(any(Carrera.class))).thenAnswer(i -> i.getArgument(0));
+
+        ActualizarCarreraCommand command = new ActualizarCarreraCommand(
+                carreraId,
+                "Ingeniería en Sistemas",
+                "ISI",
+                "Ingeniería",
+                ModalidadCarrera.PRESENCIAL,
+                EstadoCarrera.EN_FUNCIONAMIENTO,
+                "Ingeniero en Sistemas",
+                5,
+                "Desc",
+                true,
+                List.of(sedeUa2Id),
+                null,
+                null,
+                TipoCarrera.GRADO,
+                null,
+                null,
+                null,
+                null,
+                null,
+                true
+        );
+
+        Carrera actualizada = actualizarCarreraService.actualizar(command);
+
+        assertNull(actualizada.getUnidadAcademicaConeauId());
+        assertNull(actualizada.getTituloTroncalId());
+        assertNull(actualizada.getTituloIntermedio());
+        assertNull(actualizada.getNroResolucionMinisterial());
+        assertNull(actualizada.getAnioCreacion());
+        assertNull(actualizada.getAnioInicio());
+        assertEquals(0, actualizada.getDuracionMeses());
+        assertEquals(List.of(sedeUa2Id), actualizada.getSedesIds());
+    }
+
+    @Test
+    @DisplayName("Fix Round 1: actualización legacy (11 args) debe preservar campos CONEAU previos")
+    void debePreservarCamposConeauEnActualizacionLegacy() {
+        UUID carreraId = UUID.randomUUID();
+        UUID escuelaId = UUID.randomUUID();
+        UUID ua1Id = UUID.randomUUID();
+        UUID tituloTroncalId = UUID.randomUUID();
+
+        Carrera existente = Carrera.registrarConeau(
+                ua1Id,
+                escuelaId,
+                "Maestría en Sistemas",
+                "MSI",
+                TipoCarrera.MAESTRIA,
+                "Ciencias Aplicadas",
+                ModalidadCarrera.DISTANCIA,
+                EstadoCarrera.EN_FUNCIONAMIENTO,
+                "Magíster",
+                tituloTroncalId,
+                "Especialista",
+                "RM 777/2024",
+                2,
+                6,
+                2022,
+                2023,
+                "Desc original",
+                List.of()
+        );
+
+        when(carreraRepository.findById(carreraId)).thenReturn(Optional.of(existente));
+        when(carreraRepository.save(any(Carrera.class))).thenAnswer(i -> i.getArgument(0));
+
+        ActualizarCarreraCommand legacyCommand = new ActualizarCarreraCommand(
+                carreraId,
+                "Maestría en Sistemas",
+                "MSI",
+                "Ciencias Aplicadas",
+                ModalidadCarrera.DISTANCIA,
+                EstadoCarrera.EN_FUNCIONAMIENTO,
+                "Magíster",
+                2,
+                "Desc actualizada",
+                true,
+                List.of()
+        );
+
+        Carrera actualizada = actualizarCarreraService.actualizar(legacyCommand);
+
+        assertEquals(ua1Id, actualizada.getUnidadAcademicaConeauId());
+        assertEquals(TipoCarrera.MAESTRIA, actualizada.getTipoCarrera());
+        assertEquals(tituloTroncalId, actualizada.getTituloTroncalId());
+        assertEquals("Especialista", actualizada.getTituloIntermedio());
+        assertEquals("RM 777/2024", actualizada.getNroResolucionMinisterial());
+        assertEquals(6, actualizada.getDuracionMeses());
+        assertEquals(2022, actualizada.getAnioCreacion());
+        assertEquals(2023, actualizada.getAnioInicio());
+        assertEquals("Desc actualizada", actualizada.getDescripcion());
     }
 }
