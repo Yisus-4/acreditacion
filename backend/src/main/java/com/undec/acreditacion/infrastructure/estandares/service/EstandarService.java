@@ -215,7 +215,7 @@ public class EstandarService {
         if (formaEvaluacion22Repository != null) {
             for (EstandarFormaEvaluacion22JpaEntity f : orEmpty(formaEvaluacion22Repository.findByEstandarIdOrderByOrdenAsc(id))) {
                 if (f.getId() != null && f.getCodigo() != null) {
-                    codigosFormaExistentes.put(f.getId(), normalizarCodigo(f.getCodigo()));
+                    codigosFormaExistentes.put(f.getId(), normalizarCodigoLookup(f.getCodigo()));
                 }
             }
         }
@@ -838,7 +838,7 @@ public class EstandarService {
                         continue;
                     }
                     String baseCod = fReq.codigo() != null && !fReq.codigo().isBlank()
-                            ? normalizarCodigo(fReq.codigo())
+                            ? normalizarCodigoLookup(fReq.codigo())
                             : normalizarCodigo(fReq.nombre());
                     String cod = hacerCodigoUnico(baseCod, codigosForma);
 
@@ -875,7 +875,7 @@ public class EstandarService {
                     continue;
                 }
                 if (eReq.formaEvaluacionCodigo() != null && !eReq.formaEvaluacionCodigo().isBlank()) {
-                    String fCodNorm = normalizarCodigo(eReq.formaEvaluacionCodigo());
+                    String fCodNorm = normalizarCodigoLookup(eReq.formaEvaluacionCodigo());
                     EstandarFormaEvaluacion22JpaEntity formaTarget = formasPorCodigo.get(fCodNorm);
                     if (formaTarget == null) {
                         throw new DomainValidationException(
@@ -884,7 +884,7 @@ public class EstandarService {
                     }
                     Set<String> escSet = codigosEscalaPorForma.computeIfAbsent(formaTarget.getId(), k -> new HashSet<>());
                     String baseEscCod = eReq.codigo() != null && !eReq.codigo().isBlank()
-                            ? normalizarCodigo(eReq.codigo())
+                            ? normalizarCodigoLookup(eReq.codigo())
                             : normalizarCodigo(eReq.etiqueta());
                     if (!escSet.contains(baseEscCod)) {
                         escalasAGuardar.add(buildEscalaEntity(estandar, formaTarget, eReq, escSet.size() + 1, escSet));
@@ -1118,7 +1118,7 @@ public class EstandarService {
             return null;
         }
         if (iReq.formaEvaluacionCodigo() != null && !iReq.formaEvaluacionCodigo().isBlank()) {
-            String key = normalizarCodigo(iReq.formaEvaluacionCodigo());
+            String key = normalizarCodigoLookup(iReq.formaEvaluacionCodigo());
             EstandarFormaEvaluacion22JpaEntity f = formasPorCodigo.get(key);
             if (f == null) {
                 throw new DomainValidationException(
@@ -1202,12 +1202,12 @@ public class EstandarService {
                 for (GuardarEstandarRequest.EscalaItemRequest e : orEmpty(req.escalas())) {
                     if (e != null && e.etiqueta() != null && !e.etiqueta().isBlank()
                             && e.formaEvaluacionCodigo() != null && !e.formaEvaluacionCodigo().isBlank()) {
-                        escalasPlanasPorForma.computeIfAbsent(normalizarCodigo(e.formaEvaluacionCodigo()), k -> new ArrayList<>()).add(e);
+                        escalasPlanasPorForma.computeIfAbsent(normalizarCodigoLookup(e.formaEvaluacionCodigo()), k -> new ArrayList<>()).add(e);
                     }
                 }
                 for (GuardarEstandarRequest.FormaEvaluacion22Request f : formasValidas) {
                     String baseCod = f.codigo() != null && !f.codigo().isBlank()
-                            ? normalizarCodigo(f.codigo())
+                            ? normalizarCodigoLookup(f.codigo())
                             : normalizarCodigo(f.nombre());
                     String codUnico = hacerCodigoUnico(baseCod, codigosFormaDeclarados);
                     long escalasNested = orEmpty(f.escalas()).stream()
@@ -1347,7 +1347,7 @@ public class EstandarService {
         }
         for (GuardarEstandarRequest.Item22Request it : items) {
             if (it.formaEvaluacionCodigo() != null && !it.formaEvaluacionCodigo().isBlank()) {
-                String codRef = normalizarCodigo(it.formaEvaluacionCodigo());
+                String codRef = normalizarCodigoLookup(it.formaEvaluacionCodigo());
                 if (!codigosFormaDeclarados.contains(codRef)) {
                     throw new DomainValidationException(
                             "El ítem \"" + it.enunciado().trim()
@@ -1467,15 +1467,23 @@ public class EstandarService {
     }
 
     private String normalizarCodigo(String raw) {
+        return normalizarCodigo(raw, 50);
+    }
+
+    private String normalizarCodigoLookup(String raw) {
+        return normalizarCodigo(raw, 60);
+    }
+
+    private String normalizarCodigo(String raw, int maxLen) {
         String norm = Normalizer.normalize(raw == null ? "" : raw, Normalizer.Form.NFD)
                 .replaceAll("\\p{InCombiningDiacriticalMarks}+", "")
                 .toUpperCase(Locale.ROOT)
                 .replaceAll("[^A-Z0-9]+", "_")
                 .replaceAll("^_+|_+$", "");
-        if (norm.isEmpty()) {
-            return "ITEM";
+        if (norm.length() > maxLen) {
+            norm = norm.substring(0, maxLen).replaceAll("_+$", "");
         }
-        return norm.length() > 50 ? norm.substring(0, 50) : norm;
+        return norm.isEmpty() ? "ITEM" : norm;
     }
 
     private String hacerCodigoUnico(String base, Set<String> usados) {
@@ -1483,9 +1491,10 @@ public class EstandarService {
         int idx = 2;
         while (usados.contains(candidate)) {
             String suffix = "_" + idx;
-            candidate = (base.length() + suffix.length() > 60
-                    ? base.substring(0, 60 - suffix.length())
-                    : base) + suffix;
+            String prefix = base.length() + suffix.length() > 60
+                    ? base.substring(0, 60 - suffix.length()).replaceAll("_+$", "")
+                    : base;
+            candidate = (prefix.isEmpty() ? "ITEM" : prefix) + suffix;
             idx++;
         }
         usados.add(candidate);

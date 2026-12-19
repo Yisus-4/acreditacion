@@ -460,6 +460,106 @@ class EstandarCuatroAnexosServiceTest {
         assertNotNull(actualizado.grupos22().get(0).items().get(1).formaEvaluacionId());
     }
 
+    @Test
+    @DisplayName("Preserva códigos _2 de formas de evaluación con prefijo largo (>50 chars) al crear, actualizar y versionar")
+    void debePreservarCodigosSufijadosDeFormasLargasEnCrearYClonar() {
+        CarreraJpaEntity carrera = buildCarrera("Ingeniería en Sistemas", "ISI");
+        when(carreraRepository.findById(carrera.getId())).thenReturn(Optional.of(carrera));
+        when(authenticatedUserProvider.getAuthenticatedUser()).thenReturn(Optional.of(userAea()));
+        when(authenticatedUserProvider.getAuthenticatedUserIdOrNull()).thenReturn(UUID.randomUUID());
+
+        String prefijo50 = "FORMA_EVALUACION_CONEAU_EXTENSA_ANEXO_2_2_CRITERIO";
+        assertEquals(50, prefijo50.length());
+        String codForma1 = prefijo50;
+        String codForma2 = prefijo50 + "_2";
+
+        GuardarEstandarRequest req = new GuardarEstandarRequest(
+                carrera.getId(),
+                "Estándar Formas Largas",
+                "RM 1560/21",
+                "Prueba de colisión de códigos de forma > 50 caracteres.",
+                2026,
+                EstadoVigenciaEstandar.VIGENTE,
+                TipoSeccionEstandar22.COMPETENCIAS,
+                TipoEvaluacionEstandar22.MATRIZ_MULTIPLE,
+                null,
+                null,
+                5,
+                false,
+                true,
+                true,
+                false,
+                true,
+                ModoSeccion311.BLOQUES_CURRICULARES,
+                3600,
+                false,
+                ModoSeccion312.MODALIDADES_PRACTICAS,
+                null,
+                List.of(),
+                List.of(
+                        new GuardarEstandarRequest.FormaEvaluacion22Request(
+                                1, codForma1, "Forma de evaluación extensa criterio A", null,
+                                List.of(new GuardarEstandarRequest.EscalaItemRequest(1, "BAJO", "Bajo", null, false, null))),
+                        new GuardarEstandarRequest.FormaEvaluacion22Request(
+                                2, codForma1, "Forma de evaluación extensa criterio B", null,
+                                List.of(new GuardarEstandarRequest.EscalaItemRequest(1, "ALTO", "Alto", null, false, null)))
+                ),
+                List.of(
+                        new GuardarEstandarRequest.EscalaItemRequest(2, "MEDIO", "Medio", null, false, codForma2)
+                ),
+                List.of(new GuardarEstandarRequest.Grupo22Request(
+                        1, "G1", "Competencias", null, true,
+                        List.of(
+                                new GuardarEstandarRequest.Item22Request(1, "Ítem vinculado a forma 1", null, codForma1),
+                                new GuardarEstandarRequest.Item22Request(2, "Ítem vinculado a forma 2", null, codForma2)
+                        ))),
+                List.of(),
+                List.of()
+        );
+
+        EstandarDetalleDto creado = service.crear(req);
+        assertEquals(2, creado.formasEvaluacion22().size());
+        assertEquals(codForma1, creado.formasEvaluacion22().get(0).codigo());
+        assertEquals(codForma2, creado.formasEvaluacion22().get(1).codigo());
+        assertEquals(2, creado.formasEvaluacion22().get(1).escalas().size());
+
+        EstandarDetalleDto.Item22Dto item1 = creado.grupos22().get(0).items().get(0);
+        EstandarDetalleDto.Item22Dto item2 = creado.grupos22().get(0).items().get(1);
+        assertEquals(codForma1, item1.formaEvaluacionCodigo());
+        assertEquals(creado.formasEvaluacion22().get(0).id(), item1.formaEvaluacionId());
+        assertEquals(codForma2, item2.formaEvaluacionCodigo());
+        assertEquals(creado.formasEvaluacion22().get(1).id(), item2.formaEvaluacionId());
+
+        // También debe preservar vínculo por ID al actualizar
+        GuardarEstandarRequest updatePorId = new GuardarEstandarRequest(
+                req.carreraId(), req.nombre(), req.resolucionMinisterial(), req.descripcion(),
+                req.anioVigencia(), req.estadoVigencia(), req.tipoSeccion22(), req.tipoEvaluacion22(),
+                req.instrucciones22(), req.observaciones(), req.duracionMinimaAnios(),
+                req.ccbOrganizadosPorGrupos(), req.desarrollaCompetencias22(), req.agrupaCompetencias22(),
+                req.practicaDistribuidaEnGrupos(), req.habilitar311(), req.modo311(), req.horasMinimasTotal311(),
+                req.habilitar312(), req.modo312(), req.horasMinimasTotal312(),
+                req.gruposCcb21(), req.formasEvaluacion22(), req.escalas(),
+                List.of(new GuardarEstandarRequest.Grupo22Request(
+                        1, "G1", "Competencias", null, true,
+                        List.of(
+                                new GuardarEstandarRequest.Item22Request(1, "Ítem 1", item1.formaEvaluacionId(), null),
+                                new GuardarEstandarRequest.Item22Request(2, "Ítem 2", item2.formaEvaluacionId(), null)
+                        ))),
+                req.gruposPractica24(), req.areasCargaHoraria()
+        );
+        EstandarDetalleDto actualizado = service.actualizar(creado.id(), updatePorId);
+        assertEquals(codForma1, actualizado.grupos22().get(0).items().get(0).formaEvaluacionCodigo());
+        assertEquals(codForma2, actualizado.grupos22().get(0).items().get(1).formaEvaluacionCodigo());
+
+        // Y crearNuevaVersion debe clonar ambas formas y mantener cada ítem vinculado a su forma exacta
+        EstandarDetalleDto clonado = service.crearNuevaVersion(actualizado.id());
+        assertEquals(codForma1, clonado.formasEvaluacion22().get(0).codigo());
+        assertEquals(codForma2, clonado.formasEvaluacion22().get(1).codigo());
+        assertEquals(clonado.formasEvaluacion22().get(0).id(), clonado.grupos22().get(0).items().get(0).formaEvaluacionId());
+        assertEquals(clonado.formasEvaluacion22().get(1).id(), clonado.grupos22().get(0).items().get(1).formaEvaluacionId());
+        assertEquals(codForma2, clonado.grupos22().get(0).items().get(1).formaEvaluacionCodigo());
+    }
+
     private GuardarEstandarRequest buildRequestCompletoSistemas(UUID carreraId) {
         return new GuardarEstandarRequest(
                 carreraId,
