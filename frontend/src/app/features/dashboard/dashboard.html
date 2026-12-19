@@ -1,109 +1,305 @@
-<div class="inicio-container">
-  <div class="inicio-content">
-    <h1 class="inicio-title">Bienvenido, {{ user?.displayName || 'admin' }}</h1>
+<div class="dashboard-page">
+  <!-- Hero borgoña institucional con borde inferior dorado -->
+  <section class="hero-band" aria-labelledby="dashboard-hero-title">
+    <div class="hero-band__inner">
+      <div class="hero-band__copy">
+        <span class="hero-pill">
+          <span class="hero-pill__dot" aria-hidden="true"></span>
+          Ciclo Lectivo {{ anioActual }} · Evaluación y Acreditación de Grado
+        </span>
+        <h1 id="dashboard-hero-title" class="hero-band__title">
+          Bienvenido, {{ user?.displayName || 'admin' }}
+        </h1>
+        <p class="hero-band__subtitle">
+          Centralice la estructura universitaria, la gestión institucional, la oferta académica y los procesos de evaluación CONEAU.
+        </p>
+      </div>
 
-    <!-- Sección Convocatorias en curso -->
+      <dl class="hero-kpis" aria-label="Indicadores principales">
+        <div class="kpi-tile">
+          <dt class="kpi-tile__label">Convocatorias activas</dt>
+          <dd class="kpi-tile__value">
+            @if (cargandoConvocatorias()) {
+              …
+            } @else if (canAccessAcreditacion) {
+              {{ convocatoriasEnCurso().length }}
+            } @else {
+              —
+            }
+          </dd>
+        </div>
+        <div class="kpi-tile">
+          <dt class="kpi-tile__label">Carreras en evaluación</dt>
+          <dd class="kpi-tile__value">
+            @if (carrerasEnEvaluacionCount() !== null) {
+              {{ carrerasEnEvaluacionCount() }}
+            } @else {
+              —
+            }
+          </dd>
+        </div>
+        <div class="kpi-tile">
+          <dt class="kpi-tile__label">Departamentos</dt>
+          <dd class="kpi-tile__value">
+            @if (departamentosCount() !== null) {
+              {{ departamentosCount() }}
+            } @else {
+              —
+            }
+          </dd>
+        </div>
+      </dl>
+    </div>
+  </section>
+
+  <!-- Contenido principal -->
+  <div class="dashboard-body">
+    <!-- Sección Convocatorias activas -->
     @if (canAccessAcreditacion) {
-      <section class="inicio-section">
-        <h2 class="section-title">Convocatorias en curso</h2>
+      <section class="dash-section" aria-labelledby="sec-convocatorias-title">
+        <div class="section-head">
+          <h2 id="sec-convocatorias-title" class="section-heading section-heading--gold">
+            Convocatorias activas
+          </h2>
+          <a routerLink="/acreditacion/convocatorias" class="section-head__link">
+            <span>Ver historial completo</span>
+            <span aria-hidden="true">→</span>
+          </a>
+        </div>
 
         @if (cargandoConvocatorias()) {
-          <div class="convocatoria-card loading-card">
-            <p class="text-muted">Cargando convocatorias en curso...</p>
+          <div class="conv-card conv-card--empty">
+            <p class="text-muted">Cargando convocatorias activas…</p>
           </div>
         } @else if (convocatoriasEnCurso().length > 0) {
-          @for (c of convocatoriasEnCurso(); track c.id) {
-            <a class="convocatoria-card" [routerLink]="['/acreditacion/convocatorias', c.id]">
-              <div class="convocatoria-info">
-                <h3 class="convocatoria-nombre">
-                  {{ c.codigo }}@if (c.escuelaNombre) { · {{ c.escuelaNombre }} }
-                </h3>
-                <p class="convocatoria-detalles">
-                  @if (c.cantidadCarreras !== undefined && c.cantidadCarreras !== null) {
-                    {{ c.cantidadCarreras }} {{ c.cantidadCarreras === 1 ? 'carrera' : 'carreras' }} ·
+          <div class="conv-list">
+            @for (c of convocatoriasEnCurso(); track c.id) {
+              <article class="conv-card">
+                <div class="conv-card__info">
+                  <h3 class="conv-card__title">
+                    {{ c.codigo }}@if (c.escuelaNombre) { · {{ c.escuelaNombre }} }
+                  </h3>
+                  <p class="conv-card__meta">
+                    @if (c.cantidadCarreras !== undefined && c.cantidadCarreras !== null) {
+                      {{ c.cantidadCarreras }} {{ c.cantidadCarreras === 1 ? 'carrera' : 'carreras' }}@if (c.carreraNombre) { ({{ c.carreraNombre }}) } ·
+                    } @else if (c.carreraNombre) {
+                      {{ c.carreraNombre }} ·
+                    }
+                    Plazo: {{ formatearFecha(c.fechaInicio) }} <span aria-hidden="true">→</span> {{ formatearFecha(c.fechaCierre) }}
+                  </p>
+                </div>
+
+                <div class="conv-card__side">
+                  @if (avancePorConvocatoria()[c.id] !== undefined && avancePorConvocatoria()[c.id] !== null) {
+                    <div class="conv-progress">
+                      <span class="conv-progress__label">Avance: {{ avancePorConvocatoria()[c.id] }}%</span>
+                      <div
+                        class="conv-progress__track"
+                        role="progressbar"
+                        [attr.aria-valuenow]="avancePorConvocatoria()[c.id]"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        [attr.aria-label]="'Avance de ' + c.codigo"
+                      >
+                        <div
+                          class="conv-progress__fill"
+                          [style.width.%]="avancePorConvocatoria()[c.id]"
+                        ></div>
+                      </div>
+                    </div>
+                  } @else {
+                    <span class="conv-estado">{{ etiquetaEstado(c.estado) }}</span>
                   }
-                  @if (c.nroResolucionConeau) {
-                    Resolución {{ c.nroResolucionConeau }} ·
-                  }
-                  Plazo: {{ c.fechaInicio }} &rarr; {{ c.fechaCierre }}
-                </p>
-              </div>
-              <span class="btn-link-action">Ver convocatoria &rarr;</span>
-            </a>
-          }
+
+                  <a
+                    class="conv-card__btn stretched-link"
+                    [routerLink]="['/acreditacion/convocatorias', c.id]"
+                  >
+                    <span>Ver convocatoria</span>
+                    <span aria-hidden="true">→</span>
+                  </a>
+                </div>
+              </article>
+            }
+          </div>
         } @else {
-          <div class="convocatoria-card empty-card">
+          <div class="conv-card conv-card--empty">
             <p class="text-muted">No hay convocatorias activas en este momento.</p>
-            <a routerLink="/acreditacion/convocatorias" class="btn-link-action">Ir a Convocatorias &rarr;</a>
+            <a routerLink="/acreditacion/convocatorias" class="conv-card__btn">
+              <span>Ir a Convocatorias</span>
+              <span aria-hidden="true">→</span>
+            </a>
           </div>
         }
       </section>
     }
 
-    <!-- Secciones reordenadas: Administración · Institución · Académica -->
+    <!-- Sección Administración, Institución y Gestión Académica -->
     @if (canAccessEstructura || canAccessInstitucion || canAccessAcademica) {
-      <div class="secciones-base-grid">
-        @if (canAccessEstructura) {
-          <section class="inicio-section">
-            <h2 class="section-title">Administración</h2>
-            <a class="modulo-card" routerLink="/admin/estructura">
-              <h3 class="modulo-title">Estructura de la Institución</h3>
-              <p class="modulo-desc">
+      <section class="dash-section" aria-labelledby="sec-dominios-title">
+        <div class="section-head">
+          <h2 id="sec-dominios-title" class="section-heading section-heading--slate">
+            Administración, Institución y Gestión Académica
+          </h2>
+        </div>
+
+        <div class="domain-grid">
+          @if (canAccessEstructura) {
+            <article class="domain-card domain-card--slate">
+              <header class="domain-card__header">
+                <span class="domain-card__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 21h18" />
+                    <path d="M5 21V7l7-4 7 4v14" />
+                    <path d="M9 21v-4h6v4" />
+                    <path d="M9 10h.01" />
+                    <path d="M15 10h.01" />
+                    <path d="M9 14h.01" />
+                    <path d="M15 14h.01" />
+                  </svg>
+                </span>
+                <div class="domain-card__titles">
+                  <span class="domain-card__eyebrow">ADMINISTRACIÓN</span>
+                  <h3 class="domain-card__title">Estructura de la Institución</h3>
+                </div>
+              </header>
+              <p class="domain-card__desc">
                 Administración de la estructura de la institución, usuarios/roles/permisos, unidades académicas, sedes/localizaciones, escuelas, carreras y dptos.
               </p>
-              <span class="btn-link-action">Estructura de la Institución &rarr;</span>
-            </a>
-          </section>
-        }
+              <footer class="domain-card__footer">
+                <a class="domain-card__btn stretched-link" routerLink="/admin/estructura">
+                  <span>ESTRUCTURA DE LA INSTITUCIÓN</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </footer>
+            </article>
+          }
 
-        @if (canAccessInstitucion) {
-          <section class="inicio-section">
-            <h2 class="section-title">Institución</h2>
-            <a class="modulo-card" routerLink="/institucion">
-              <h3 class="modulo-title">Gestión de la Institución</h3>
-              <p class="modulo-desc">
-                Administración de cuerpo académico (cargos, dedicaciones, tipos de designaciones, mecanismos de evaluación, períodos académicos, solicitudes de designación/asignaciones, cuerpo académico troncal), infraestructura y ámbitos de práctica.
+          @if (canAccessInstitucion) {
+            <article class="domain-card domain-card--plum">
+              <header class="domain-card__header">
+                <span class="domain-card__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 21h18" />
+                    <path d="M4 10h16" />
+                    <path d="M12 3 2 8h20L12 3z" />
+                    <path d="M6 10v8" />
+                    <path d="M10 10v8" />
+                    <path d="M14 10v8" />
+                    <path d="M18 10v8" />
+                  </svg>
+                </span>
+                <div class="domain-card__titles">
+                  <span class="domain-card__eyebrow">INSTITUCIÓN</span>
+                  <h3 class="domain-card__title">Gestión de la Institución</h3>
+                </div>
+              </header>
+              <p class="domain-card__desc">
+                Cuerpo académico (cargos, dedicaciones, designaciones, mecanismos de evaluación, períodos, solicitudes y padrón troncal), infraestructura y ámbitos de práctica.
               </p>
-              <span class="btn-link-action">Gestión de la Institución &rarr;</span>
-            </a>
-          </section>
-        }
+              <footer class="domain-card__footer">
+                <a class="domain-card__btn stretched-link" routerLink="/institucion">
+                  <span>GESTIÓN DE LA INSTITUCIÓN</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </footer>
+            </article>
+          }
 
-        @if (canAccessAcademica) {
-          <section class="inicio-section">
-            <h2 class="section-title">Académica</h2>
-            <a class="modulo-card" routerLink="/academica">
-              <h3 class="modulo-title">Gestión Académica</h3>
-              <p class="modulo-desc">
-                Administración de carreras, estándares CONEAU, planes de estudio y actividades curriculares.
+          @if (canAccessAcademica) {
+            <article class="domain-card domain-card--emerald">
+              <header class="domain-card__header">
+                <span class="domain-card__icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 10v6" />
+                    <path d="M2 10l10-5 10 5-10 5z" />
+                    <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                  </svg>
+                </span>
+                <div class="domain-card__titles">
+                  <span class="domain-card__eyebrow">ACADÉMICA</span>
+                  <h3 class="domain-card__title">Gestión Académica</h3>
+                </div>
+              </header>
+              <p class="domain-card__desc">
+                Administración de carreras, estándares, planes de estudio y actividades curriculares.
               </p>
-              <span class="btn-link-action">Gestión Académica &rarr;</span>
-            </a>
-          </section>
-        }
-      </div>
+              <footer class="domain-card__footer">
+                <a class="domain-card__btn stretched-link" routerLink="/academica">
+                  <span>GESTIÓN ACADÉMICA</span>
+                  <span aria-hidden="true">→</span>
+                </a>
+              </footer>
+            </article>
+          }
+        </div>
+      </section>
     }
 
-    <!-- Evaluación de Grado -->
+    <!-- Sección Evaluación de Grado -->
     @if (canAccessAcreditacion) {
-      <section class="inicio-section">
-        <h2 class="section-title">Evaluación de Grado</h2>
-        <div class="modulos-grid">
-          <a class="modulo-card" routerLink="/acreditacion/convocatorias">
-            <h3 class="modulo-title">Gestión de Convocatorias</h3>
-            <p class="modulo-desc">
-              Administración de las convocatorias, formalizaciones, planes de trabajo, cronograma y comisión de autoevaluación.
+      <section class="dash-section" aria-labelledby="sec-evaluacion-title">
+        <div class="section-head section-head--wrap">
+          <div class="section-head__title-group">
+            <h2 id="sec-evaluacion-title" class="section-heading section-heading--gold">
+              Evaluación de Grado
+            </h2>
+            <p class="section-subheading">
+              Procesos de certificación/acreditación, convocatorias internas/CONEAU y autoevaluación de carreras
             </p>
-            <span class="btn-link-action">Gestión de Convocatorias &rarr;</span>
-          </a>
+          </div>
+        </div>
 
-          <a class="modulo-card" routerLink="/autoevaluacion">
-            <h3 class="modulo-title">Autoevaluación de la Carrera</h3>
-            <p class="modulo-desc">
-              Administración de la carrera.
+        <div class="eval-grid">
+          <article class="domain-card domain-card--burgundy">
+            <header class="domain-card__header">
+              <span class="domain-card__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" />
+                  <path d="M16 2v4" />
+                  <path d="M8 2v4" />
+                  <path d="M3 10h18" />
+                </svg>
+              </span>
+              <div class="domain-card__titles">
+                <span class="domain-card__eyebrow">EVALUACIÓN DE GRADO · CONVOCATORIAS</span>
+                <h3 class="domain-card__title">Gestión de Convocatorias</h3>
+              </div>
+            </header>
+            <p class="domain-card__desc">
+              Administración de las convocatorias, formalizaciones, planes de trabajo, cronograma, normativa y comisión de autoevaluación.
             </p>
-            <span class="btn-link-action">Autoevaluación de la Carrera &rarr;</span>
-          </a>
+            <footer class="domain-card__footer">
+              <a class="domain-card__btn stretched-link" routerLink="/acreditacion/convocatorias">
+                <span>GESTIÓN DE CONVOCATORIAS</span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </footer>
+          </article>
+
+          <article class="domain-card domain-card--burgundy">
+            <header class="domain-card__header">
+              <span class="domain-card__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="4" width="16" height="16" rx="2" />
+                  <path d="m9 12 2 2 4-4" />
+                </svg>
+              </span>
+              <div class="domain-card__titles">
+                <span class="domain-card__eyebrow">EVALUACIÓN DE GRADO · CARRERA</span>
+                <h3 class="domain-card__title">Autoevaluación de la Carrera</h3>
+              </div>
+            </header>
+            <p class="domain-card__desc">
+              Administración de la carrera en autoevaluación: dimensiones CONEAU, infraestructura, ámbitos de formación, estructura curricular, programas analíticos y cuerpo académico.
+            </p>
+            <footer class="domain-card__footer">
+              <a class="domain-card__btn stretched-link" routerLink="/autoevaluacion">
+                <span>AUTOEVALUACIÓN DE LA CARRERA</span>
+                <span aria-hidden="true">→</span>
+              </a>
+            </footer>
+          </article>
         </div>
       </section>
     }

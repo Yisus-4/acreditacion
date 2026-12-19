@@ -1,13 +1,28 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, forkJoin, of } from 'rxjs';
 import { Auth } from '../../../core/auth/auth';
+import { etiquetaConRefPrg002 } from '../../../core/config/prg002-referencias';
 import { CatalogosDocentes } from '../../../core/designacion/designacion-parametros.models';
 import { DesignacionParametrosService } from '../../../core/designacion/designacion-parametros.service';
-import { EstructuraService, SedeLocalizacionResponse } from '../../../core/estructura/estructura.service';
-import { InstitucionResponse, InstitucionService } from '../../../core/instituciones/institucion.service';
+import {
+  EstructuraService,
+  SedeLocalizacionResponse,
+} from '../../../core/estructura/estructura.service';
+import {
+  InstitucionResponse,
+  InstitucionService,
+} from '../../../core/instituciones/institucion.service';
 import { AcademicaCuerpoAcademicoComponent } from '../../academica/academica-cuerpo-academico/academica-cuerpo-academico.component';
 import {
   AcademicaDepartamentosParametrosComponent,
@@ -16,7 +31,7 @@ import {
 import { InfraestructuraComponent } from '../../autoevaluacion/infraestructura/infraestructura.component';
 import { AdminAmbitosPracticaComponent } from '../../estructura/admin-ambitos-practica/admin-ambitos-practica.component';
 
-type SeccionInstitucion =
+export type SeccionInstitucion =
   | 'DATOS_INSTITUCION'
   | 'CUERPO_ACADEMICO'
   | 'PARAM_DEPARTAMENTOS'
@@ -25,9 +40,18 @@ type SeccionInstitucion =
   | 'PARAM_TIPOS'
   | 'PARAM_MECANISMOS'
   | 'PARAM_PERIODOS'
+  | 'GT_009'
   | 'CUERPO_TRONCAL'
   | 'INFRAESTRUCTURA'
-  | 'AMBITOS_PRACTICA';
+  | 'INFRA_GT002'
+  | 'INFRA_GT003'
+  | 'INFRA_RG005'
+  | 'AMBITOS_PRACTICA'
+  | 'AMBITO_FT008'
+  | 'AMBITO_FT010'
+  | 'AMBITO_FT011';
+
+type SubItemDatos = 'DATOS_GENERALES' | 'SEDE_CENTRAL';
 
 @Component({
   selector: 'app-panel-institucion',
@@ -42,40 +66,43 @@ type SeccionInstitucion =
   ],
   template: `
     <div class="inst-layout">
-      <header class="inst-header">
-        <div class="inst-header__inner">
-          <div class="inst-header__left">
-            <a class="back-link" routerLink="/dashboard">Volver a la Pantalla Principal</a>
-            <h1 class="inst-header__title">Gestión de la Institución</h1>
-            <p class="inst-header__subtitle">
-              Sección Institución (referencia CONEAU Global): datos institucionales, cuerpo académico, infraestructura y ámbitos de práctica.
-            </p>
-          </div>
+      <!-- Sub-hero Ciruela con línea inferior dorada -->
+      <header class="inst-hero" aria-labelledby="inst-hero-title">
+        <div class="inst-hero__inner">
+          <nav class="inst-breadcrumb" aria-label="Ruta de navegación">
+            <a routerLink="/dashboard">Inicio</a>
+            <span aria-hidden="true">/</span>
+            <span>Institución</span>
+            <span aria-hidden="true">/</span>
+            <span aria-current="page">Gestión de la Institución</span>
+          </nav>
+          <h1 id="inst-hero-title" class="inst-hero__title">Gestión de la Institución</h1>
+          <p class="inst-hero__subtitle">
+            Referencia sección Institución de CONEAU Global: datos institucionales heredados de Estructura, cuerpo académico completo, infraestructura y ámbitos de práctica.
+          </p>
         </div>
       </header>
 
       <main class="inst-main">
-        <!-- Navegación lateral estilo sección Institución de CONEAU Global -->
+        <!-- Navegación lateral estilo Propuesta A -->
         <aside class="coneau-sidebar" aria-label="Secciones de Gestión de la Institución">
           <div class="sidebar-group">
             <div class="sidebar-group__title">1. Datos de la Institución</div>
             <button
               type="button"
               class="sidebar-item"
-              [class.active]="seccionActiva() === 'DATOS_INSTITUCION'"
-              (click)="seleccionarSeccion('DATOS_INSTITUCION')"
+              [class.active]="seccionActiva() === 'DATOS_INSTITUCION' && subItemDatos() === 'DATOS_GENERALES'"
+              (click)="seleccionarDatos('DATOS_GENERALES')"
             >
               <span>Datos generales</span>
-              <span class="mini-tag">Estructura</span>
             </button>
             <button
               type="button"
               class="sidebar-item"
-              [class.active]="seccionActiva() === 'DATOS_INSTITUCION'"
-              (click)="seleccionarSeccion('DATOS_INSTITUCION')"
+              [class.active]="seccionActiva() === 'DATOS_INSTITUCION' && subItemDatos() === 'SEDE_CENTRAL'"
+              (click)="seleccionarDatos('SEDE_CENTRAL')"
             >
-              <span>Información de la sede central</span>
-              <span class="mini-tag">Estructura</span>
+              <span>Sede central</span>
             </button>
           </div>
 
@@ -85,19 +112,10 @@ type SeccionInstitucion =
               <button
                 type="button"
                 class="sidebar-item"
-                [class.active]="seccionActiva() === 'CUERPO_ACADEMICO'"
-                (click)="seleccionarSeccion('CUERPO_ACADEMICO')"
-              >
-                <span>Resumen Cuerpo Académico</span>
-              </button>
-              <button
-                type="button"
-                class="sidebar-item"
                 [class.active]="seccionActiva() === 'PARAM_DEPARTAMENTOS'"
                 (click)="seleccionarSeccion('PARAM_DEPARTAMENTOS')"
               >
                 <span>Departamentos (Dptos.)</span>
-                <span class="mini-tag">Estructura</span>
               </button>
               <button
                 type="button"
@@ -105,7 +123,7 @@ type SeccionInstitucion =
                 [class.active]="seccionActiva() === 'PARAM_CARGOS'"
                 (click)="seleccionarSeccion('PARAM_CARGOS')"
               >
-                <span>Cargos</span>
+                <span>{{ ref('Cargos', 'GT-008') }}</span>
               </button>
               <button
                 type="button"
@@ -113,7 +131,7 @@ type SeccionInstitucion =
                 [class.active]="seccionActiva() === 'PARAM_DEDICACIONES'"
                 (click)="seleccionarSeccion('PARAM_DEDICACIONES')"
               >
-                <span>Dedicaciones</span>
+                <span>{{ ref('Dedicaciones', 'GT-008') }}</span>
               </button>
               <button
                 type="button"
@@ -129,7 +147,15 @@ type SeccionInstitucion =
                 [class.active]="seccionActiva() === 'PARAM_MECANISMOS'"
                 (click)="seleccionarSeccion('PARAM_MECANISMOS')"
               >
-                <span>Mecanismos de evaluación</span>
+                <span>{{ ref('Mecanismos de evaluación', 'GT-008') }}</span>
+              </button>
+              <button
+                type="button"
+                class="sidebar-item"
+                [class.active]="seccionActiva() === 'GT_009'"
+                (click)="seleccionarSeccion('GT_009')"
+              >
+                <span>{{ ref('Actualización y perfeccionamiento docente', 'GT-009') }}</span>
               </button>
               <button
                 type="button"
@@ -139,18 +165,17 @@ type SeccionInstitucion =
               >
                 <span>Períodos académicos</span>
               </button>
+              <a class="sidebar-item" routerLink="/designaciones">
+                <span>Solicitudes de designación</span>
+              </a>
               <button
                 type="button"
                 class="sidebar-item"
                 [class.active]="seccionActiva() === 'CUERPO_TRONCAL'"
                 (click)="seleccionarSeccion('CUERPO_TRONCAL')"
               >
-                <span>Cuerpo académico troncal</span>
+                <span>{{ ref('Cuerpo académico troncal', 'RG-010') }}</span>
               </button>
-              <a class="sidebar-item sidebar-item--external" routerLink="/designaciones">
-                <span>Solicitudes de designación / asignaciones</span>
-                <span class="ext-arrow" aria-hidden="true">↗</span>
-              </a>
             </div>
           }
 
@@ -160,24 +185,56 @@ type SeccionInstitucion =
               <button
                 type="button"
                 class="sidebar-item"
-                [class.active]="seccionActiva() === 'INFRAESTRUCTURA'"
-                (click)="seleccionarSeccion('INFRAESTRUCTURA')"
+                [class.active]="seccionActiva() === 'INFRA_GT002'"
+                (click)="seleccionarSeccion('INFRA_GT002')"
               >
-                <span>Inmuebles y espacios físicos (RG-005)</span>
+                <span>{{ ref('Equipamiento didáctico y centros de documentación', 'GT-002') }}</span>
+              </button>
+              <button
+                type="button"
+                class="sidebar-item"
+                [class.active]="seccionActiva() === 'INFRA_GT003'"
+                (click)="seleccionarSeccion('INFRA_GT003')"
+              >
+                <span>{{ ref('Higiene y Seguridad', 'GT-003') }}</span>
+              </button>
+              <button
+                type="button"
+                class="sidebar-item"
+                [class.active]="seccionActiva() === 'INFRA_RG005'"
+                (click)="seleccionarSeccion('INFRA_RG005')"
+              >
+                <span>{{ ref('Inmuebles y espacios', 'RG-005') }}</span>
               </button>
             </div>
           }
 
           @if (canAccessAmbitos()) {
             <div class="sidebar-group">
-              <div class="sidebar-group__title">4. Ámbitos de Práctica</div>
+              <div class="sidebar-group__title">4. Ámbitos de práctica</div>
               <button
                 type="button"
                 class="sidebar-item"
-                [class.active]="seccionActiva() === 'AMBITOS_PRACTICA'"
-                (click)="seleccionarSeccion('AMBITOS_PRACTICA')"
+                [class.active]="seccionActiva() === 'AMBITO_FT008'"
+                (click)="seleccionarSeccion('AMBITO_FT008')"
               >
-                <span>Ámbitos (RG-006) y Convenios (RG-007)</span>
+                <span>{{ ref('Ámbitos de formación teórico-práctica', 'RG-006 y FT-008') }}</span>
+              </button>
+              <button
+                type="button"
+                class="sidebar-item"
+                [class.active]="seccionActiva() === 'AMBITO_FT010'"
+                (click)="seleccionarSeccion('AMBITO_FT010')"
+              >
+                <span>{{ ref('Unidades demostrativas', 'FT-010') }}</span>
+              </button>
+              <button
+                type="button"
+                class="sidebar-item"
+                [class.active]="seccionActiva() === 'AMBITO_FT011'"
+                (click)="seleccionarSeccion('AMBITO_FT011')"
+              >
+                <span>{{ ref('Centros de atención médica', 'FT-011') }}</span>
               </button>
             </div>
           }
@@ -185,6 +242,19 @@ type SeccionInstitucion =
 
         <!-- Panel principal de contenido -->
         <div class="coneau-content">
+          @if (enVistaEmbebida()) {
+            <div class="embedded-nav">
+              <button
+                type="button"
+                class="back-summary-btn"
+                (click)="seleccionarDatos('DATOS_GENERALES')"
+              >
+                <span aria-hidden="true">←</span>
+                <span>Volver al resumen de Gestión de la Institución</span>
+              </button>
+            </div>
+          }
+
           @if (tabParametroActivo(); as tabActivo) {
             <app-academica-departamentos-parametros
               [embedded]="true"
@@ -193,633 +263,722 @@ type SeccionInstitucion =
             />
           } @else if (seccionActiva() === 'CUERPO_TRONCAL') {
             <app-academica-cuerpo-academico [embedded]="true" />
-          } @else if (seccionActiva() === 'INFRAESTRUCTURA') {
+          } @else if (seccionActiva() === 'GT_009') {
+            <section class="inst-card inst-card--accent" aria-labelledby="gt009-title">
+              <div class="card-head">
+                <h2 id="gt009-title" class="card-title">
+                  {{ ref('Actualización y perfeccionamiento docente', 'GT-009') }}
+                </h2>
+              </div>
+              <p class="card-desc">
+                Espacio reservado para el registro institucional de programas, cursos y acciones de actualización y perfeccionamiento docente correspondientes al formulario PRG-002 (GT-009).
+              </p>
+              <p class="muted">
+                Este módulo se conectará con el padrón de actividades de capacitación en la siguiente integración de Ola 1.
+              </p>
+              <button
+                type="button"
+                class="btn-plum btn-plum--inline"
+                (click)="seleccionarDatos('DATOS_GENERALES')"
+              >
+                <span>VOLVER AL RESUMEN</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </section>
+          } @else if (esSeccionInfraestructura()) {
             <app-infraestructura [embedded]="true" />
-          } @else if (seccionActiva() === 'AMBITOS_PRACTICA') {
+          } @else if (esSeccionAmbitos()) {
             <app-admin-ambitos-practica [embedded]="true" />
           } @else {
-          <!-- 1. Datos de la Institución -->
-          <section class="inst-card" [class.inst-card--highlight]="seccionActiva() === 'DATOS_INSTITUCION'">
-            <div class="card-head">
-              <div class="card-head__left">
-                <h2 class="card-title">1. Datos de la Institución</h2>
-                <span class="badge-estructura">Tomado de Estructura de la Institución</span>
-              </div>
-              @if (isAdmin()) {
-                <a class="link-estructura" routerLink="/admin/instituciones">
-                  Editar en Estructura &rarr;
-                </a>
-              }
-            </div>
-
-            @if (cargando()) {
-              <p class="muted">Cargando información institucional...</p>
-            } @else if (institucionPrincipal(); as inst) {
-              <div class="two-col-grid">
-                <div class="info-box">
-                  <h3 class="info-box__title">Datos generales</h3>
-                  <dl class="info-dl">
-                    <div class="info-row">
-                      <dt>Denominación:</dt>
-                      <dd><strong>{{ inst.nombre }}</strong></dd>
-                    </div>
-                    <div class="info-row">
-                      <dt>Sigla:</dt>
-                      <dd>{{ inst.sigla || '—' }}</dd>
-                    </div>
-                    <div class="info-row">
-                      <dt>Máxima autoridad:</dt>
-                      <dd>{{ inst.maximaAutoridad?.nombreCompleto || 'Sin registrar' }}</dd>
-                    </div>
-                    <div class="info-row">
-                      <dt>Administrador institucional:</dt>
-                      <dd>{{ inst.administradorInstitucional?.nombreCompleto || 'Sin registrar' }}</dd>
-                    </div>
-                  </dl>
-                </div>
-
-                <div class="info-box">
-                  <h3 class="info-box__title">Información de la sede central</h3>
-                  <dl class="info-dl">
-                    <div class="info-row">
-                      <dt>Domicilio:</dt>
-                      <dd>{{ inst.sedeCentral?.direccionCompleta || 'Sin sede central cargada' }}</dd>
-                    </div>
-                    <div class="info-row">
-                      <dt>Código postal:</dt>
-                      <dd>{{ inst.sedeCentral?.codigoPostal || '—' }}</dd>
-                    </div>
-                    <div class="info-row">
-                      <dt>Sedes / localizaciones registradas:</dt>
-                      <dd>{{ sedes().length }}</dd>
-                    </div>
-                  </dl>
-                </div>
-              </div>
-            } @else {
-              <p class="muted">
-                No se encontraron datos de la institución cargados en Estructura de la Institución.
-              </p>
-            }
-          </section>
-
-          <!-- 2. Cuerpo Académico -->
-          @if (canAccessCuerpoAcademico()) {
-            <section class="inst-card" [class.inst-card--highlight]="seccionActiva() === 'CUERPO_ACADEMICO'">
+            <!-- 1. Datos de la Institución -->
+            <section class="inst-card" aria-labelledby="sec1-title">
               <div class="card-head">
-                <div class="card-head__left">
-                  <h2 class="card-title">2. Cuerpo Académico</h2>
-                </div>
-              </div>
-
-              <!-- Departamentos (tomado de Estructura) -->
-              <div class="sub-block">
-                <div class="sub-block__head">
-                  <div class="sub-block__title-wrap">
-                    <h3 class="sub-block__title">Departamentos Académicos (Dptos.)</h3>
-                    <span class="badge-estructura">Tomado de Estructura</span>
-                  </div>
-                  @if (isAdmin()) {
-                    <a class="link-estructura" routerLink="/admin/departamentos">
-                      Administrar en Estructura &rarr;
-                    </a>
-                  }
-                </div>
-                @if (departamentos().length > 0) {
-                  <div class="deptos-strip">
-                    @for (d of departamentos(); track d.id) {
-                      <div class="depto-pill">
-                        <code>{{ d.codigo }}</code>
-                        <span>{{ d.denominacion }}</span>
-                      </div>
-                    }
-                  </div>
-                } @else {
-                  <p class="muted">Sin departamentos académicos registrados.</p>
+                <h2 id="sec1-title" class="card-title">1. Datos de la Institución</h2>
+                @if (isAdmin()) {
+                  <a class="link-estructura" routerLink="/admin/instituciones">
+                    Editar en Estructura <span aria-hidden="true">→</span>
+                  </a>
                 }
               </div>
 
-              <!-- Parámetros y catálogos -->
-              <div class="sub-block">
-                <h3 class="sub-block__title">Parámetros y Catálogos del Cuerpo Académico</h3>
-                <div class="catalog-grid">
-                  <button type="button" class="catalog-tile" (click)="seleccionarSeccion('PARAM_CARGOS')">
-                    <div class="catalog-tile__top">
-                      <strong>Cargos</strong>
-                      <span class="count-chip">{{ catalogos()?.cargos?.length ?? 0 }}</span>
-                    </div>
-                    <span class="catalog-tile__desc">Titular, Asociado, Adjunto, JTP, Auxiliar</span>
-                  </button>
-
-                  <button type="button" class="catalog-tile" (click)="seleccionarSeccion('PARAM_DEDICACIONES')">
-                    <div class="catalog-tile__top">
-                      <strong>Dedicaciones</strong>
-                      <span class="count-chip">{{ catalogos()?.dedicaciones?.length ?? 0 }}</span>
-                    </div>
-                    <span class="catalog-tile__desc">Exclusiva (40 hs), Parcial (20 hs), Simple (10 hs)</span>
-                  </button>
-
-                  <button type="button" class="catalog-tile" (click)="seleccionarSeccion('PARAM_TIPOS')">
-                    <div class="catalog-tile__top">
-                      <strong>Tipos de designaciones</strong>
-                      <span class="count-chip">{{ catalogos()?.tiposDesignacion?.length ?? 0 }}</span>
-                    </div>
-                    <span class="catalog-tile__desc">Regular rentado, interino, ad honorem</span>
-                  </button>
-
-                  <button type="button" class="catalog-tile" (click)="seleccionarSeccion('PARAM_MECANISMOS')">
-                    <div class="catalog-tile__top">
-                      <strong>Mecanismos de evaluación</strong>
-                      <span class="count-chip">{{ catalogos()?.mecanismosEvaluacion?.length ?? 0 }}</span>
-                    </div>
-                    <span class="catalog-tile__desc">Concurso público, evaluación periódica, reválida</span>
-                  </button>
-
-                  <button type="button" class="catalog-tile" (click)="seleccionarSeccion('PARAM_PERIODOS')">
-                    <div class="catalog-tile__top">
-                      <strong>Períodos académicos</strong>
-                      <span class="count-chip">{{ catalogos()?.periodos?.length ?? 0 }}</span>
-                    </div>
-                    <span class="catalog-tile__desc">Ciclos lectivos vigentes e históricos</span>
-                  </button>
-                </div>
-              </div>
-
-              <!-- Operación docente -->
-              <div class="sub-block">
-                <h3 class="sub-block__title">Designaciones y Padrón Troncal</h3>
-                <div class="two-col-grid">
-                  <div class="action-box">
-                    <h4 class="action-box__title">Solicitudes de designación / asignaciones</h4>
-                    <p class="action-box__desc">
-                      Gestión de solicitudes anuales y extraordinarias por período, distribución horaria en 6 actividades, asignaturas y reportes.
+              @if (cargando()) {
+                <p class="muted">Cargando información institucional…</p>
+              } @else if (institucionPrincipal(); as inst) {
+                <div class="info-columns">
+                  <div class="info-col" [class.info-col--focus]="subItemDatos() === 'DATOS_GENERALES'">
+                    <span class="info-eyebrow">DATOS GENERALES</span>
+                    <p class="info-primary">
+                      {{ inst.nombre }}@if (inst.sigla) { ({{ inst.sigla }}) }
                     </p>
-                    <a class="btn btn--primary" routerLink="/designaciones">
-                      Administrar solicitudes y asignaciones
-                    </a>
+                    <p class="info-secondary">
+                      Máxima autoridad: {{ inst.maximaAutoridad?.nombreCompleto || 'Sin registrar' }}
+                    </p>
                   </div>
 
-                  <div class="action-box">
-                    <h4 class="action-box__title">Cuerpo académico troncal</h4>
-                    <p class="action-box__desc">
-                      Padrón institucional unificado de docentes por departamento académico (datos personales, legajo y referencia SIU-Mapuche).
+                  <div class="info-col" [class.info-col--focus]="subItemDatos() === 'SEDE_CENTRAL'">
+                    <span class="info-eyebrow">INFORMACIÓN DE LA SEDE CENTRAL</span>
+                    <p class="info-primary">
+                      {{ inst.sedeCentral?.direccionCompleta || 'Sin sede central cargada' }}@if (inst.sedeCentral?.codigoPostal) { · CP {{ inst.sedeCentral?.codigoPostal }} }
                     </p>
-                    <button type="button" class="btn btn--primary" (click)="seleccionarSeccion('CUERPO_TRONCAL')">
-                      {{ canManageCuerpoAcademico() ? 'Administrar cuerpo académico troncal' : 'Consultar cuerpo académico troncal' }}
+                    <p class="info-secondary">
+                      {{ sedes().length }} {{ sedes().length === 1 ? 'sede / localización registrada' : 'sedes / localizaciones registradas' }}
+                    </p>
+                  </div>
+                </div>
+              } @else {
+                <p class="muted">
+                  No se encontraron datos de la institución cargados en Estructura de la Institución.
+                </p>
+              }
+            </section>
+
+            <!-- 2. Cuerpo Académico -->
+            @if (canAccessCuerpoAcademico()) {
+              <section class="inst-card" aria-labelledby="sec2-title">
+                <div class="card-head">
+                  <h2 id="sec2-title" class="card-title">2. Cuerpo Académico</h2>
+                  @if (isAdmin()) {
+                    <a class="link-estructura" routerLink="/admin/departamentos">
+                      Administrar departamentos <span aria-hidden="true">→</span>
+                    </a>
+                  }
+                </div>
+
+                <!-- Departamentos activos -->
+                <div class="deptos-block">
+                  <span class="info-eyebrow">
+                    DEPARTAMENTOS ({{ departamentos().length }} {{ departamentos().length === 1 ? 'ACTIVO' : 'ACTIVOS' }})
+                  </span>
+                  @if (departamentos().length > 0) {
+                    <ul class="deptos-list">
+                      @for (d of departamentos(); track d.id) {
+                        <li>{{ d.denominacion }}</li>
+                      }
+                    </ul>
+                  } @else {
+                    <p class="muted">Sin departamentos académicos registrados.</p>
+                  }
+                </div>
+
+                <!-- Grilla 3x2 de 6 tiles -->
+                <div class="catalog-grid">
+                  <button
+                    type="button"
+                    class="catalog-tile"
+                    (click)="seleccionarSeccion('PARAM_CARGOS')"
+                  >
+                    <strong class="catalog-tile__title">Cargos</strong>
+                    <span class="catalog-tile__desc">{{ resumenCargos() }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="catalog-tile"
+                    (click)="seleccionarSeccion('PARAM_DEDICACIONES')"
+                  >
+                    <strong class="catalog-tile__title">Dedicaciones</strong>
+                    <span class="catalog-tile__desc">{{ resumenDedicaciones() }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="catalog-tile"
+                    (click)="seleccionarSeccion('PARAM_TIPOS')"
+                  >
+                    <strong class="catalog-tile__title">Tipos de designaciones</strong>
+                    <span class="catalog-tile__desc">{{ resumenTipos() }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="catalog-tile"
+                    (click)="seleccionarSeccion('PARAM_MECANISMOS')"
+                  >
+                    <strong class="catalog-tile__title">Mecanismos de evaluación</strong>
+                    <span class="catalog-tile__desc">{{ resumenMecanismos() }}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="catalog-tile"
+                    (click)="seleccionarSeccion('GT_009')"
+                  >
+                    <strong class="catalog-tile__title">Actualización y perfeccionamiento</strong>
+                    <span class="catalog-tile__desc">Capacitaciones docentes (GT-009)</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    class="catalog-tile"
+                    (click)="seleccionarSeccion('PARAM_PERIODOS')"
+                  >
+                    <strong class="catalog-tile__title">Períodos académicos</strong>
+                    <span class="catalog-tile__desc">{{ resumenPeriodoActual() }}</span>
+                  </button>
+                </div>
+
+                <!-- Leyenda y 2 botones sólidos lado a lado -->
+                <div class="cuerpo-actions">
+                  <p class="cuerpo-actions__legend">
+                    Gestión de solicitudes de designación docente y cuerpo académico troncal
+                  </p>
+                  <div class="cuerpo-actions__row">
+                    <a class="btn-plum" routerLink="/designaciones">
+                      <span>SOLICITUDES DE DESIGNACIÓN</span>
+                      <span aria-hidden="true">→</span>
+                    </a>
+                    <button
+                      type="button"
+                      class="btn-plum"
+                      (click)="seleccionarSeccion('CUERPO_TRONCAL')"
+                    >
+                      <span>CUERPO ACADÉMICO TRONCAL</span>
+                      <span aria-hidden="true">→</span>
                     </button>
                   </div>
                 </div>
+              </section>
+            }
+
+            <!-- 3. Infraestructura y 4. Ámbitos de práctica -->
+            @if (canAccessInfraestructura() || canAccessAmbitos()) {
+              <div class="bottom-cards-grid">
+                @if (canAccessInfraestructura()) {
+                  <section class="inst-card inst-card--accent" aria-labelledby="sec3-title">
+                    <h2 id="sec3-title" class="card-title">3. Infraestructura</h2>
+                    <p class="card-desc">
+                      Equipamiento didáctico, centros de documentación (biblioteca), higiene y seguridad e inmuebles.
+                    </p>
+                    <button
+                      type="button"
+                      class="btn-plum"
+                      (click)="seleccionarSeccion('INFRA_RG005')"
+                    >
+                      <span>GESTIONAR INFRAESTRUCTURA</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  </section>
+                }
+
+                @if (canAccessAmbitos()) {
+                  <section class="inst-card inst-card--accent" aria-labelledby="sec4-title">
+                    <h2 id="sec4-title" class="card-title">4. Ámbitos de práctica</h2>
+                    <p class="card-desc">
+                      Ámbitos de formación teórico-práctica (Laboratorios, unidades de enseñanza, salas, gabinetes, otros)
+                    </p>
+                    <button
+                      type="button"
+                      class="btn-plum"
+                      (click)="seleccionarSeccion('AMBITO_FT008')"
+                    >
+                      <span>GESTIONAR ÁMBITOS</span>
+                      <span aria-hidden="true">→</span>
+                    </button>
+                  </section>
+                }
               </div>
-            </section>
-          }
-
-          <!-- 3. Infraestructura y 4. Ámbitos de Práctica -->
-          @if (canAccessInfraestructura() || canAccessAmbitos()) {
-            <div class="two-col-grid">
-              @if (canAccessInfraestructura()) {
-                <section class="inst-card" [class.inst-card--highlight]="seccionActiva() === 'INFRAESTRUCTURA'">
-                  <h2 class="card-title">3. Infraestructura</h2>
-                  <p class="card-desc">
-                    Padrón maestro de inmuebles, espacios físicos, subespacios, capacidades y su vinculación con actividades curriculares (RG-005).
-                  </p>
-                  <button type="button" class="btn btn--primary" (click)="seleccionarSeccion('INFRAESTRUCTURA')">
-                    Administrar infraestructura
-                  </button>
-                </section>
-              }
-
-              @if (canAccessAmbitos()) {
-                <section class="inst-card" [class.inst-card--highlight]="seccionActiva() === 'AMBITOS_PRACTICA'">
-                  <h2 class="card-title">4. Ámbitos de Práctica</h2>
-                  <p class="card-desc">
-                    Padrón maestro de ámbitos de formación práctica internos, externos, unidades demostrativas, CAM (RG-006) y convenios institucionales (RG-007).
-                  </p>
-                  <button type="button" class="btn btn--primary" (click)="seleccionarSeccion('AMBITOS_PRACTICA')">
-                    Administrar ámbitos de práctica
-                  </button>
-                </section>
-              }
-            </div>
-          }
+            }
           }
         </div>
       </main>
     </div>
   `,
-  styles: [`
-    .inst-layout {
-      min-height: calc(100dvh - 65px);
-      background-color: var(--color-background, #e0e1e3);
-      display: flex;
-      flex-direction: column;
-      font-family: var(--font-sans, 'Inter', sans-serif);
-    }
-
-    .inst-header {
-      background-color: var(--color-surface, #ffffff);
-      border-bottom: 1px solid var(--border-color, #e5e7eb);
-      padding: 1.25rem 2rem;
-
-      &__inner {
-        max-width: 1200px;
-        margin: 0 auto;
-      }
-
-      &__left {
+  styles: [
+    `
+      .inst-layout {
+        min-height: calc(100dvh - 65px);
+        background-color: #f6f4f5;
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
+        font-family: var(--font-sans, 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
       }
 
-      &__title {
-        font-size: 1.375rem;
-        font-weight: 700;
-        color: var(--color-primary-dark, #6a4d5a);
-        margin: 0;
+      /* ── Sub-hero Ciruela ── */
+      .inst-hero {
+        background: linear-gradient(135deg, #5c2d41 0%, #7c3f58 100%);
+        border-bottom: 4px solid #e5b115;
+        color: #ffffff;
+        padding: 24px 32px 28px;
+
+        @media (max-width: 768px) {
+          padding: 20px 16px 24px;
+        }
+
+        &__inner {
+          max-width: 1320px;
+          margin: 0 auto;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        &__title {
+          margin: 0;
+          font-size: clamp(1.5rem, 2.4vw, 1.875rem);
+          font-weight: 700;
+          letter-spacing: -0.02em;
+          line-height: 1.2;
+          color: #ffffff;
+        }
+
+        &__subtitle {
+          margin: 0;
+          font-size: 14px;
+          line-height: 1.5;
+          color: rgba(255, 255, 255, 0.88);
+          max-width: 82ch;
+        }
       }
 
-      &__subtitle {
-        font-size: 0.875rem;
-        color: var(--color-text-muted, #5a4a53);
-        margin: 0;
-      }
-    }
-
-    .back-link {
-      font-size: 0.8125rem;
-      font-weight: 500;
-      color: var(--color-primary, #826170);
-      text-decoration: none;
-
-      &:hover {
-        text-decoration: underline;
-      }
-    }
-
-    .inst-main {
-      max-width: 1320px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 1.75rem 1.5rem 2.5rem;
-      display: grid;
-      grid-template-columns: 270px minmax(0, 1fr);
-      gap: 1.5rem;
-      align-items: start;
-
-      @media (max-width: 960px) {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .coneau-sidebar {
-      background: var(--color-surface, #ffffff);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: var(--radius-md, 8px);
-      padding: 1rem;
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-      position: sticky;
-      top: 84px;
-
-      @media (max-width: 960px) {
-        position: static;
-      }
-    }
-
-    .sidebar-group {
-      display: flex;
-      flex-direction: column;
-      gap: 0.25rem;
-
-      &__title {
-        font-size: 0.75rem;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-        color: var(--color-text-muted, #5a4a53);
-        padding: 0.25rem 0.5rem;
-      }
-    }
-
-    .sidebar-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.5rem;
-      width: 100%;
-      text-align: left;
-      padding: 0.45rem 0.625rem;
-      border-radius: var(--radius-sm, 4px);
-      border: none;
-      background: transparent;
-      color: var(--color-text, #1f1a1d);
-      font-size: 0.84rem;
-      font-weight: 500;
-      text-decoration: none;
-      cursor: pointer;
-      font-family: inherit;
-      transition: background-color 0.15s ease;
-
-      &:hover {
-        background: var(--color-primary-50, #f5f0f2);
-        color: var(--color-primary-dark, #6a4d5a);
-      }
-
-      &.active {
-        background: var(--color-primary-50, #f5f0f2);
-        color: var(--color-primary-dark, #6a4d5a);
-        font-weight: 700;
-        border-left: 3px solid var(--color-secondary, #e5b115);
-      }
-    }
-
-    .ext-arrow {
-      font-size: 0.78rem;
-      color: var(--color-primary, #826170);
-      font-weight: 700;
-    }
-
-    .mini-tag {
-      font-size: 0.68rem;
-      font-weight: 600;
-      padding: 0.1rem 0.4rem;
-      border-radius: 10px;
-      background: var(--color-surface-alt, #f5f5f6);
-      border: 1px solid var(--border-color, #e5e7eb);
-      color: var(--color-text-muted, #5a4a53);
-      white-space: nowrap;
-    }
-
-    .coneau-content {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-      container-type: inline-size;
-    }
-
-    .inst-card {
-      background: var(--color-surface, #ffffff);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: var(--radius-md, 8px);
-      padding: 1.5rem;
-      display: flex;
-      flex-direction: column;
-      gap: 1.125rem;
-
-      &--highlight {
-        border-color: var(--color-primary, #826170);
-      }
-    }
-
-    .card-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 1rem;
-      flex-wrap: wrap;
-      padding-bottom: 0.75rem;
-      border-bottom: 1px solid var(--border-color, #e5e7eb);
-
-      &__left {
+      .inst-breadcrumb {
         display: flex;
         align-items: center;
-        gap: 0.75rem;
         flex-wrap: wrap;
-      }
-    }
+        gap: 6px;
+        font-size: 12.5px;
+        color: rgba(255, 255, 255, 0.82);
 
-    .card-title {
-      font-size: 1.125rem;
-      font-weight: 700;
-      color: var(--color-text, #1f1a1d);
-      margin: 0;
-    }
+        a {
+          color: #ffffff;
+          text-decoration: none;
+          font-weight: 500;
 
-    .card-desc {
-      font-size: 0.9rem;
-      color: var(--color-text-muted, #5a4a53);
-      margin: 0;
-      line-height: 1.45;
-      flex: 1;
-    }
+          &:hover {
+            text-decoration: underline;
+          }
 
-    .badge-estructura {
-      font-size: 0.72rem;
-      font-weight: 600;
-      padding: 0.2rem 0.6rem;
-      border-radius: 12px;
-      background: var(--color-primary-50, #f5f0f2);
-      border: 1px solid #d6c4cc;
-      color: var(--color-primary-dark, #6a4d5a);
-    }
-
-    .link-estructura {
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--color-primary-dark, #6a4d5a);
-      text-decoration: none;
-
-      &:hover {
-        text-decoration: underline;
-      }
-    }
-
-    .two-col-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 1rem;
-
-      @media (max-width: 760px) {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .info-box,
-    .action-box {
-      background: var(--color-surface-alt, #f5f5f6);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: var(--radius-sm, 4px);
-      padding: 1rem 1.125rem;
-      display: flex;
-      flex-direction: column;
-      gap: 0.625rem;
-    }
-
-    .info-box__title,
-    .action-box__title {
-      font-size: 0.92rem;
-      font-weight: 700;
-      color: var(--color-primary-dark, #6a4d5a);
-      margin: 0;
-    }
-
-    .action-box__desc {
-      font-size: 0.85rem;
-      color: var(--color-text-muted, #5a4a53);
-      margin: 0;
-      line-height: 1.45;
-      flex: 1;
-    }
-
-    .info-dl {
-      margin: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 0.45rem;
-    }
-
-    .info-row {
-      display: flex;
-      gap: 0.4rem;
-      font-size: 0.86rem;
-      flex-wrap: wrap;
-
-      dt {
-        color: var(--color-text-muted, #5a4a53);
-        font-weight: 600;
+          &:focus-visible {
+            outline: 2px solid #e5b115;
+            outline-offset: 2px;
+            border-radius: 2px;
+          }
+        }
       }
 
-      dd {
-        margin: 0;
+      /* ── Layout principal con sidebar ── */
+      .inst-main {
+        max-width: 1320px;
+        width: 100%;
+        margin: 0 auto;
+        padding: 24px 32px 48px;
+        display: grid;
+        grid-template-columns: 276px minmax(0, 1fr);
+        gap: 24px;
+        align-items: start;
+        box-sizing: border-box;
+
+        @media (max-width: 960px) {
+          grid-template-columns: 1fr;
+          padding: 20px 16px 36px;
+        }
+      }
+
+      .coneau-sidebar {
+        background: var(--color-surface, #ffffff);
+        border: 1px solid #e6dfe3;
+        border-radius: 10px;
+        padding: 16px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        box-shadow: 0 2px 6px rgba(31, 26, 29, 0.04);
+        position: sticky;
+        top: 84px;
+
+        @media (max-width: 960px) {
+          position: static;
+        }
+      }
+
+      .sidebar-group {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+
+        &__title {
+          font-size: 11px;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          color: var(--color-text-muted, #5a4a53);
+          padding: 4px 10px 6px;
+        }
+      }
+
+      .sidebar-item {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        width: 100%;
+        text-align: left;
+        padding: 7px 10px;
+        border-radius: 6px;
+        border: none;
+        background: transparent;
         color: var(--color-text, #1f1a1d);
-      }
-    }
+        font-size: 13px;
+        font-weight: 400;
+        line-height: 1.35;
+        text-decoration: none;
+        cursor: pointer;
+        font-family: inherit;
+        transition: background-color 0.15s ease, color 0.15s ease;
 
-    .sub-block {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
+        &:hover {
+          background: #f6eef2;
+          color: #5c2d41;
+        }
 
-    .sub-block__head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
-      flex-wrap: wrap;
-    }
+        &:focus-visible {
+          outline: 2px solid #7c3f58;
+          outline-offset: -2px;
+        }
 
-    .sub-block__title-wrap {
-      display: flex;
-      align-items: center;
-      gap: 0.6rem;
-      flex-wrap: wrap;
-    }
-
-    .sub-block__title {
-      font-size: 0.95rem;
-      font-weight: 700;
-      color: var(--color-text, #1f1a1d);
-      margin: 0;
-    }
-
-    .deptos-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.6rem;
-    }
-
-    .depto-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      padding: 0.45rem 0.75rem;
-      background: var(--color-surface-alt, #f5f5f6);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: var(--radius-sm, 4px);
-      font-size: 0.84rem;
-      color: var(--color-text, #1f1a1d);
-
-      code {
-        font-size: 0.75rem;
-        font-weight: 700;
-        color: var(--color-primary-dark, #6a4d5a);
-      }
-    }
-
-    .catalog-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 0.75rem;
-    }
-
-    .catalog-tile {
-      display: flex;
-      flex-direction: column;
-      gap: 0.3rem;
-      width: 100%;
-      padding: 0.85rem 1rem;
-      background: var(--color-surface, #ffffff);
-      border: 1px solid var(--border-color, #e5e7eb);
-      border-radius: var(--radius-sm, 4px);
-      text-decoration: none;
-      text-align: left;
-      font-family: inherit;
-      cursor: pointer;
-      color: var(--color-text, #1f1a1d);
-      transition: border-color 0.15s ease, background-color 0.15s ease;
-
-      &:hover {
-        border-color: var(--color-primary, #826170);
-        background: var(--color-primary-50, #f5f0f2);
+        &.active {
+          background: #f6eef2;
+          color: #5c2d41;
+          font-weight: 700;
+        }
       }
 
-      &__top {
+      /* ── Área de contenido derecho ── */
+      .coneau-content {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+        min-width: 0;
+        container-type: inline-size;
+      }
+
+      .embedded-nav {
+        display: flex;
+        align-items: center;
+      }
+
+      .back-summary-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 14px;
+        background: var(--color-surface, #ffffff);
+        border: 1px solid #dfd3d9;
+        border-radius: 6px;
+        color: #5c2d41;
+        font-size: 13px;
+        font-weight: 600;
+        font-family: inherit;
+        cursor: pointer;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+
+        &:hover {
+          background: #f6eef2;
+          border-color: #c6b2bc;
+        }
+      }
+
+      .inst-card {
+        background: var(--color-surface, #ffffff);
+        border: 1px solid #e6dfe3;
+        border-radius: 10px;
+        padding: 22px 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        box-shadow: 0 2px 6px rgba(31, 26, 29, 0.04);
+
+        &--accent {
+          border-top: 4px solid #7c3f58;
+        }
+      }
+
+      .card-head {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 0.5rem;
-        width: 100%;
-        font-size: 0.9rem;
+        gap: 12px;
+        flex-wrap: wrap;
       }
 
-      &__desc {
-        font-size: 0.78rem;
+      .card-title {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 700;
+        color: var(--color-text, #1f1a1d);
+        line-height: 1.3;
+      }
+
+      .card-desc {
+        margin: 0;
+        font-size: 13.5px;
         color: var(--color-text-muted, #5a4a53);
-        line-height: 1.35;
+        line-height: 1.5;
+        flex: 1;
       }
-    }
 
-    .count-chip {
-      font-size: 0.75rem;
-      font-weight: 700;
-      padding: 0.1rem 0.45rem;
-      border-radius: 10px;
-      background: var(--color-primary-50, #f5f0f2);
-      color: var(--color-primary-dark, #6a4d5a);
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      align-self: flex-start;
-      padding: 0.5rem 1.125rem;
-      font-size: 0.875rem;
-      font-weight: 600;
-      border-radius: var(--radius-sm, 4px);
-      text-decoration: none;
-      cursor: pointer;
-      border: 1px solid transparent;
-      transition: background-color 0.15s ease;
-
-      &--primary {
-        background-color: var(--color-primary, #826170);
-        color: #ffffff;
+      .link-estructura {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #7c3f58;
+        text-decoration: none;
 
         &:hover {
-          background-color: var(--color-primary-dark, #6a4d5a);
+          text-decoration: underline;
         }
       }
-    }
 
-    .muted {
-      font-size: 0.88rem;
-      color: var(--color-text-muted, #5a4a53);
-      margin: 0;
-    }
-  `],
+      /* ── Sección 1: Datos de la Institución ── */
+      .info-columns {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+
+        @media (max-width: 720px) {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @supports (container-type: inline-size) {
+        @container (max-width: 560px) {
+          .info-columns {
+            grid-template-columns: 1fr;
+          }
+        }
+      }
+
+      .info-col {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 4px 0;
+        border-radius: 6px;
+        transition: background-color 0.15s ease;
+
+        &--focus {
+          padding: 4px 0;
+        }
+      }
+
+      .info-eyebrow {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--color-text-muted, #5a4a53);
+      }
+
+      .info-primary {
+        margin: 2px 0 0;
+        font-size: 14.5px;
+        font-weight: 700;
+        color: var(--color-text, #1f1a1d);
+        line-height: 1.35;
+      }
+
+      .info-secondary {
+        margin: 0;
+        font-size: 13px;
+        color: var(--color-text-muted, #5a4a53);
+        line-height: 1.4;
+      }
+
+      /* ── Sección 2: Departamentos + Grilla 3x2 + Botones ── */
+      .deptos-block {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .deptos-list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+
+        li {
+          font-size: 13.5px;
+          font-weight: 700;
+          color: var(--color-text, #1f1a1d);
+          line-height: 1.4;
+        }
+      }
+
+      .catalog-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+
+        @media (max-width: 900px) {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        @media (max-width: 560px) {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @supports (container-type: inline-size) {
+        @media (max-width: 900px) {
+          .catalog-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+          }
+        }
+
+        @container (max-width: 720px) {
+          .catalog-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+          }
+        }
+
+        @container (max-width: 460px) {
+          .catalog-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+      }
+
+      .catalog-tile {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 4px;
+        width: 100%;
+        min-height: 76px;
+        padding: 14px 16px;
+        background-color: #f4f3f3;
+        border: 1px solid #e2dde0;
+        border-radius: 8px;
+        text-align: left;
+        font-family: inherit;
+        cursor: pointer;
+        color: var(--color-text, #1f1a1d);
+        transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+
+        &:hover {
+          border-color: #7c3f58;
+          background-color: #f6eef2;
+          box-shadow: 0 2px 6px rgba(124, 63, 88, 0.08);
+        }
+
+        &:focus-visible {
+          outline: 2px solid #7c3f58;
+          outline-offset: 2px;
+        }
+
+        &__title {
+          font-size: 13.5px;
+          font-weight: 700;
+          color: var(--color-text, #1f1a1d);
+          line-height: 1.3;
+        }
+
+        &__desc {
+          font-size: 12.5px;
+          color: var(--color-text-muted, #5a4a53);
+          line-height: 1.35;
+        }
+      }
+
+      .cuerpo-actions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-top: 4px;
+
+        &__legend {
+          margin: 0;
+          font-size: 13px;
+          color: var(--color-text-muted, #5a4a53);
+        }
+
+        &__row {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+
+          @media (max-width: 640px) {
+            grid-template-columns: 1fr;
+          }
+        }
+      }
+
+      @supports (container-type: inline-size) {
+        @container (max-width: 540px) {
+          .cuerpo-actions__row {
+            grid-template-columns: 1fr;
+          }
+        }
+      }
+
+      /* ── Tarjetas inferiores: 3. Infraestructura y 4. Ámbitos ── */
+      .bottom-cards-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+        align-items: stretch;
+
+        @media (max-width: 720px) {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      @supports (container-type: inline-size) {
+        @container (max-width: 600px) {
+          .bottom-cards-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+      }
+
+      /* ── Botón sólido Ciruela ── */
+      .btn-plum {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        padding: 11px 16px;
+        border-radius: 6px;
+        border: none;
+        background-color: #7c3f58;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        text-decoration: none;
+        font-family: inherit;
+        cursor: pointer;
+        box-sizing: border-box;
+        transition: background-color 0.15s ease;
+
+        &:hover {
+          background-color: #5c2d41;
+        }
+
+        &:focus-visible {
+          outline: 2px solid #4e3441;
+          outline-offset: 2px;
+        }
+
+        &--inline {
+          width: auto;
+          align-self: flex-start;
+        }
+      }
+
+      .muted {
+        font-size: 13.5px;
+        color: var(--color-text-muted, #5a4a53);
+        margin: 0;
+        line-height: 1.45;
+      }
+    `,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PanelInstitucionComponent implements OnInit {
@@ -829,7 +988,10 @@ export class PanelInstitucionComponent implements OnInit {
   private readonly parametrosService = inject(DesignacionParametrosService);
   private readonly destroyRef = inject(DestroyRef);
 
+  readonly ref = etiquetaConRefPrg002;
+
   readonly seccionActiva = signal<SeccionInstitucion>('DATOS_INSTITUCION');
+  readonly subItemDatos = signal<SubItemDatos>('DATOS_GENERALES');
   readonly cargando = signal(true);
   readonly instituciones = signal<InstitucionResponse[]>([]);
   readonly sedes = signal<SedeLocalizacionResponse[]>([]);
@@ -854,12 +1016,74 @@ export class PanelInstitucionComponent implements OnInit {
     }
   });
 
+  readonly esSeccionInfraestructura = computed(() => {
+    const s = this.seccionActiva();
+    return (
+      s === 'INFRAESTRUCTURA' ||
+      s === 'INFRA_GT002' ||
+      s === 'INFRA_GT003' ||
+      s === 'INFRA_RG005'
+    );
+  });
+
+  readonly esSeccionAmbitos = computed(() => {
+    const s = this.seccionActiva();
+    return (
+      s === 'AMBITOS_PRACTICA' ||
+      s === 'AMBITO_FT008' ||
+      s === 'AMBITO_FT010' ||
+      s === 'AMBITO_FT011'
+    );
+  });
+
+  readonly enVistaEmbebida = computed(() => {
+    const s = this.seccionActiva();
+    return s !== 'DATOS_INSTITUCION' && s !== 'CUERPO_ACADEMICO';
+  });
+
   readonly institucionPrincipal = computed(() => {
     const list = this.instituciones();
     return list.find((i) => i.activo) || list[0] || null;
   });
 
   readonly departamentos = computed(() => this.catalogos()?.departamentos ?? []);
+
+  readonly resumenCargos = computed(() => {
+    const n = this.catalogos()?.cargos?.length;
+    if (!n) return 'Jerarquías docentes';
+    return `${n} ${n === 1 ? 'jerarquía activa' : 'jerarquías activas'}`;
+  });
+
+  readonly resumenDedicaciones = computed(() => {
+    const list = this.catalogos()?.dedicaciones ?? [];
+    if (list.length === 0) return 'Exclusiva, Parcial, Simple';
+    return list
+      .slice(0, 3)
+      .map((d) => d.nombre)
+      .join(', ');
+  });
+
+  readonly resumenTipos = computed(() => {
+    const list = this.catalogos()?.tiposDesignacion ?? [];
+    if (list.length === 0) return 'Regular / Interino';
+    return list
+      .slice(0, 2)
+      .map((t) => t.nombre)
+      .join(' / ');
+  });
+
+  readonly resumenMecanismos = computed(() => {
+    const n = this.catalogos()?.mecanismosEvaluacion?.length;
+    if (!n) return 'Mecanismos de evaluación';
+    return `${n} ${n === 1 ? 'mecanismo vigente' : 'mecanismos vigentes'}`;
+  });
+
+  readonly resumenPeriodoActual = computed(() => {
+    const list = this.catalogos()?.periodos ?? [];
+    const actual = list.find((p) => p.esActual) ?? list[0];
+    if (!actual) return 'Ciclos lectivos vigentes';
+    return `${actual.denominacion} ${actual.esActual ? 'actual' : ''}`.trim();
+  });
 
   readonly isAdmin = computed(() => this.auth.hasRole('AEA'));
 
@@ -870,23 +1094,25 @@ export class PanelInstitucionComponent implements OnInit {
       'DIRECTOR_DEPARTAMENTO',
       'CONSULTA_INSTITUCIONAL',
       'DIRECTOR_ESCUELA',
-      'DIRECTOR_CARRERA'
-    )
+      'DIRECTOR_CARRERA',
+    ),
   );
 
   readonly canManageCuerpoAcademico = computed(() =>
-    this.auth.hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_DEPARTAMENTO')
+    this.auth.hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_DEPARTAMENTO'),
   );
 
   readonly canAccessInfraestructura = computed(() =>
-    this.auth.hasAnyRole('AEA', 'INFRAESTRUCTURA', 'BEDELIA', 'HIGIENE_SEGURIDAD')
+    this.auth.hasAnyRole('AEA', 'INFRAESTRUCTURA', 'BEDELIA', 'HIGIENE_SEGURIDAD'),
   );
 
   readonly canAccessAmbitos = computed(() => this.auth.hasRole('AEA'));
 
   ngOnInit(): void {
     forkJoin({
-      instituciones: this.institucionService.listarInstituciones().pipe(catchError(() => of([]))),
+      instituciones: this.institucionService
+        .listarInstituciones()
+        .pipe(catchError(() => of([]))),
       sedes: this.estructuraService.listarSedes().pipe(catchError(() => of([]))),
       catalogos: this.canAccessCuerpoAcademico()
         ? this.parametrosService.obtenerCatalogos(false).pipe(catchError(() => of(null)))
@@ -902,6 +1128,11 @@ export class PanelInstitucionComponent implements OnInit {
         },
         error: () => this.cargando.set(false),
       });
+  }
+
+  seleccionarDatos(sub: SubItemDatos): void {
+    this.subItemDatos.set(sub);
+    this.seccionActiva.set('DATOS_INSTITUCION');
   }
 
   seleccionarSeccion(sec: SeccionInstitucion): void {

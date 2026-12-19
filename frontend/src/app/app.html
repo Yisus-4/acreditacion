@@ -1,7 +1,7 @@
 @if (user()) {
   <header class="app-global-header" data-name="AppHeader">
     <div class="header-inner">
-      <!-- Izquierda: Isologotipo + Sistema de Gestión de Evaluaciones de Grado -->
+      <!-- Izquierda: Isologotipo + Sistema de Gestión para Evaluaciones de Grado -->
       <a routerLink="/dashboard" class="brand-link" title="Ir al Inicio">
         <div class="brand-logo-frame">
           <img
@@ -10,20 +10,21 @@
             alt="Isologotipo UNdeC"
           />
         </div>
-        <span class="brand-title">Sistema de Gestión de Evaluaciones de Grado</span>
+        <div class="brand-text">
+          <span class="brand-title">Sistema de Gestión para Evaluaciones de Grado</span>
+          <span class="brand-subtitle">Universidad Nacional de Chilecito · Área de Evaluación y Acreditación</span>
+        </div>
       </a>
 
-      <!-- Derecha: Notificaciones + Usuario ▾ -->
+      <!-- Derecha: Pill Notificaciones + Pill Usuario -->
       <div class="header-actions">
-        <!-- Notificaciones (AEA y Administrador del Sistema) -->
         @if (puedeVerEstructura()) {
-          <div class="notificaciones-wrapper">
+          <div class="notificaciones-pill">
             <app-notificaciones-campana />
-            <span class="notificaciones-label">Notificaciones</span>
+            <span class="notificaciones-label" aria-hidden="true">Notificaciones</span>
           </div>
         }
 
-        <!-- Usuario con Popover API nativo (top-layer + light-dismiss) -->
         <div class="user-menu-wrapper">
           <button
             type="button"
@@ -32,7 +33,12 @@
             [attr.aria-expanded]="menuUsuarioAbierto()"
             title="Perfil de usuario y acciones"
           >
-            <span class="user-name-role">{{ nombreUsuario() }} · {{ rolPrincipal() }} ▾</span>
+            <span class="user-avatar" aria-hidden="true">{{ nombreUsuario().slice(0, 2).toUpperCase() }}</span>
+            <span class="user-meta">
+              <span class="user-name">{{ nombreUsuario() }}</span>
+              <span class="user-email">{{ user()?.email || rolPrincipal() }}</span>
+            </span>
+            <span class="user-chevron" aria-hidden="true">▾</span>
           </button>
 
           <div
