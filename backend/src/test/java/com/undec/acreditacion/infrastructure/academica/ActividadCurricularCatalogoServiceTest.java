@@ -5,12 +5,14 @@ import com.undec.acreditacion.domain.entities.EstadoVigenciaEstandar;
 import com.undec.acreditacion.domain.entities.TipoEvaluacionEstandar22;
 import com.undec.acreditacion.domain.entities.TipoSeccionCargaHoraria;
 import com.undec.acreditacion.domain.entities.TipoSeccionEstandar22;
+import com.undec.acreditacion.domain.exceptions.BusinessRuleConflictException;
 import com.undec.acreditacion.domain.exceptions.DomainValidationException;
 import com.undec.acreditacion.infrastructure.academica.dto.ActividadCurricularCatalogoDto;
 import com.undec.acreditacion.infrastructure.academica.dto.GuardarActividadCatalogoRequest;
 import com.undec.acreditacion.infrastructure.academica.service.ActividadCurricularCatalogoService;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.ActividadCurricularCatalogoJpaEntity;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.ActividadCurricularPlanJpaEntity;
+import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.AmbitoPracticaActividadMaestraJpaEntity;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.AmbitoPracticaJpaEntity;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.EspacioFisicoActividadCurricularJpaEntity;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.EspacioFisicoJpaEntity;
@@ -22,7 +24,11 @@ import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.SpringDa
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.SpringDataEspacioFisicoActividadCurricularRepository;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.SpringDataPlanEstudioFt001Repository;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.TipoEspacioFisicoJpaEntity;
+import com.undec.acreditacion.infrastructure.autoevaluacion.service.EliminarAsignaturaPlanService;
 import com.undec.acreditacion.infrastructure.autoevaluacion.service.SincronizacionBidireccionalPlanService;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import com.undec.acreditacion.infrastructure.estandares.dto.EstandarDetalleDto;
 import com.undec.acreditacion.infrastructure.estandares.dto.FichaEstandarActividadDto;
 import com.undec.acreditacion.infrastructure.estandares.dto.GuardarFichaEstandarRequest;
@@ -69,6 +75,7 @@ class ActividadCurricularCatalogoServiceTest {
     @Mock private SpringDataAmbitoPracticaActividadMaestraRepository ambitoActividadRepository;
     @Mock private SpringDataEspacioFisicoActividadCurricularRepository espacioActividadRepository;
     @Mock private SincronizacionBidireccionalPlanService sincronizacionPlanService;
+    @Mock private EliminarAsignaturaPlanService eliminarAsignaturaPlanService;
 
     @Mock private SpringDataEstandarEscalaEvaluacionRepository escalaRepository;
     @Mock private SpringDataEstandarGrupo22Repository grupoRepository;
@@ -118,7 +125,8 @@ class ActividadCurricularCatalogoServiceTest {
                 ambitoActividadRepository,
                 espacioActividadRepository,
                 fichaService,
-                sincronizacionPlanService
+                sincronizacionPlanService,
+                eliminarAsignaturaPlanService
         );
 
         lenient().when(catalogoRepository.save(any())).thenAnswer(inv -> {
@@ -137,6 +145,11 @@ class ActividadCurricularCatalogoServiceTest {
 
         lenient().when(planRepository.findById(any())).thenAnswer(inv ->
                 Optional.ofNullable(planesDb.get(inv.getArgument(0))));
+        lenient().when(planRepository.save(any())).thenAnswer(inv -> {
+            PlanEstudioFt001JpaEntity p = inv.getArgument(0);
+            planesDb.put(p.getId(), p);
+            return p;
+        });
 
         lenient().when(asignaturaRepository.save(any())).thenAnswer(inv -> {
             ActividadCurricularPlanJpaEntity a = inv.getArgument(0);
@@ -146,6 +159,13 @@ class ActividadCurricularCatalogoServiceTest {
         });
         lenient().when(asignaturaRepository.findById(any())).thenAnswer(inv ->
                 Optional.ofNullable(asignaturasDb.get(inv.getArgument(0))));
+        lenient().when(asignaturaRepository.findByPlanEstudioIdOrderByNumeroOrdenAsc(any())).thenAnswer(inv -> {
+            UUID planId = inv.getArgument(0);
+            return asignaturasDb.values().stream()
+                    .filter(a -> a.getPlanEstudio() != null && planId.equals(a.getPlanEstudio().getId()))
+                    .sorted(Comparator.comparing(a -> a.getNumeroOrden() != null ? a.getNumeroOrden() : Integer.MAX_VALUE))
+                    .toList();
+        });
         lenient().doAnswer(inv -> {
             ActividadCurricularPlanJpaEntity a = inv.getArgument(0);
             asignaturasDb.remove(a.getId());
@@ -223,8 +243,8 @@ class ActividadCurricularCatalogoServiceTest {
         lenient().when(cargaResumenRepository.findById(any())).thenAnswer(inv ->
                 Optional.ofNullable(resumenesDb.get(inv.getArgument(0))));
 
-        lenient().when(ambitoActividadRepository.findAmbitosActivosByActividadCurricularId(any())).thenReturn(List.of());
-        lenient().when(espacioActividadRepository.findByActividadCurricularId(any())).thenReturn(List.of());
+        lenient().when(ambitoActividadRepository.findByActividadCurricularIdIn(anyCollection())).thenReturn(List.of());
+        lenient().when(espacioActividadRepository.findByActividadCurricularIdIn(anyCollection())).thenReturn(List.of());
     }
 
     @Test
@@ -325,6 +345,14 @@ class ActividadCurricularCatalogoServiceTest {
         assertEquals(2, detA.fichaEstandar().respuestas22().size());
         assertEquals(2, detB.fichaEstandar().respuestas22().size());
 
+        // Totales del plan maestro recalculados en crear
+        assertEquals(90, planA.getHorasPresenciales());
+        assertEquals(10, planA.getHorasNoPresenciales());
+        assertEquals(100, planA.getHorasTotales());
+        assertEquals(60, planB.getHorasPresenciales());
+        assertEquals(30, planB.getHorasNoPresenciales());
+        assertEquals(90, planB.getHorasTotales());
+
         verify(sincronizacionPlanService, atLeast(2)).propagarActualizacionAsignatura(any(), any());
     }
 
@@ -358,16 +386,19 @@ class ActividadCurricularCatalogoServiceTest {
         AmbitoPracticaJpaEntity labInactivo = crearAmbito("Laboratorio Viejo Clausurado", "INTERNO", false, inmueble);
         AmbitoPracticaJpaEntity campoActivo = crearAmbito("Campo Experimental", "UNIDAD_DEMOSTRATIVA", true, null);
 
-        when(ambitoActividadRepository.findAmbitosActivosByActividadCurricularId(asigAId))
-                .thenReturn(List.of(labActivo, labInactivo));
-        when(ambitoActividadRepository.findAmbitosActivosByActividadCurricularId(asigBId))
-                .thenReturn(List.of(labActivo, campoActivo));
+        when(ambitoActividadRepository.findByActividadCurricularIdIn(anyCollection()))
+                .thenReturn(List.of(
+                        new AmbitoPracticaActividadMaestraJpaEntity(UUID.randomUUID(), labActivo, asignaturasDb.get(asigAId), null),
+                        new AmbitoPracticaActividadMaestraJpaEntity(UUID.randomUUID(), labInactivo, asignaturasDb.get(asigAId), null),
+                        new AmbitoPracticaActividadMaestraJpaEntity(UUID.randomUUID(), labActivo, asignaturasDb.get(asigBId), null),
+                        new AmbitoPracticaActividadMaestraJpaEntity(UUID.randomUUID(), campoActivo, asignaturasDb.get(asigBId), null)
+                ));
 
         EspacioFisicoJpaEntity espLab = crearEspacio("Lab de Instrumental", "LABORATORIO", "Laboratorio", true, inmueble);
         EspacioFisicoJpaEntity espLabInactivo = crearEspacio("Lab En Desuso", "LABORATORIO", "Laboratorio", false, inmueble);
         EspacioFisicoJpaEntity espAula = crearEspacio("Aula 102", "AULA", "Aula común", true, inmueble);
 
-        when(espacioActividadRepository.findByActividadCurricularId(asigAId))
+        when(espacioActividadRepository.findByActividadCurricularIdIn(anyCollection()))
                 .thenReturn(List.of(
                         new EspacioFisicoActividadCurricularJpaEntity(UUID.randomUUID(), espLab, planA.getCarrera().getId(), planA, asignaturasDb.get(asigAId), 1, null),
                         new EspacioFisicoActividadCurricularJpaEntity(UUID.randomUUID(), espLabInactivo, planA.getCarrera().getId(), planA, asignaturasDb.get(asigAId), 1, null),
@@ -518,12 +549,11 @@ class ActividadCurricularCatalogoServiceTest {
         ));
 
         assertEquals(2, actualizada.planesAsociados().size());
-        assertFalse(asignaturasDb.containsKey(planBAsigId));
         assertTrue(findPlanDto(actualizada, planA.getId()).esObligatoria());
         assertEquals("PROYECTO_INTEGRADOR", findPlanDto(actualizada, planA.getId()).situacionCurricular());
         assertTrue(findPlanDto(actualizada, planC.getId()).esObligatoria());
         assertEquals("PPS", findPlanDto(actualizada, planC.getId()).situacionCurricular());
-        verify(sincronizacionPlanService).propagarEliminacionAsignatura(eq(planB), any());
+        verify(eliminarAsignaturaPlanService).eliminarAsignatura(planB.getId(), planBAsigId);
     }
 
     @Test
@@ -551,6 +581,86 @@ class ActividadCurricularCatalogoServiceTest {
         ActividadCurricularCatalogoDto det = catalogoService.obtenerDetalle(
                 catalogoService.listar(null, planA.getId(), null).get(0).id());
         assertNull(det.planesAsociados().get(0).fichaEstandar());
+    }
+
+    @Test
+    @DisplayName("Round 1: listar usa consultas batch O(1), actualiza horas totales del plan, sincroniza esObligatoria y delega guards al desvincular")
+    void debeAplicarFixesDeRevisionRound1() {
+        // Fix #3: entidad legacy setEsObligatoria(false) -> OPTATIVA; PPS se preserva
+        ActividadCurricularPlanJpaEntity legacyOptativa = new ActividadCurricularPlanJpaEntity();
+        legacyOptativa.setEsObligatoria(false);
+        assertEquals("OPTATIVA", legacyOptativa.getSituacionCurricular());
+        legacyOptativa.setEsObligatoria(true);
+        assertEquals("OBLIGATORIA", legacyOptativa.getSituacionCurricular());
+        legacyOptativa.setSituacionCurricular("PPS");
+        legacyOptativa.setEsObligatoria(true);
+        assertEquals("PPS", legacyOptativa.getSituacionCurricular());
+
+        // Fix #1: DataIntegrityViolationException -> 409 Conflict
+        AcademicaExceptionHandler handler = new AcademicaExceptionHandler();
+        ResponseEntity<Map<String, Object>> conflictResp =
+                handler.handleDataIntegrityViolation(new DataIntegrityViolationException("fk violation"));
+        assertEquals(HttpStatus.CONFLICT, conflictResp.getStatusCode());
+        assertTrue(String.valueOf(conflictResp.getBody().get("message")).toLowerCase(Locale.ROOT).contains("desvincular"));
+
+        // Fix #2 & #4: recalcular horas del plan en crear/actualizar/inactivar y batch O(1) en listar
+        PlanEstudioFt001JpaEntity planA = crearPlan("Plan A", "Civil", "IC", null);
+        PlanEstudioFt001JpaEntity planB = crearPlan("Plan B", "Sistemas", "ISI", null);
+
+        ActividadCurricularCatalogoDto act1 = catalogoService.crear(new GuardarActividadCatalogoRequest(
+                "A-1", "Materia 1", null, true,
+                List.of(
+                        new GuardarActividadCatalogoRequest.PlanVinculoRequest(
+                                planA.getId(), "OBLIGATORIA", 1, null, null, 80, 60, 20, 5, null, "ACTIVA"),
+                        new GuardarActividadCatalogoRequest.PlanVinculoRequest(
+                                planB.getId(), "OBLIGATORIA", 1, null, null, 40, 40, 0, 3, null, "ACTIVA")
+                )
+        ));
+        catalogoService.crear(new GuardarActividadCatalogoRequest(
+                "A-2", "Materia 2", null, true,
+                List.of(new GuardarActividadCatalogoRequest.PlanVinculoRequest(
+                        planA.getId(), "OPTATIVA", 2, null, null, 60, 50, 10, 4, null, "ACTIVA"))
+        ));
+        assertEquals(110, planA.getHorasPresenciales());
+        assertEquals(30, planA.getHorasNoPresenciales());
+        assertEquals(140, planA.getHorasTotales());
+
+        // Cambiar estadoDictado a INACTIVA y horas -> recalcula Plan A
+        catalogoService.actualizar(act1.id(), new GuardarActividadCatalogoRequest(
+                "A-1", "Materia 1", null, true,
+                List.of(
+                        new GuardarActividadCatalogoRequest.PlanVinculoRequest(
+                                planA.getId(), "OBLIGATORIA", 1, null, null, 80, 60, 20, 5, null, "INACTIVA"),
+                        new GuardarActividadCatalogoRequest.PlanVinculoRequest(
+                                planB.getId(), "OBLIGATORIA", 1, null, null, 90, 70, 20, 6, null, "ACTIVA")
+                )
+        ));
+        assertEquals(50, planA.getHorasPresenciales());
+        assertEquals(10, planA.getHorasNoPresenciales());
+        assertEquals(60, planA.getHorasTotales());
+        assertEquals(70, planB.getHorasPresenciales());
+        assertEquals(20, planB.getHorasNoPresenciales());
+        assertEquals(90, planB.getHorasTotales());
+
+        // Fix #4: listar con 2 actividades ejecuta 1 sola consulta batch de ámbitos y 1 de espacios
+        clearInvocations(ambitoActividadRepository, espacioActividadRepository);
+        List<ActividadCurricularCatalogoDto> lista = catalogoService.listar(null, null, null);
+        assertEquals(2, lista.size());
+        verify(ambitoActividadRepository, times(1)).findByActividadCurricularIdIn(anyCollection());
+        verify(espacioActividadRepository, times(1)).findByActividadCurricularIdIn(anyCollection());
+        verify(ambitoActividadRepository, never()).findAmbitosActivosByActividadCurricularId(any());
+        verify(espacioActividadRepository, never()).findByActividadCurricularId(any());
+
+        // Fix #1: si EliminarAsignaturaPlanService rechaza por correlativa/ámbito, se propaga el 409
+        UUID planBAsigId = findPlanDto(act1, planB.getId()).actividadPlanId();
+        doThrow(new BusinessRuleConflictException("Es correlativa de Otra"))
+                .when(eliminarAsignaturaPlanService).eliminarAsignatura(planB.getId(), planBAsigId);
+        assertThrows(BusinessRuleConflictException.class, () -> catalogoService.actualizar(act1.id(),
+                new GuardarActividadCatalogoRequest(
+                        "A-1", "Materia 1", null, true,
+                        List.of(new GuardarActividadCatalogoRequest.PlanVinculoRequest(
+                                planA.getId(), "OBLIGATORIA", null, null, null, null, null, null, null, null, null))
+                )));
     }
 
     private static class EstandarFixture {

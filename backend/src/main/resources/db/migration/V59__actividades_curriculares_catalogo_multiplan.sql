@@ -26,6 +26,10 @@ ALTER TABLE actividad_curricular_plan
 CREATE INDEX IF NOT EXISTS idx_act_cur_plan_catalogo_id
     ON actividad_curricular_plan (actividad_catalogo_id);
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_act_cur_plan_catalogo_plan
+    ON actividad_curricular_plan (actividad_catalogo_id, plan_estudio_id)
+    WHERE actividad_catalogo_id IS NOT NULL;
+
 -- Backfill seguro e idempotente: crear una entrada de catálogo por cada
 -- actividad_curricular_plan maestra aún no enlazada, reutilizando su UUID.
 INSERT INTO actividad_curricular_catalogo (

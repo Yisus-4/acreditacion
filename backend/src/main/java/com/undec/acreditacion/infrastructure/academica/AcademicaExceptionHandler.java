@@ -5,6 +5,7 @@ import com.undec.acreditacion.domain.exceptions.DomainValidationException;
 import com.undec.acreditacion.domain.exceptions.ResourceNotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -59,6 +60,18 @@ public class AcademicaExceptionHandler {
                         "error", msg,
                         "message", msg,
                         "status", ex.getStatusCode().value()
+                ));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrityViolation(DataIntegrityViolationException ex) {
+        log.warn("DataIntegrityViolationException in academica: {}", ex.getMostSpecificCause().getMessage());
+        String msg = "No se puede desvincular la actividad curricular del plan porque está referenciada por designaciones docentes u otros registros activos.";
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of(
+                        "error", msg,
+                        "message", msg,
+                        "status", HttpStatus.CONFLICT.value()
                 ));
     }
 

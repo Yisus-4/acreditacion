@@ -24,7 +24,7 @@ public class ActividadCurricularPlanJpaEntity {
     private ActividadCurricularCatalogoJpaEntity actividadCatalogo;
 
     @Column(name = "situacion_curricular", length = 60)
-    private String situacionCurricular = "OBLIGATORIA";
+    private String situacionCurricular;
 
     @Column(name = "numero_orden", nullable = false)
     private Integer numeroOrden;
@@ -199,6 +199,12 @@ public class ActividadCurricularPlanJpaEntity {
 
     public void setEsObligatoria(Boolean esObligatoria) {
         this.esObligatoria = esObligatoria;
+        if (this.situacionCurricular == null
+                || this.situacionCurricular.isBlank()
+                || "OBLIGATORIA".equals(this.situacionCurricular)
+                || "OPTATIVA".equals(this.situacionCurricular)) {
+            this.situacionCurricular = Boolean.FALSE.equals(esObligatoria) ? "OPTATIVA" : "OBLIGATORIA";
+        }
     }
 
     public UUID getOrigenMaestroId() {

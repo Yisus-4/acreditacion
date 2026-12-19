@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,5 +23,15 @@ public interface SpringDataAmbitoPracticaActividadMaestraRepository
            "ORDER BY m.ambitoPractica.numeroOrden ASC, m.ambitoPractica.denominacion ASC")
     List<AmbitoPracticaJpaEntity> findAmbitosActivosByActividadCurricularId(
             @Param("actividadCurricularId") UUID actividadCurricularId
+    );
+
+    @Query("SELECT m FROM AmbitoPracticaActividadMaestraJpaEntity m " +
+           "JOIN FETCH m.ambitoPractica a " +
+           "LEFT JOIN FETCH a.inmueble " +
+           "WHERE m.actividadCurricular.id IN :actividadCurricularIds " +
+           "AND a.activo = true " +
+           "ORDER BY a.numeroOrden ASC, a.denominacion ASC")
+    List<AmbitoPracticaActividadMaestraJpaEntity> findByActividadCurricularIdIn(
+            @Param("actividadCurricularIds") Collection<UUID> actividadCurricularIds
     );
 }

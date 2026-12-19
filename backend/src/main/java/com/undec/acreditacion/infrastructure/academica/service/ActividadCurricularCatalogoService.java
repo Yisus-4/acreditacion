@@ -7,6 +7,7 @@ import com.undec.acreditacion.infrastructure.academica.dto.ActividadCurricularCa
 import com.undec.acreditacion.infrastructure.academica.dto.GuardarActividadCatalogoRequest;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.ActividadCurricularCatalogoJpaEntity;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.ActividadCurricularPlanJpaEntity;
+import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.AmbitoPracticaActividadMaestraJpaEntity;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.AmbitoPracticaJpaEntity;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.EspacioFisicoActividadCurricularJpaEntity;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.EspacioFisicoJpaEntity;
@@ -17,6 +18,7 @@ import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.SpringDa
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.SpringDataEspacioFisicoActividadCurricularRepository;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.SpringDataPlanEstudioFt001Repository;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.TipoEspacioFisicoJpaEntity;
+import com.undec.acreditacion.infrastructure.autoevaluacion.service.EliminarAsignaturaPlanService;
 import com.undec.acreditacion.infrastructure.autoevaluacion.service.SincronizacionBidireccionalPlanService;
 import com.undec.acreditacion.infrastructure.estandares.dto.FichaEstandarActividadDto;
 import com.undec.acreditacion.infrastructure.estandares.dto.GuardarFichaEstandarRequest;
@@ -53,8 +55,8 @@ public class ActividadCurricularCatalogoService {
     private final SpringDataEspacioFisicoActividadCurricularRepository espacioActividadRepository;
     private final ActividadEstandarFichaService fichaService;
     private final SincronizacionBidireccionalPlanService sincronizacionPlanService;
+    private final EliminarAsignaturaPlanService eliminarAsignaturaPlanService;
 
-    @Autowired
     public ActividadCurricularCatalogoService(
             SpringDataActividadCurricularCatalogoRepository catalogoRepository,
             SpringDataActividadCurricularPlanRepository asignaturaRepository,
@@ -64,6 +66,21 @@ public class ActividadCurricularCatalogoService {
             ActividadEstandarFichaService fichaService,
             SincronizacionBidireccionalPlanService sincronizacionPlanService
     ) {
+        this(catalogoRepository, asignaturaRepository, planRepository, ambitoActividadRepository,
+                espacioActividadRepository, fichaService, sincronizacionPlanService, null);
+    }
+
+    @Autowired
+    public ActividadCurricularCatalogoService(
+            SpringDataActividadCurricularCatalogoRepository catalogoRepository,
+            SpringDataActividadCurricularPlanRepository asignaturaRepository,
+            SpringDataPlanEstudioFt001Repository planRepository,
+            SpringDataAmbitoPracticaActividadMaestraRepository ambitoActividadRepository,
+            SpringDataEspacioFisicoActividadCurricularRepository espacioActividadRepository,
+            ActividadEstandarFichaService fichaService,
+            SincronizacionBidireccionalPlanService sincronizacionPlanService,
+            EliminarAsignaturaPlanService eliminarAsignaturaPlanService
+    ) {
         this.catalogoRepository = Objects.requireNonNull(catalogoRepository);
         this.asignaturaRepository = Objects.requireNonNull(asignaturaRepository);
         this.planRepository = Objects.requireNonNull(planRepository);
@@ -71,6 +88,7 @@ public class ActividadCurricularCatalogoService {
         this.espacioActividadRepository = espacioActividadRepository;
         this.fichaService = Objects.requireNonNull(fichaService);
         this.sincronizacionPlanService = sincronizacionPlanService;
+        this.eliminarAsignaturaPlanService = eliminarAsignaturaPlanService;
     }
 
     @Transactional(readOnly = true)
@@ -91,7 +109,10 @@ public class ActividadCurricularCatalogoService {
 
         String queryNorm = q != null && !q.isBlank() ? q.trim().toLowerCase(Locale.ROOT) : null;
 
-        List<ActividadCurricularCatalogoDto> result = new ArrayList<>();
+        List<ActividadCurricularCatalogoJpaEntity> filtrados = new ArrayList<>();
+        Map<UUID, List<ActividadCurricularPlanJpaEntity>> linksFiltrados = new LinkedHashMap<>();
+        Set<UUID> allAsigIds = new LinkedHashSet<>();
+
         for (ActividadCurricularCatalogoJpaEntity cat : catalogos) {
             if (queryNorm != null && !coincideTexto(cat, queryNorm)) {
                 continue;
@@ -104,7 +125,25 @@ public class ActividadCurricularCatalogoService {
                     && carreraId.equals(a.getPlanEstudio().getCarrera().getId()))) {
                 continue;
             }
-            result.add(toDto(cat, links, false));
+            filtrados.add(cat);
+            linksFiltrados.put(cat.getId(), links);
+            for (ActividadCurricularPlanJpaEntity link : links) {
+                if (link != null && link.getId() != null) {
+                    allAsigIds.add(link.getId());
+                }
+            }
+        }
+
+        if (filtrados.isEmpty()) {
+            return List.of();
+        }
+
+        Map<UUID, List<AmbitoPracticaJpaEntity>> ambitosByAsig = preloadAmbitosByActividadId(allAsigIds);
+        Map<UUID, List<EspacioFisicoActividadCurricularJpaEntity>> espaciosByAsig = preloadEspaciosByActividadId(allAsigIds);
+
+        List<ActividadCurricularCatalogoDto> result = new ArrayList<>(filtrados.size());
+        for (ActividadCurricularCatalogoJpaEntity cat : filtrados) {
+            result.add(toDto(cat, linksFiltrados.getOrDefault(cat.getId(), List.of()), false, ambitosByAsig, espaciosByAsig));
         }
         return result;
     }
@@ -115,7 +154,7 @@ public class ActividadCurricularCatalogoService {
         List<ActividadCurricularPlanJpaEntity> links = asignaturaRepository.findByActividadCatalogoId(catalogoId).stream()
                 .filter(this::esVinculoDePlanMaestro)
                 .toList();
-        return toDto(cat, links, true);
+        return toDetalleDto(cat, links);
     }
 
     public ActividadCurricularCatalogoDto crear(GuardarActividadCatalogoRequest req) {
@@ -140,18 +179,24 @@ public class ActividadCurricularCatalogoService {
         cat = catalogoRepository.save(cat);
 
         List<ActividadCurricularPlanJpaEntity> linksCreados = new ArrayList<>();
+        Map<UUID, PlanEstudioFt001JpaEntity> planesRecalcular = new LinkedHashMap<>();
         for (GuardarActividadCatalogoRequest.PlanVinculoRequest v : vinculosReq) {
             PlanEstudioFt001JpaEntity plan = requireMasterPlan(v.planEstudioId());
             String situacion = normalizarSituacionCurricular(v.situacionCurricular(), true);
             ActividadCurricularPlanJpaEntity nueva = crearVinculoPlan(cat, plan, v, situacion, now);
             nueva = asignaturaRepository.save(nueva);
+            planesRecalcular.put(plan.getId(), plan);
             if (sincronizacionPlanService != null) {
                 sincronizacionPlanService.propagarCreacionAsignatura(plan, nueva);
             }
             linksCreados.add(nueva);
         }
 
-        return toDto(cat, linksCreados, true);
+        for (PlanEstudioFt001JpaEntity plan : planesRecalcular.values()) {
+            recalcularHorasPlanMaestro(plan);
+        }
+
+        return toDetalleDto(cat, linksCreados);
     }
 
     public ActividadCurricularCatalogoDto actualizar(UUID catalogoId, GuardarActividadCatalogoRequest req) {
@@ -184,7 +229,7 @@ public class ActividadCurricularCatalogoService {
                     sincronizacionPlanService.propagarActualizacionAsignatura(saved.getPlanEstudio(), saved);
                 }
             }
-            return toDto(cat, existentes, true);
+            return toDetalleDto(cat, existentes);
         }
 
         List<GuardarActividadCatalogoRequest.PlanVinculoRequest> vinculosReq = validarYNormalizarVinculos(req.planesAsociados());
@@ -195,6 +240,7 @@ public class ActividadCurricularCatalogoService {
 
         Set<UUID> planIdsDeseados = new LinkedHashSet<>();
         List<ActividadCurricularPlanJpaEntity> linksFinales = new ArrayList<>();
+        Map<UUID, PlanEstudioFt001JpaEntity> planesRecalcular = new LinkedHashMap<>();
         Instant now = Instant.now();
 
         for (GuardarActividadCatalogoRequest.PlanVinculoRequest v : vinculosReq) {
@@ -217,14 +263,18 @@ public class ActividadCurricularCatalogoService {
                 if (v.subgrupo() != null) {
                     existente.setSubgrupo(trimToNull(v.subgrupo()));
                 }
-                if (v.horasReloj() != null) {
+                boolean horasOEstadoCambiaron = false;
+                if (v.horasReloj() != null && !Objects.equals(existente.getHorasReloj(), v.horasReloj())) {
                     existente.setHorasReloj(v.horasReloj());
+                    horasOEstadoCambiaron = true;
                 }
-                if (v.horasPresenciales() != null) {
+                if (v.horasPresenciales() != null && !Objects.equals(existente.getHorasPresenciales(), v.horasPresenciales())) {
                     existente.setHorasPresenciales(v.horasPresenciales());
+                    horasOEstadoCambiaron = true;
                 }
-                if (v.horasNoPresenciales() != null) {
+                if (v.horasNoPresenciales() != null && !Objects.equals(existente.getHorasNoPresenciales(), v.horasNoPresenciales())) {
                     existente.setHorasNoPresenciales(v.horasNoPresenciales());
+                    horasOEstadoCambiaron = true;
                 }
                 if (v.horasSemanales() != null) {
                     existente.setHorasSemanales(v.horasSemanales());
@@ -233,9 +283,16 @@ public class ActividadCurricularCatalogoService {
                     existente.setCorrelativas(trimToNull(v.correlativas()));
                 }
                 if (v.estadoDictado() != null && !v.estadoDictado().isBlank()) {
-                    existente.setEstadoDictado(parseEstadoDictado(v.estadoDictado()));
+                    EstadoDictadoActividad nuevoEstado = parseEstadoDictado(v.estadoDictado());
+                    if (!Objects.equals(existente.getEstadoDictado(), nuevoEstado)) {
+                        existente.setEstadoDictado(nuevoEstado);
+                        horasOEstadoCambiaron = true;
+                    }
                 }
                 ActividadCurricularPlanJpaEntity saved = asignaturaRepository.save(existente);
+                if (horasOEstadoCambiaron && saved.getPlanEstudio() != null) {
+                    planesRecalcular.put(saved.getPlanEstudio().getId(), saved.getPlanEstudio());
+                }
                 if (sincronizacionPlanService != null) {
                     sincronizacionPlanService.propagarActualizacionAsignatura(saved.getPlanEstudio(), saved);
                 }
@@ -245,6 +302,7 @@ public class ActividadCurricularCatalogoService {
                 String situacion = normalizarSituacionCurricular(v.situacionCurricular(), true);
                 ActividadCurricularPlanJpaEntity nueva = crearVinculoPlan(cat, plan, v, situacion, now);
                 nueva = asignaturaRepository.save(nueva);
+                planesRecalcular.put(plan.getId(), plan);
                 if (sincronizacionPlanService != null) {
                     sincronizacionPlanService.propagarCreacionAsignatura(plan, nueva);
                 }
@@ -256,14 +314,24 @@ public class ActividadCurricularCatalogoService {
             UUID prevPlanId = prev.getPlanEstudio().getId();
             if (!planIdsDeseados.contains(prevPlanId)) {
                 PlanEstudioFt001JpaEntity prevPlan = prev.getPlanEstudio();
-                if (sincronizacionPlanService != null) {
-                    sincronizacionPlanService.propagarEliminacionAsignatura(prevPlan, prev);
+                if (eliminarAsignaturaPlanService != null) {
+                    eliminarAsignaturaPlanService.eliminarAsignatura(prevPlanId, prev.getId());
+                    planesRecalcular.remove(prevPlanId);
+                } else {
+                    if (sincronizacionPlanService != null) {
+                        sincronizacionPlanService.propagarEliminacionAsignatura(prevPlan, prev);
+                    }
+                    asignaturaRepository.delete(prev);
+                    planesRecalcular.put(prevPlanId, prevPlan);
                 }
-                asignaturaRepository.delete(prev);
             }
         }
 
-        return toDto(cat, linksFinales, true);
+        for (PlanEstudioFt001JpaEntity plan : planesRecalcular.values()) {
+            recalcularHorasPlanMaestro(plan);
+        }
+
+        return toDetalleDto(cat, linksFinales);
     }
 
     public FichaEstandarActividadDto guardarFichaPorPlan(
@@ -315,10 +383,25 @@ public class ActividadCurricularCatalogoService {
         return a;
     }
 
+    private ActividadCurricularCatalogoDto toDetalleDto(
+            ActividadCurricularCatalogoJpaEntity cat,
+            List<ActividadCurricularPlanJpaEntity> links
+    ) {
+        Set<UUID> asigIds = links.stream()
+                .map(ActividadCurricularPlanJpaEntity::getId)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        Map<UUID, List<AmbitoPracticaJpaEntity>> ambitosByAsig = preloadAmbitosByActividadId(asigIds);
+        Map<UUID, List<EspacioFisicoActividadCurricularJpaEntity>> espaciosByAsig = preloadEspaciosByActividadId(asigIds);
+        return toDto(cat, links, true, ambitosByAsig, espaciosByAsig);
+    }
+
     private ActividadCurricularCatalogoDto toDto(
             ActividadCurricularCatalogoJpaEntity cat,
             List<ActividadCurricularPlanJpaEntity> links,
-            boolean incluirFicha
+            boolean incluirFicha,
+            Map<UUID, List<AmbitoPracticaJpaEntity>> ambitosByAsig,
+            Map<UUID, List<EspacioFisicoActividadCurricularJpaEntity>> espaciosByAsig
     ) {
         List<ActividadCurricularPlanJpaEntity> orderedLinks = links.stream()
                 .sorted(Comparator
@@ -361,7 +444,8 @@ public class ActividadCurricularCatalogoService {
             ));
         }
 
-        List<ActividadCurricularCatalogoDto.LaboratorioUsadoDto> laboratorios = buildLaboratoriosQueUsa(orderedLinks);
+        List<ActividadCurricularCatalogoDto.LaboratorioUsadoDto> laboratorios =
+                buildLaboratoriosQueUsa(orderedLinks, ambitosByAsig, espaciosByAsig);
 
         return new ActividadCurricularCatalogoDto(
                 cat.getId(),
@@ -376,8 +460,52 @@ public class ActividadCurricularCatalogoService {
         );
     }
 
+    private Map<UUID, List<AmbitoPracticaJpaEntity>> preloadAmbitosByActividadId(Collection<UUID> asigIds) {
+        if (asigIds == null || asigIds.isEmpty()) {
+            return Map.of();
+        }
+        List<AmbitoPracticaActividadMaestraJpaEntity> rows =
+                ambitoActividadRepository.findByActividadCurricularIdIn(asigIds);
+        if (rows == null || rows.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, List<AmbitoPracticaJpaEntity>> grouped = new HashMap<>();
+        for (AmbitoPracticaActividadMaestraJpaEntity row : rows) {
+            if (row == null || row.getActividadCurricular() == null || row.getActividadCurricular().getId() == null) {
+                continue;
+            }
+            AmbitoPracticaJpaEntity ambito = row.getAmbitoPractica();
+            if (ambito == null || ambito.getId() == null || !Boolean.TRUE.equals(ambito.getActivo())) {
+                continue;
+            }
+            grouped.computeIfAbsent(row.getActividadCurricular().getId(), k -> new ArrayList<>()).add(ambito);
+        }
+        return grouped;
+    }
+
+    private Map<UUID, List<EspacioFisicoActividadCurricularJpaEntity>> preloadEspaciosByActividadId(Collection<UUID> asigIds) {
+        if (espacioActividadRepository == null || asigIds == null || asigIds.isEmpty()) {
+            return Map.of();
+        }
+        List<EspacioFisicoActividadCurricularJpaEntity> rows =
+                espacioActividadRepository.findByActividadCurricularIdIn(asigIds);
+        if (rows == null || rows.isEmpty()) {
+            return Map.of();
+        }
+        Map<UUID, List<EspacioFisicoActividadCurricularJpaEntity>> grouped = new HashMap<>();
+        for (EspacioFisicoActividadCurricularJpaEntity row : rows) {
+            if (row == null || row.getActividadCurricular() == null || row.getActividadCurricular().getId() == null) {
+                continue;
+            }
+            grouped.computeIfAbsent(row.getActividadCurricular().getId(), k -> new ArrayList<>()).add(row);
+        }
+        return grouped;
+    }
+
     private List<ActividadCurricularCatalogoDto.LaboratorioUsadoDto> buildLaboratoriosQueUsa(
-            List<ActividadCurricularPlanJpaEntity> links
+            List<ActividadCurricularPlanJpaEntity> links,
+            Map<UUID, List<AmbitoPracticaJpaEntity>> ambitosByAsig,
+            Map<UUID, List<EspacioFisicoActividadCurricularJpaEntity>> espaciosByAsig
     ) {
         if (links == null || links.isEmpty()) {
             return List.of();
@@ -389,59 +517,51 @@ public class ActividadCurricularCatalogoService {
             if (asig == null || asig.getId() == null) {
                 continue;
             }
-            List<AmbitoPracticaJpaEntity> ambitos = ambitoActividadRepository
-                    .findAmbitosActivosByActividadCurricularId(asig.getId());
-            if (ambitos != null) {
-                for (AmbitoPracticaJpaEntity ambito : ambitos) {
-                    if (ambito == null || ambito.getId() == null || !Boolean.TRUE.equals(ambito.getActivo())) {
-                        continue;
-                    }
-                    String inmuebleNombre = ambito.getInmueble() != null
-                            ? ambito.getInmueble().getNombre()
-                            : ambito.getInmuebleNombreReferencia();
-                    ambitosDeduplicados.putIfAbsent(ambito.getId(),
-                            new ActividadCurricularCatalogoDto.LaboratorioUsadoDto(
-                                    ambito.getId(),
-                                    "AMBITO_PRACTICA",
-                                    ambito.getDenominacion(),
-                                    ambito.getTipoCategoria(),
-                                    ambito.getTipoAmbito(),
-                                    inmuebleNombre,
-                                    ambito.getCapacidadAlumnos(),
-                                    ambito.getDisponibilidadHoraria(),
-                                    true
-                            ));
+            List<AmbitoPracticaJpaEntity> ambitos = ambitosByAsig.getOrDefault(asig.getId(), List.of());
+            for (AmbitoPracticaJpaEntity ambito : ambitos) {
+                if (ambito == null || ambito.getId() == null || !Boolean.TRUE.equals(ambito.getActivo())) {
+                    continue;
                 }
+                String inmuebleNombre = ambito.getInmueble() != null
+                        ? ambito.getInmueble().getNombre()
+                        : ambito.getInmuebleNombreReferencia();
+                ambitosDeduplicados.putIfAbsent(ambito.getId(),
+                        new ActividadCurricularCatalogoDto.LaboratorioUsadoDto(
+                                ambito.getId(),
+                                "AMBITO_PRACTICA",
+                                ambito.getDenominacion(),
+                                ambito.getTipoCategoria(),
+                                ambito.getTipoAmbito(),
+                                inmuebleNombre,
+                                ambito.getCapacidadAlumnos(),
+                                ambito.getDisponibilidadHoraria(),
+                                true
+                        ));
             }
 
-            if (espacioActividadRepository != null) {
-                List<EspacioFisicoActividadCurricularJpaEntity> espLinks =
-                        espacioActividadRepository.findByActividadCurricularId(asig.getId());
-                if (espLinks != null) {
-                    for (EspacioFisicoActividadCurricularJpaEntity link : espLinks) {
-                        EspacioFisicoJpaEntity esp = link != null ? link.getEspacioFisico() : null;
-                        if (esp == null || esp.getId() == null || !Boolean.TRUE.equals(esp.getActivo())) {
-                            continue;
-                        }
-                        if (!esTipoLaboratorio(esp)) {
-                            continue;
-                        }
-                        String inmuebleNombre = esp.getInmueble() != null ? esp.getInmueble().getNombre() : null;
-                        String tipoDenom = esp.getTipoEspacio() != null ? esp.getTipoEspacio().getDenominacion() : null;
-                        espaciosDeduplicados.putIfAbsent(esp.getId(),
-                                new ActividadCurricularCatalogoDto.LaboratorioUsadoDto(
-                                        esp.getId(),
-                                        "ESPACIO_FISICO",
-                                        esp.getDenominacion(),
-                                        "ESPACIO_FISICO",
-                                        tipoDenom,
-                                        inmuebleNombre,
-                                        esp.getCapacidadEstudiantes(),
-                                        null,
-                                        true
-                                ));
-                    }
+            List<EspacioFisicoActividadCurricularJpaEntity> espLinks = espaciosByAsig.getOrDefault(asig.getId(), List.of());
+            for (EspacioFisicoActividadCurricularJpaEntity link : espLinks) {
+                EspacioFisicoJpaEntity esp = link != null ? link.getEspacioFisico() : null;
+                if (esp == null || esp.getId() == null || !Boolean.TRUE.equals(esp.getActivo())) {
+                    continue;
                 }
+                if (!esTipoLaboratorio(esp)) {
+                    continue;
+                }
+                String inmuebleNombre = esp.getInmueble() != null ? esp.getInmueble().getNombre() : null;
+                String tipoDenom = esp.getTipoEspacio() != null ? esp.getTipoEspacio().getDenominacion() : null;
+                espaciosDeduplicados.putIfAbsent(esp.getId(),
+                        new ActividadCurricularCatalogoDto.LaboratorioUsadoDto(
+                                esp.getId(),
+                                "ESPACIO_FISICO",
+                                esp.getDenominacion(),
+                                "ESPACIO_FISICO",
+                                tipoDenom,
+                                inmuebleNombre,
+                                esp.getCapacidadEstudiantes(),
+                                null,
+                                true
+                        ));
             }
         }
 
@@ -449,6 +569,39 @@ public class ActividadCurricularCatalogoService {
         result.addAll(ambitosDeduplicados.values());
         result.addAll(espaciosDeduplicados.values());
         return result;
+    }
+
+    private void recalcularHorasPlanMaestro(PlanEstudioFt001JpaEntity plan) {
+        if (plan == null || plan.getId() == null) {
+            return;
+        }
+        List<ActividadCurricularPlanJpaEntity> asignaturas =
+                asignaturaRepository.findByPlanEstudioIdOrderByNumeroOrdenAsc(plan.getId());
+        if (asignaturas == null) {
+            asignaturas = List.of();
+        }
+        int presenciales = 0;
+        int noPresenciales = 0;
+        int totales = 0;
+
+        for (ActividadCurricularPlanJpaEntity a : asignaturas) {
+            if (a.getEstadoDictado() != null && a.getEstadoDictado().esInactiva()) {
+                continue;
+            }
+            int pres = a.getHorasPresenciales() != null ? a.getHorasPresenciales() : 0;
+            int noPres = a.getHorasNoPresenciales() != null ? a.getHorasNoPresenciales() : 0;
+            int reloj = a.getHorasReloj() != null ? a.getHorasReloj() : 0;
+
+            presenciales += pres;
+            noPresenciales += noPres;
+            totales += (pres + noPres > 0 ? (pres + noPres) : reloj);
+        }
+
+        plan.setHorasPresenciales(presenciales);
+        plan.setHorasNoPresenciales(noPresenciales);
+        plan.setHorasTotales(totales);
+        plan.setActualizadoEn(Instant.now());
+        planRepository.save(plan);
     }
 
     private boolean esTipoLaboratorio(EspacioFisicoJpaEntity esp) {
