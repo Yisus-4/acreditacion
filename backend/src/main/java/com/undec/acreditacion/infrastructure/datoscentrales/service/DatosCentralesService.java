@@ -232,15 +232,21 @@ public class DatosCentralesService {
             throw new DomainValidationException("Solo se pueden editar planes maestros desde Gestión Académica");
         }
 
-        if (req.carreraId() != null && (plan.getCarrera() == null || !req.carreraId().equals(plan.getCarrera().getId()))) {
+        boolean carreraCambiada = req.carreraId() != null
+                && (plan.getCarrera() == null || !req.carreraId().equals(plan.getCarrera().getId()));
+        if (carreraCambiada) {
             CarreraJpaEntity carrera = carreraRepository.findById(req.carreraId())
                     .orElseThrow(() -> new ResourceNotFoundException("No se encontró la carrera ID: " + req.carreraId()));
             plan.setCarrera(carrera);
         }
 
-        if (req.estandarId() != null && estandarRepository != null) {
-            EstandarJpaEntity estandar = resolverEstandarParaPlan(plan.getCarrera(), req.estandarId(), false);
-            plan.setEstandar(estandar);
+        if (req.estandarId() != null) {
+            if (estandarRepository != null) {
+                EstandarJpaEntity estandar = resolverEstandarParaPlan(plan.getCarrera(), req.estandarId(), false);
+                plan.setEstandar(estandar);
+            }
+        } else if (carreraCambiada) {
+            plan.setEstandar(resolverEstandarParaPlan(plan.getCarrera(), null, false));
         }
 
         plan.setNombrePlan(req.nombrePlan().trim());

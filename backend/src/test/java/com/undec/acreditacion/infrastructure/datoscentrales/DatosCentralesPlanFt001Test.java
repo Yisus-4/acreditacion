@@ -329,4 +329,114 @@ class DatosCentralesPlanFt001Test {
                         .content(objectMapper.writeValueAsString(dtoInvalido)))
                 .andExpect(status().isUnprocessableEntity());
     }
+
+    @Test
+    @DisplayName("Al cambiar de carrera en edición con estandarId nulo debe re-resolver estándar vigente o limpiar el anterior")
+    void debeReasignarOLimpiarEstandarAlCambiarCarreraConEstandarIdNulo() {
+        UUID planId = UUID.randomUUID();
+        UUID carreraAId = UUID.randomUUID();
+        UUID carreraBId = UUID.randomUUID();
+        UUID carreraCId = UUID.randomUUID();
+
+        CarreraJpaEntity carreraA = new CarreraJpaEntity();
+        carreraA.setId(carreraAId);
+        carreraA.setNombre("Carrera A");
+
+        CarreraJpaEntity carreraB = new CarreraJpaEntity();
+        carreraB.setId(carreraBId);
+        carreraB.setNombre("Carrera B");
+
+        CarreraJpaEntity carreraC = new CarreraJpaEntity();
+        carreraC.setId(carreraCId);
+        carreraC.setNombre("Carrera C");
+
+        EstandarJpaEntity estandarA = new EstandarJpaEntity();
+        estandarA.setId(UUID.randomUUID());
+        estandarA.setCarrera(carreraA);
+        estandarA.setNombre("Estándar A");
+
+        EstandarJpaEntity estandarB = new EstandarJpaEntity();
+        estandarB.setId(UUID.randomUUID());
+        estandarB.setCarrera(carreraB);
+        estandarB.setNombre("Estándar B");
+        estandarB.setEstadoVigencia(EstadoVigenciaEstandar.VIGENTE);
+
+        PlanEstudioFt001JpaEntity plan = new PlanEstudioFt001JpaEntity();
+        plan.setId(planId);
+        plan.setCarrera(carreraA);
+        plan.setEstandar(estandarA);
+        plan.setNombrePlan("Plan Original");
+        plan.setEsMaestro(true);
+        plan.setEstadoVigencia(EstadoVigenciaPlan.VIGENTE);
+        plan.setCreadoEn(Instant.now());
+
+        when(planRepository.findById(planId)).thenReturn(Optional.of(plan));
+        when(carreraRepository.findById(carreraBId)).thenReturn(Optional.of(carreraB));
+        when(carreraRepository.findById(carreraCId)).thenReturn(Optional.of(carreraC));
+        when(estandarRepository.findByCarreraIdAndEstadoVigencia(carreraBId, EstadoVigenciaEstandar.VIGENTE))
+                .thenReturn(Optional.of(estandarB));
+        when(estandarRepository.findByCarreraIdAndEstadoVigencia(carreraCId, EstadoVigenciaEstandar.VIGENTE))
+                .thenReturn(Optional.empty());
+        when(planRepository.save(any(PlanEstudioFt001JpaEntity.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        CrearPlanEstudioMaestroRequest reqHaciaB = new CrearPlanEstudioMaestroRequest(
+                carreraBId, "Plan Movido a B", "Ord. B", 2026, 2026, 5,
+                null, null, 3500, null, "[]", null, null, null,
+                null, null, null, null, null,
+                3, null
+        );
+        PlanEstudioMaestroDto haciaB = service.actualizarPlanEstudioMaestro(planId, reqHaciaB);
+        assertEquals(carreraBId, haciaB.carreraId());
+        assertEquals(estandarB.getId(), haciaB.estandarId());
+        assertEquals("Estándar B", haciaB.estandarNombre());
+
+        CrearPlanEstudioMaestroRequest reqHaciaC = new CrearPlanEstudioMaestroRequest(
+                carreraCId, "Plan Movido a C", "Ord. C", 2026, 2026, 5,
+                null, null, 3500, null, "[]", null, null, null,
+                null, null, null, null, null,
+                3, null
+        );
+        PlanEstudioMaestroDto haciaC = service.actualizarPlanEstudioMaestro(planId, reqHaciaC);
+        assertEquals(carreraCId, haciaC.carreraId());
+        assertNull(haciaC.estandarId());
+        assertNull(plan.getEstandar());
+    }
+
+    @Test
+    @DisplayName("SincronizacionBidireccionalPlanService debe propagar duracionMeses y orientacionesJson a clones")
+    void debePropagarDuracionMesesYOrientacionesAClones() {
+        var syncService = new com.undec.acreditacion.infrastructure.autoevaluacion.service.SincronizacionBidireccionalPlanService(
+                planRepository, actividadRepository
+        );
+        UUID masterId = UUID.randomUUID();
+        String orientaciones = "[{\"denominacion\":\"IA\",\"resolucionAprobacion\":\"Ord. 99/26\",\"observaciones\":\"\"}]";
+
+        PlanEstudioFt001JpaEntity master = new PlanEstudioFt001JpaEntity();
+        master.setId(masterId);
+        master.setEsMaestro(true);
+        master.setNombrePlan("Plan Maestro");
+        master.setDuracionAnios(5);
+        master.setDuracionMeses(8);
+        master.setOrientacionesJson(orientaciones);
+        master.setEstadoVigencia(EstadoVigenciaPlan.VIGENTE);
+
+        PlanEstudioFt001JpaEntity clon = new PlanEstudioFt001JpaEntity();
+        clon.setId(UUID.randomUUID());
+        clon.setEsMaestro(false);
+        clon.setOrigenMaestroId(masterId);
+        clon.setDuracionAnios(4);
+        clon.setDuracionMeses(0);
+        clon.setOrientacionesJson("[]");
+
+        when(planRepository.findByOrigenMaestroIdAndActivoTrue(masterId)).thenReturn(List.of(clon));
+        when(planRepository.save(any(PlanEstudioFt001JpaEntity.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        syncService.propagarActualizacionPlan(master);
+
+        assertEquals(5, clon.getDuracionAnios());
+        assertEquals(8, clon.getDuracionMeses());
+        assertEquals(orientaciones, clon.getOrientacionesJson());
+        verify(planRepository).save(clon);
+    }
 }

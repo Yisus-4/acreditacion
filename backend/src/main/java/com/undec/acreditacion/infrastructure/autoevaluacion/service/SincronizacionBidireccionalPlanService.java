@@ -511,6 +511,8 @@ public class SincronizacionBidireccionalPlanService {
         target.setAnioAprobacion(source.getAnioAprobacion());
         target.setAnioInicio(source.getAnioInicio());
         target.setDuracionAnios(source.getDuracionAnios());
+        target.setDuracionMeses(source.getDuracionMeses());
+        target.setOrientacionesJson(source.getOrientacionesJson());
         target.setEstadoVigencia(source.getEstadoVigencia());
         target.setEstructuraSintetica(source.getEstructuraSintetica());
         target.setInstanciaFinalGraduacion(source.getInstanciaFinalGraduacion());

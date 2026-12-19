@@ -490,7 +490,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                   <button
                     type="submit"
                     class="btn-pri"
-                    [disabled]="guardandoPlan() || (!planEditando() && (!!avisoEstandarFaltante() || verificandoEstandar()))"
+                    [disabled]="guardandoPlan() || verificandoEstandar() || (!planEditando() && !!avisoEstandarFaltante())"
                   >
                     {{ guardandoPlan() ? 'Guardando...' : 'Guardar Plan' }}
                   </button>
@@ -1027,6 +1027,10 @@ export class AcademicaPlanesComponent implements OnInit {
     const seq = ++this.estandarReqSeq;
     this.estandaresVigentes.set([]);
     this.avisoEstandarFaltante.set(null);
+
+    if (autoseleccionar) {
+      this.planForm.controls.estandarId.setValue('');
+    }
 
     if (!cId) {
       this.verificandoEstandar.set(false);
