@@ -23,6 +23,8 @@ import {
   InstitucionResponse,
   InstitucionService,
 } from '../../../core/instituciones/institucion.service';
+import { ActualizacionDocenteService } from '../../../core/institucion/actualizacion-docente.service';
+import { ActualizacionDocenteComponent } from '../actualizacion-docente/actualizacion-docente.component';
 import { AcademicaCuerpoAcademicoComponent } from '../../academica/academica-cuerpo-academico/academica-cuerpo-academico.component';
 import {
   AcademicaDepartamentosParametrosComponent,
@@ -61,6 +63,7 @@ type SubItemDatos = 'DATOS_GENERALES' | 'SEDE_CENTRAL';
     RouterLink,
     AcademicaDepartamentosParametrosComponent,
     AcademicaCuerpoAcademicoComponent,
+    ActualizacionDocenteComponent,
     InfraestructuraComponent,
     AdminAmbitosPracticaComponent,
   ],
@@ -264,31 +267,17 @@ type SubItemDatos = 'DATOS_GENERALES' | 'SEDE_CENTRAL';
           } @else if (seccionActiva() === 'CUERPO_TRONCAL') {
             <app-academica-cuerpo-academico [embedded]="true" />
           } @else if (seccionActiva() === 'GT_009') {
-            <section class="inst-card inst-card--accent" aria-labelledby="gt009-title">
-              <div class="card-head">
-                <h2 id="gt009-title" class="card-title">
-                  {{ ref('Actualización y perfeccionamiento docente', 'GT-009') }}
-                </h2>
-              </div>
-              <p class="card-desc">
-                Espacio reservado para el registro institucional de programas, cursos y acciones de {{ ref('actualización y perfeccionamiento docente', 'GT-009') }}.
-              </p>
-              <p class="muted">
-                Este módulo se conectará con el padrón de actividades de capacitación en la siguiente integración de Ola 1.
-              </p>
-              <button
-                type="button"
-                class="btn-plum btn-plum--inline"
-                (click)="seleccionarDatos('DATOS_GENERALES')"
-              >
-                <span>VOLVER AL RESUMEN</span>
-                <span aria-hidden="true">→</span>
-              </button>
-            </section>
+            <app-actualizacion-docente [embedded]="true" />
           } @else if (esSeccionInfraestructura()) {
-            <app-infraestructura [embedded]="true" />
+            <app-infraestructura
+              [embedded]="true"
+              [forcedActividad]="forcedActividadInfra()"
+            />
           } @else if (esSeccionAmbitos()) {
-            <app-admin-ambitos-practica [embedded]="true" />
+            <app-admin-ambitos-practica
+              [embedded]="true"
+              [forcedSeccion]="forcedSeccionAmbitos()"
+            />
           } @else {
             <!-- 1. Datos de la Institución -->
             <section class="inst-card" aria-labelledby="sec1-title">
@@ -404,7 +393,7 @@ type SubItemDatos = 'DATOS_GENERALES' | 'SEDE_CENTRAL';
                     (click)="seleccionarSeccion('GT_009')"
                   >
                     <strong class="catalog-tile__title">Actualización y perfeccionamiento</strong>
-                    <span class="catalog-tile__desc">Capacitaciones docentes</span>
+                    <span class="catalog-tile__desc">{{ resumenCapacitaciones() }}</span>
                   </button>
 
                   <button
@@ -1010,6 +999,7 @@ export class PanelInstitucionComponent implements OnInit {
   private readonly institucionService = inject(InstitucionService);
   private readonly estructuraService = inject(EstructuraService);
   private readonly parametrosService = inject(DesignacionParametrosService);
+  private readonly actualizacionDocenteService = inject(ActualizacionDocenteService);
   private readonly destroyRef = inject(DestroyRef);
 
   readonly ref = etiquetaConRefPrg002;
@@ -1020,6 +1010,7 @@ export class PanelInstitucionComponent implements OnInit {
   readonly instituciones = signal<InstitucionResponse[]>([]);
   readonly sedes = signal<SedeLocalizacionResponse[]>([]);
   readonly catalogos = signal<CatalogosDocentes | null>(null);
+  readonly cantidadCapacitaciones = signal<number | null>(null);
 
   readonly tabParametroActivo = computed<TabParametro | null>(() => {
     switch (this.seccionActiva()) {
@@ -1058,6 +1049,36 @@ export class PanelInstitucionComponent implements OnInit {
       s === 'AMBITO_FT010' ||
       s === 'AMBITO_FT011'
     );
+  });
+
+  readonly forcedActividadInfra = computed<
+    'INFRAESTRUCTURA' | 'HIGIENE_SEGURIDAD' | 'EQUIPAMIENTO_BIBLIOTECA' | null
+  >(() => {
+    switch (this.seccionActiva()) {
+      case 'INFRA_GT002':
+        return 'EQUIPAMIENTO_BIBLIOTECA';
+      case 'INFRA_GT003':
+        return 'HIGIENE_SEGURIDAD';
+      case 'INFRA_RG005':
+        return 'INFRAESTRUCTURA';
+      default:
+        return null;
+    }
+  });
+
+  readonly forcedSeccionAmbitos = computed<
+    'TEORICO_PRACTICA' | 'UNIDADES_DEMOSTRATIVAS' | 'CAM' | null
+  >(() => {
+    switch (this.seccionActiva()) {
+      case 'AMBITO_FT008':
+        return 'TEORICO_PRACTICA';
+      case 'AMBITO_FT010':
+        return 'UNIDADES_DEMOSTRATIVAS';
+      case 'AMBITO_FT011':
+        return 'CAM';
+      default:
+        return null;
+    }
   });
 
   readonly enVistaEmbebida = computed(() => {
@@ -1102,6 +1123,12 @@ export class PanelInstitucionComponent implements OnInit {
     return `${n} ${n === 1 ? 'mecanismo vigente' : 'mecanismos vigentes'}`;
   });
 
+  readonly resumenCapacitaciones = computed(() => {
+    const n = this.cantidadCapacitaciones();
+    if (n === null || n === 0) return 'Capacitaciones docentes';
+    return `${n} ${n === 1 ? 'capacitación docente' : 'capacitaciones docentes'}`;
+  });
+
   readonly resumenPeriodoActual = computed(() => {
     const list = this.catalogos()?.periodos ?? [];
     const actual = list.find((p) => p.esActual) ?? list[0];
@@ -1127,7 +1154,7 @@ export class PanelInstitucionComponent implements OnInit {
   );
 
   readonly canAccessInfraestructura = computed(() =>
-    this.auth.hasAnyRole('AEA', 'INFRAESTRUCTURA', 'BEDELIA', 'HIGIENE_SEGURIDAD'),
+    this.auth.hasAnyRole('AEA', 'INFRAESTRUCTURA', 'BEDELIA', 'HIGIENE_SEGURIDAD', 'BIBLIOTECA'),
   );
 
   readonly canAccessAmbitos = computed(() => this.auth.hasRole('AEA'));
@@ -1141,13 +1168,19 @@ export class PanelInstitucionComponent implements OnInit {
       catalogos: this.canAccessCuerpoAcademico()
         ? this.parametrosService.obtenerCatalogos(false).pipe(catchError(() => of(null)))
         : of(null),
+      capacitaciones: this.canAccessCuerpoAcademico()
+        ? this.actualizacionDocenteService.listar().pipe(catchError(() => of([])))
+        : of([]),
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: ({ instituciones, sedes, catalogos }) => {
+        next: ({ instituciones, sedes, catalogos, capacitaciones }) => {
           this.instituciones.set(instituciones || []);
           this.sedes.set(sedes || []);
           this.catalogos.set(catalogos);
+          this.cantidadCapacitaciones.set(
+            (capacitaciones || []).filter((c) => c.activo !== false).length,
+          );
           this.cargando.set(false);
         },
         error: () => this.cargando.set(false),
