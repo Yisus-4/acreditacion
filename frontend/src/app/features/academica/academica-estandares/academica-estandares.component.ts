@@ -517,7 +517,12 @@ export class AcademicaEstandaresComponent implements OnInit {
     const idToCodigo = new Map<string, string>();
     let formasCargadas: FormaEvaluacion22Draft[] = (det.formasEvaluacion22 || []).map(
       (f: FormaEvaluacion22) => {
-        const codigoFinal = this.generarCodigoUnico(f.codigo || f.nombre || 'FORMA', codigosUsados);
+        const codigoExplicito = f.codigo?.trim();
+        const codigoFinal = this.generarCodigoUnico(
+          codigoExplicito || f.nombre || 'FORMA',
+          codigosUsados,
+          codigoExplicito ? 60 : 50
+        );
         if (f.id) idToCodigo.set(f.id, codigoFinal);
         const escalasDeForma =
           f.escalas && f.escalas.length > 0
@@ -605,7 +610,7 @@ export class AcademicaEstandaresComponent implements OnInit {
       mostrarPegado: false,
     }));
 
-    if (desarrolla && !agrupa && gruposCargados.length > 1) {
+    if (desarrolla && !agrupa && (gruposCargados.length === 0 || gruposCargados.length > 1)) {
       const itemsConsolidados = gruposCargados.flatMap((g) => g.items);
       this.draftGrupos22.set([
         {
@@ -614,7 +619,17 @@ export class AcademicaEstandaresComponent implements OnInit {
           titulo: 'Grupo único',
           descripcion: '',
           habilitado: true,
-          items: itemsConsolidados,
+          items:
+            itemsConsolidados.length > 0
+              ? itemsConsolidados
+              : [
+                  {
+                    localKey: this.nextKey('it22'),
+                    enunciado: '',
+                    formaEvaluacionId: null,
+                    formaEvaluacionCodigo: formaFallback,
+                  },
+                ],
           pegadoMasivo: '',
           mostrarPegado: false,
         },
@@ -1506,7 +1521,11 @@ export class AcademicaEstandaresComponent implements OnInit {
           'El Anexo 2.1 está organizado por áreas/bloques y requiere al menos un grupo CCB habilitado con título.';
       }
     }
-    if (!errores.ccb21 && this.draftGruposCcb21().some((g) => (g.horasMinimasCarrera ?? 0) < 0)) {
+    if (
+      ccbPorGrupos &&
+      !errores.ccb21 &&
+      this.draftGruposCcb21().some((g) => (g.horasMinimasCarrera ?? 0) < 0)
+    ) {
       errores.carga23 = 'Las horas mínimas por bloque CCB no pueden ser negativas.';
     }
 
@@ -1518,7 +1537,12 @@ export class AcademicaEstandaresComponent implements OnInit {
     const formasNormalizadas = this.draftFormas22()
       .filter((f) => f.nombre.trim().length > 0)
       .map((f, fIdx) => {
-        const codigoFinal = this.generarCodigoUnico(f.codigo || f.nombre, codigosFormasUsados);
+        const codigoExplicito = f.codigo?.trim();
+        const codigoFinal = this.generarCodigoUnico(
+          codigoExplicito || f.nombre,
+          codigosFormasUsados,
+          codigoExplicito ? 60 : 50
+        );
         mapOldToFinalCodigo.set(f.codigo, codigoFinal);
         const escalas = f.escalas
           .filter((e) => e.etiqueta.trim().length > 0)
@@ -1953,8 +1977,12 @@ export class AcademicaEstandaresComponent implements OnInit {
     return trimmed || 'ITEM';
   }
 
-  private generarCodigoUnico(baseRaw: string, usados: Set<string>): string {
-    const base = this.normalizarCodigo(baseRaw, 50);
+  private generarCodigoUnico(
+    baseRaw: string,
+    usados: Set<string>,
+    maxBaseLen = 50
+  ): string {
+    const base = this.normalizarCodigo(baseRaw, maxBaseLen);
     let candidate = base;
     let idx = 2;
     while (usados.has(candidate)) {
