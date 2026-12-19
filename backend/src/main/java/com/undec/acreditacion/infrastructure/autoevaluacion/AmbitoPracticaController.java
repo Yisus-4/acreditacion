@@ -4,6 +4,7 @@ import com.undec.acreditacion.application.output.UserRepository;
 import com.undec.acreditacion.domain.entities.User;
 import com.undec.acreditacion.domain.exceptions.DomainValidationException;
 import com.undec.acreditacion.domain.exceptions.ResourceNotFoundException;
+import com.undec.acreditacion.infrastructure.autoevaluacion.dto.AmbitoPracticaActividadDto;
 import com.undec.acreditacion.infrastructure.autoevaluacion.dto.AmbitoPracticaDto;
 import com.undec.acreditacion.infrastructure.autoevaluacion.dto.AutoevaluacionCarreraAmbitoDto;
 import com.undec.acreditacion.infrastructure.autoevaluacion.persistence.*;
@@ -52,6 +53,7 @@ public class AmbitoPracticaController {
     private final UserRepository userRepository;
     private final SpringDataAutoevaluacionAmbitoActividadRepository autoevaluacionAmbitoActividadRepository;
     private final SpringDataActividadCurricularPlanRepository actividadCurricularRepository;
+    private final SpringDataAmbitoPracticaActividadMaestraRepository ambitoActividadMaestraRepository;
 
     @Autowired(required = false)
     private com.undec.acreditacion.domain.ports.PlanTrabajoRepositoryPort planTrabajoRepository;
@@ -86,7 +88,6 @@ public class AmbitoPracticaController {
         );
     }
 
-    @Autowired
     public AmbitoPracticaController(
             SpringDataAmbitoPracticaRepository ambitoRepository,
             SpringDataAutoevaluacionCarreraAmbitoRepository autoevaluacionAmbitoRepository,
@@ -99,6 +100,35 @@ public class AmbitoPracticaController {
             SpringDataAutoevaluacionAmbitoActividadRepository autoevaluacionAmbitoActividadRepository,
             SpringDataActividadCurricularPlanRepository actividadCurricularRepository
     ) {
+        this(
+                ambitoRepository,
+                autoevaluacionAmbitoRepository,
+                inmuebleRepository,
+                convenioRepository,
+                validarPrecedenciaAmbitosService,
+                carreraRepository,
+                procesoRepository,
+                userRepository,
+                autoevaluacionAmbitoActividadRepository,
+                actividadCurricularRepository,
+                null
+        );
+    }
+
+    @Autowired
+    public AmbitoPracticaController(
+            SpringDataAmbitoPracticaRepository ambitoRepository,
+            SpringDataAutoevaluacionCarreraAmbitoRepository autoevaluacionAmbitoRepository,
+            SpringDataInmuebleRepository inmuebleRepository,
+            SpringDataConvenioInstitucionalRepository convenioRepository,
+            ValidarPrecedenciaAmbitosService validarPrecedenciaAmbitosService,
+            SpringDataCarreraRepository carreraRepository,
+            SpringDataProcesoAcreditacionRepository procesoRepository,
+            UserRepository userRepository,
+            SpringDataAutoevaluacionAmbitoActividadRepository autoevaluacionAmbitoActividadRepository,
+            SpringDataActividadCurricularPlanRepository actividadCurricularRepository,
+            SpringDataAmbitoPracticaActividadMaestraRepository ambitoActividadMaestraRepository
+    ) {
         this.ambitoRepository = ambitoRepository;
         this.autoevaluacionAmbitoRepository = autoevaluacionAmbitoRepository;
         this.inmuebleRepository = inmuebleRepository;
@@ -109,6 +139,7 @@ public class AmbitoPracticaController {
         this.userRepository = userRepository;
         this.autoevaluacionAmbitoActividadRepository = autoevaluacionAmbitoActividadRepository;
         this.actividadCurricularRepository = actividadCurricularRepository;
+        this.ambitoActividadMaestraRepository = ambitoActividadMaestraRepository;
     }
 
     @GetMapping
@@ -230,6 +261,149 @@ public class AmbitoPracticaController {
                 "Ámbito de práctica dado de baja: " + entity.getDenominacion(),
                 entity.getTipoCategoria(), "INACTIVO");
         return ResponseEntity.noContent().build();
+    }
+
+    // =========================================================================
+    // Vínculo maestro Ámbito de Práctica <-> Actividades Curriculares
+    // =========================================================================
+
+    public record ActualizarActividadesMaestrasRequest(List<UUID> actividadCurricularIds) {}
+
+    @GetMapping("/{ambitoId}/actividades-maestras")
+    @Transactional(readOnly = true)
+    public ResponseEntity<List<AmbitoPracticaActividadDto>> listarActividadesMaestras(@PathVariable UUID ambitoId) {
+        if (!ambitoRepository.existsById(ambitoId)) {
+            throw new ResourceNotFoundException("No se encontró el ámbito con ID: " + ambitoId);
+        }
+        if (ambitoActividadMaestraRepository == null) {
+            return ResponseEntity.ok(List.of());
+        }
+        List<AmbitoPracticaActividadDto> dtos = ambitoActividadMaestraRepository.findByAmbitoPracticaId(ambitoId)
+                .stream()
+                .map(this::toAmbitoActividadDto)
+                .toList();
+        return ResponseEntity.ok(dtos);
+    }
+
+    @PutMapping("/{ambitoId}/actividades-maestras")
+    @PreAuthorize("hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_CARRERA', 'DIRECTOR_ESCUELA', 'COMISION_AUTOEVALUACION')")
+    public ResponseEntity<List<AmbitoPracticaActividadDto>> actualizarActividadesMaestras(
+            @PathVariable UUID ambitoId,
+            @RequestBody(required = false) ActualizarActividadesMaestrasRequest request
+    ) {
+        AmbitoPracticaJpaEntity ambito = ambitoRepository.findById(ambitoId)
+                .orElseThrow(() -> new ResourceNotFoundException("No se encontró el ámbito con ID: " + ambitoId));
+        validarPermisoGestionAmbito(Boolean.TRUE.equals(ambito.getEsMaestro()), ambito.getProcesoId());
+
+        if (ambitoActividadMaestraRepository == null || actividadCurricularRepository == null) {
+            return ResponseEntity.ok(List.of());
+        }
+
+        Set<UUID> requestedIds = new LinkedHashSet<>();
+        if (request != null && request.actividadCurricularIds() != null) {
+            for (UUID actId : request.actividadCurricularIds()) {
+                if (actId != null) {
+                    requestedIds.add(actId);
+                }
+            }
+        }
+
+        Map<UUID, ActividadCurricularPlanJpaEntity> actividadesValidas = new LinkedHashMap<>();
+        if (!requestedIds.isEmpty()) {
+            List<ActividadCurricularPlanJpaEntity> encontradas = actividadCurricularRepository.findAllById(requestedIds);
+            Map<UUID, ActividadCurricularPlanJpaEntity> porId = new HashMap<>();
+            if (encontradas != null) {
+                for (ActividadCurricularPlanJpaEntity act : encontradas) {
+                    porId.put(act.getId(), act);
+                }
+            }
+            for (UUID id : requestedIds) {
+                ActividadCurricularPlanJpaEntity act = porId.get(id);
+                if (act != null) {
+                    if (Boolean.TRUE.equals(ambito.getEsMaestro())) {
+                        PlanEstudioFt001JpaEntity plan = act.getPlanEstudio();
+                        if (plan != null && !Boolean.TRUE.equals(plan.getEsMaestro())) {
+                            throw new DomainValidationException(
+                                    "Solo se pueden vincular actividades curriculares de planes maestros a un ámbito maestro.");
+                        }
+                    }
+                    actividadesValidas.put(id, act);
+                }
+            }
+        }
+
+        List<AmbitoPracticaActividadMaestraJpaEntity> existentes =
+                ambitoActividadMaestraRepository.findByAmbitoPracticaId(ambitoId);
+        if (existentes == null) {
+            existentes = List.of();
+        }
+
+        List<AmbitoPracticaActividadMaestraJpaEntity> paraEliminar = new ArrayList<>();
+        List<AmbitoPracticaActividadMaestraJpaEntity> conservadas = new ArrayList<>();
+        Set<UUID> existentesIds = new HashSet<>();
+
+        for (AmbitoPracticaActividadMaestraJpaEntity ex : existentes) {
+            UUID actId = ex.getActividadCurricular() != null ? ex.getActividadCurricular().getId() : null;
+            if (actId != null && actividadesValidas.containsKey(actId)) {
+                conservadas.add(ex);
+                existentesIds.add(actId);
+            } else {
+                paraEliminar.add(ex);
+            }
+        }
+
+        if (!paraEliminar.isEmpty()) {
+            ambitoActividadMaestraRepository.deleteAll(paraEliminar);
+            ambitoActividadMaestraRepository.flush();
+        }
+
+        List<AmbitoPracticaActividadMaestraJpaEntity> nuevas = new ArrayList<>();
+        for (Map.Entry<UUID, ActividadCurricularPlanJpaEntity> entry : actividadesValidas.entrySet()) {
+            if (!existentesIds.contains(entry.getKey())) {
+                nuevas.add(new AmbitoPracticaActividadMaestraJpaEntity(null, ambito, entry.getValue(), null));
+            }
+        }
+        if (!nuevas.isEmpty()) {
+            List<AmbitoPracticaActividadMaestraJpaEntity> guardadas = ambitoActividadMaestraRepository.saveAll(nuevas);
+            conservadas.addAll(guardadas != null && !guardadas.isEmpty() ? guardadas : nuevas);
+        }
+
+        return ResponseEntity.ok(conservadas.stream().map(this::toAmbitoActividadDto).toList());
+    }
+
+    @GetMapping("/por-actividad/{actividadCurricularId}")
+    @Transactional(readOnly = true)
+    public ResponseEntity<List<AmbitoPracticaDto>> listarAmbitosPorActividad(
+            @PathVariable UUID actividadCurricularId
+    ) {
+        if (ambitoActividadMaestraRepository == null) {
+            return ResponseEntity.ok(List.of());
+        }
+        List<AmbitoPracticaJpaEntity> ambitos =
+                ambitoActividadMaestraRepository.findAmbitosActivosByActividadCurricularId(actividadCurricularId);
+        List<AmbitoPracticaDto> dtos = (ambitos == null ? List.<AmbitoPracticaJpaEntity>of() : ambitos).stream()
+                .filter(a -> a != null && Boolean.TRUE.equals(a.getActivo()))
+                .map(this::toDto)
+                .toList();
+        return ResponseEntity.ok(dtos);
+    }
+
+    private AmbitoPracticaActividadDto toAmbitoActividadDto(AmbitoPracticaActividadMaestraJpaEntity m) {
+        ActividadCurricularPlanJpaEntity act = m.getActividadCurricular();
+        PlanEstudioFt001JpaEntity plan = act != null ? act.getPlanEstudio() : null;
+        String carreraNombre = plan != null && plan.getCarrera() != null ? plan.getCarrera().getNombre() : null;
+        return new AmbitoPracticaActividadDto(
+                m.getId(),
+                m.getAmbitoPractica() != null ? m.getAmbitoPractica().getId() : null,
+                act != null ? act.getId() : null,
+                act != null ? act.getCodigo() : null,
+                act != null ? act.getNombre() : null,
+                plan != null ? plan.getId() : null,
+                plan != null ? plan.getNombrePlan() : null,
+                carreraNombre,
+                m.getObservaciones(),
+                m.getCreadoEn()
+        );
     }
 
     // =========================================================================
