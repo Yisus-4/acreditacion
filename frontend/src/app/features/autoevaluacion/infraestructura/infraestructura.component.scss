@@ -295,3 +295,176 @@
   }
 }
 
+.gt002-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  align-items: center;
+
+  input[type='search'] {
+    flex: 1 1 260px;
+    padding: 8px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 13.5px;
+  }
+
+  select {
+    padding: 8px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 13.5px;
+    background: #fff;
+  }
+}
+
+.gt002-tabla {
+  min-width: 860px;
+}
+
+.gt002-subcell {
+  font-size: 12px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+.gt002-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #f3e8ee;
+  color: #6b2442;
+}
+
+.gt002-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.gt002-acciones {
+  display: flex;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.gt002-btn-pri {
+  background: #6b2442;
+  color: #fff;
+  border: none;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+.gt002-btn-danger {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gt002-dialog {
+  border: none;
+  border-radius: 10px;
+  padding: 0;
+  width: min(680px, 92vw);
+  max-height: 90vh;
+  box-shadow: 0 20px 35px rgba(0, 0, 0, 0.25);
+
+  &:modal {
+    overscroll-behavior: contain;
+  }
+
+  &::backdrop {
+    background: rgba(17, 24, 39, 0.5);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+}
+
+.gt002-dialog-inner {
+  padding: 20px;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.gt002-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+
+  h3 {
+    margin: 0;
+    font-size: 18px;
+    color: #1f2937;
+  }
+}
+
+.gt002-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 10px;
+
+  input,
+  select,
+  textarea {
+    padding: 8px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-weight: 400;
+    font-size: 13.5px;
+    font-family: inherit;
+  }
+
+  input:user-invalid,
+  select:user-invalid,
+  textarea:user-invalid {
+    border-color: #dc2626;
+    background: #fef2f2;
+  }
+}
+
+.gt002-grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.gt002-grid3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.gt002-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+

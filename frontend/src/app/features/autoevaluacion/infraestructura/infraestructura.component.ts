@@ -4,13 +4,15 @@ import {
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   input,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterModule } from '@angular/router';
 import { catchError, finalize, forkJoin, of } from 'rxjs';
 
@@ -50,11 +52,19 @@ import {
   AsignarActividadEspacioRequest,
   EspacioFisicoActividadCurricularDto,
 } from '../../../core/autoevaluacion/autoevaluacion.models';
+import {
+  EquipamientoBibliotecaGt002,
+  EquipamientoBibliotecaService,
+  ESTADOS_OPERATIVOS_GT002,
+  TipoRecursoGt002,
+  TIPOS_RECURSO_GT002,
+} from '../../../core/autoevaluacion/equipamiento-biblioteca.service';
 
 @Component({
   selector: 'app-infraestructura',
   standalone: true,
   imports: [
+    FormsModule,
     ReactiveFormsModule,
     RouterModule,
     SubnavAutoevaluacionComponent,
@@ -67,6 +77,7 @@ import {
 export class InfraestructuraComponent implements OnInit {
   private readonly auth = inject(Auth);
   private readonly autoevalService = inject(AutoevaluacionService);
+  private readonly equipamientoService = inject(EquipamientoBibliotecaService);
   private readonly estructuraService = inject(EstructuraService);
   private readonly geografiaService = inject(GeografiaService);
   private readonly planEstudioService = inject(PlanEstudioService);
@@ -91,6 +102,7 @@ export class InfraestructuraComponent implements OnInit {
   readonly inmuebleEditandoId = signal<string | null>(null);
 
   readonly actividadSeleccionada = signal<'INFRAESTRUCTURA' | 'HIGIENE_SEGURIDAD' | 'EQUIPAMIENTO_BIBLIOTECA' | null>(null);
+  readonly forcedActividad = input<'INFRAESTRUCTURA' | 'HIGIENE_SEGURIDAD' | 'EQUIPAMIENTO_BIBLIOTECA' | null>(null);
   readonly filtroActividadesTexto = signal<string>('');
   readonly modoVista = signal<'MAESTRO' | 'PROCESO'>('MAESTRO');
   readonly embedded = input<boolean>(false);
@@ -112,8 +124,59 @@ export class InfraestructuraComponent implements OnInit {
   readonly puedeEditarInfraestructura = computed(() => this.esAdmin() || this.auth.hasAnyRole('INFRAESTRUCTURA'));
   readonly puedeEditarBedelia = computed(() => this.esAdmin() || this.auth.hasAnyRole('BEDELIA'));
   readonly puedeModificarHigieneSeguridad = computed(() => this.esAdmin() || this.auth.hasAnyRole('HIGIENE_SEGURIDAD'));
+  readonly puedeGestionarEquipamiento = computed(() =>
+    this.esAdmin() || this.auth.hasAnyRole('INFRAESTRUCTURA', 'BIBLIOTECA', 'BEDELIA')
+  );
   readonly puedeGestionarAlgunoEnInmueble = computed(() => this.puedeEditarInfraestructura() || this.puedeEditarBedelia());
   readonly puedeGestionarInfraestructura = computed(() => this.puedeEditarInfraestructura());
+
+  // GT-002: Equipamiento didáctico y centros de documentación
+  private readonly equipamientoDialog = viewChild<ElementRef<HTMLDialogElement>>('equipamientoDialog');
+  readonly tiposRecursoGt002 = TIPOS_RECURSO_GT002;
+  readonly estadosOperativosGt002 = ESTADOS_OPERATIVOS_GT002;
+  readonly equipamientoItems = signal<EquipamientoBibliotecaGt002[]>([]);
+  readonly equipamientoLoading = signal<boolean>(false);
+  readonly equipamientoSaving = signal<boolean>(false);
+  readonly equipamientoFiltroTipo = signal<string>('');
+  readonly equipamientoFiltroTexto = signal<string>('');
+  readonly equipamientoEditId = signal<string | null>(null);
+  readonly equipamientoFormError = signal<string | null>(null);
+
+  readonly espaciosDisponiblesGt002 = computed(() => {
+    const out: Array<{ id: string; label: string }> = [];
+    const seen = new Set<string>();
+    const agregar = (e: EspacioFisico, prefijo: string) => {
+      if (e.id && !seen.has(e.id)) {
+        seen.add(e.id);
+        out.push({ id: e.id, label: prefijo ? `${prefijo} — ${e.denominacion}` : e.denominacion });
+      }
+      if (e.subespacios) {
+        for (const sub of e.subespacios) {
+          agregar(sub, prefijo ? `${prefijo} / ${e.denominacion}` : e.denominacion);
+        }
+      }
+    };
+    for (const inm of this.inmuebles()) {
+      for (const e of inm.espacios || []) {
+        agregar(e, inm.nombre);
+      }
+    }
+    return out;
+  });
+
+  readonly equipamientoForm = this.fb.group({
+    denominacion: ['', [Validators.required, Validators.maxLength(255)]],
+    tipoRecurso: ['EQUIPAMIENTO_DIDACTICO' as TipoRecursoGt002, Validators.required],
+    sedeId: [''],
+    espacioFisicoId: [''],
+    cantidad: [null as number | null, Validators.min(0)],
+    volumenesTitulos: [null as number | null, Validators.min(0)],
+    descripcion: [''],
+    disponibilidadHoraria: ['', Validators.maxLength(150)],
+    estadoOperativo: ['OPERATIVO'],
+    responsableArea: ['', Validators.maxLength(150)],
+    observaciones: [''],
+  });
 
   readonly esRolHigiene = computed(() => {
     return this.auth.hasRole('HIGIENE_SEGURIDAD');
@@ -312,18 +375,14 @@ export class InfraestructuraComponent implements OnInit {
         id: 'EQUIPAMIENTO_BIBLIOTECA' as const,
         nombre: 'Gestionar información sobre equipamiento didáctico y centros de documentación',
         responsable: 'Biblioteca Central / Informática',
-        instrumento: 'Formulario CONEAU / Inventario Bibliotecario',
-        estado: 'Pendiente',
+        instrumento: 'GT-002: Equipamiento y Centros de Documentación',
+        estado: this.equipamientoItems().length > 0 ? `${this.equipamientoItems().length} registro/s` : 'Pendiente',
         completada: false,
       },
     ];
 
-    const visibles = this.esRutaMaestra()
-      ? actividades.filter((a) => a.id !== 'EQUIPAMIENTO_BIBLIOTECA')
-      : actividades;
-
-    if (!query) return visibles;
-    return visibles.filter(
+    if (!query) return actividades;
+    return actividades.filter(
       (a) =>
         a.nombre.toLowerCase().includes(query) ||
         a.responsable.toLowerCase().includes(query) ||
@@ -345,6 +404,21 @@ export class InfraestructuraComponent implements OnInit {
       const ctxProcesoId = this.contextService.procesoIdActivo() || '';
       const clave = `${convId}|${carId}|${ctxProcesoId}`;
 
+      const forced = this.forcedActividad();
+      if (forced && this.actividadSeleccionada() !== forced) {
+        this.actividadSeleccionada.set(forced);
+        this.errorMessage.set(null);
+        this.successMessage.set(null);
+        if (forced === 'HIGIENE_SEGURIDAD') {
+          this.cargarGuiaHigiene();
+        } else if (forced === 'EQUIPAMIENTO_BIBLIOTECA') {
+          this.cargarEquipamiento();
+          this.cargarInmuebles();
+        } else {
+          this.cargarInmuebles();
+        }
+      }
+
       if (clave !== this.ultimoContextoClave) {
         const cambioCarreraOConvocatoria = this.ultimoContextoClave !== '';
         this.ultimoContextoClave = clave;
@@ -363,6 +437,9 @@ export class InfraestructuraComponent implements OnInit {
 
         if (this.actividadSeleccionada() === 'HIGIENE_SEGURIDAD') {
           this.cargarGuiaHigiene();
+        } else if (this.actividadSeleccionada() === 'EQUIPAMIENTO_BIBLIOTECA') {
+          this.cargarEquipamiento();
+          this.cargarInmuebles();
         } else {
           this.cargarInmuebles();
         }
@@ -395,11 +472,14 @@ export class InfraestructuraComponent implements OnInit {
           this.procesoId.set(validProcId || null);
           this.modoVista.set('PROCESO');
         }
+        const forced = this.forcedActividad();
         const act = params.get('actividad');
-        if (
+        if (forced) {
+          this.actividadSeleccionada.set(forced);
+        } else if (
           act === 'INFRAESTRUCTURA' ||
           act === 'HIGIENE_SEGURIDAD' ||
-          (!this.esRutaMaestra() && act === 'EQUIPAMIENTO_BIBLIOTECA')
+          act === 'EQUIPAMIENTO_BIBLIOTECA'
         ) {
           this.actividadSeleccionada.set(act);
         }
@@ -421,6 +501,9 @@ export class InfraestructuraComponent implements OnInit {
   cargarDatosIniciales(): void {
     if (this.actividadSeleccionada() === 'HIGIENE_SEGURIDAD') {
       this.cargarGuiaHigiene();
+    } else if (this.actividadSeleccionada() === 'EQUIPAMIENTO_BIBLIOTECA') {
+      this.cargarEquipamiento();
+      this.cargarInmuebles();
     } else {
       this.cargarInmuebles();
     }
@@ -587,6 +670,9 @@ export class InfraestructuraComponent implements OnInit {
     this.successMessage.set(null);
     if (actividad === 'HIGIENE_SEGURIDAD') {
       this.cargarGuiaHigiene();
+    } else if (actividad === 'EQUIPAMIENTO_BIBLIOTECA') {
+      this.cargarEquipamiento();
+      this.cargarInmuebles();
     } else if (actividad === 'INFRAESTRUCTURA') {
       this.cargarInmuebles();
     }
@@ -1613,6 +1699,168 @@ export class InfraestructuraComponent implements OnInit {
         },
         error: (err) => {
           this.notif.mostrar(this.errorMessage, 'Error al eliminar inmueble: ' + (err.error?.message || err.message), 6000);
+        },
+      });
+  }
+
+  // ---------------------------------------------------------------------------
+  // GT-002: Equipamiento didáctico y centros de documentación
+  // ---------------------------------------------------------------------------
+
+  etiquetaTipoRecursoGt002(tipo: string): string {
+    return this.tiposRecursoGt002.find((t) => t.value === tipo)?.label ?? tipo;
+  }
+
+  etiquetaEstadoGt002(estado?: string | null): string {
+    if (!estado) return 'Operativo';
+    return this.estadosOperativosGt002.find((e) => e.value === estado)?.label ?? estado;
+  }
+
+  cargarEquipamiento(): void {
+    this.equipamientoLoading.set(true);
+    const pId = this.esRutaMaestra() ? null : (this.contextService.procesoIdActivo() || this.procesoId());
+    this.equipamientoService
+      .listar({
+        tipo: this.equipamientoFiltroTipo() || null,
+        procesoId: pId || null,
+        q: this.equipamientoFiltroTexto() || null,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (items) => {
+          this.equipamientoItems.set(items);
+          this.equipamientoLoading.set(false);
+        },
+        error: (err) => {
+          this.equipamientoLoading.set(false);
+          this.notif.mostrar(
+            this.errorMessage,
+            'Error al cargar equipamiento y biblioteca (GT-002): ' + (err.error?.error || err.message),
+            6000
+          );
+        },
+      });
+  }
+
+  onEquipamientoFiltroTipoChange(value: string): void {
+    this.equipamientoFiltroTipo.set(value);
+    this.cargarEquipamiento();
+  }
+
+  limpiarFiltrosEquipamiento(): void {
+    this.equipamientoFiltroTipo.set('');
+    this.equipamientoFiltroTexto.set('');
+    this.cargarEquipamiento();
+  }
+
+  abrirModalEquipamiento(item?: EquipamientoBibliotecaGt002): void {
+    this.equipamientoFormError.set(null);
+    this.equipamientoEditId.set(item?.id ?? null);
+    this.equipamientoForm.reset({
+      denominacion: item?.denominacion ?? '',
+      tipoRecurso: item?.tipoRecurso ?? 'EQUIPAMIENTO_DIDACTICO',
+      sedeId: item?.sedeId ?? '',
+      espacioFisicoId: item?.espacioFisicoId ?? '',
+      cantidad: item?.cantidad ?? null,
+      volumenesTitulos: item?.volumenesTitulos ?? null,
+      descripcion: item?.descripcion ?? '',
+      disponibilidadHoraria: item?.disponibilidadHoraria ?? '',
+      estadoOperativo: item?.estadoOperativo ?? 'OPERATIVO',
+      responsableArea: item?.responsableArea ?? '',
+      observaciones: item?.observaciones ?? '',
+    });
+    const dialog = this.equipamientoDialog()?.nativeElement;
+    if (dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  }
+
+  cerrarModalEquipamiento(): void {
+    const dialog = this.equipamientoDialog()?.nativeElement;
+    if (dialog && dialog.open) {
+      dialog.close();
+    }
+    this.equipamientoEditId.set(null);
+    this.equipamientoFormError.set(null);
+  }
+
+  onEquipamientoBackdropClick(event: MouseEvent): void {
+    const dialog = this.equipamientoDialog()?.nativeElement;
+    if (dialog && event.target === dialog) {
+      this.cerrarModalEquipamiento();
+    }
+  }
+
+  guardarEquipamiento(): void {
+    if (this.equipamientoForm.invalid) {
+      this.equipamientoForm.markAllAsTouched();
+      return;
+    }
+    const v = this.equipamientoForm.getRawValue();
+    const esMaestro = this.esRutaMaestra();
+    const pId = esMaestro ? null : (this.contextService.procesoIdActivo() || this.procesoId());
+    const dto: EquipamientoBibliotecaGt002 = {
+      denominacion: (v.denominacion ?? '').trim(),
+      tipoRecurso: (v.tipoRecurso ?? 'EQUIPAMIENTO_DIDACTICO') as TipoRecursoGt002,
+      sedeId: v.sedeId || null,
+      espacioFisicoId: v.espacioFisicoId || null,
+      cantidad: v.cantidad !== null && v.cantidad !== undefined ? Number(v.cantidad) : null,
+      volumenesTitulos:
+        v.volumenesTitulos !== null && v.volumenesTitulos !== undefined ? Number(v.volumenesTitulos) : null,
+      descripcion: v.descripcion || null,
+      disponibilidadHoraria: v.disponibilidadHoraria || null,
+      estadoOperativo: v.estadoOperativo || 'OPERATIVO',
+      responsableArea: v.responsableArea || null,
+      observaciones: v.observaciones || null,
+      esMaestro,
+      procesoId: pId || null,
+      activo: true,
+    };
+
+    this.equipamientoSaving.set(true);
+    this.equipamientoFormError.set(null);
+    const editId = this.equipamientoEditId();
+    const obs = editId
+      ? this.equipamientoService.actualizar(editId, dto)
+      : this.equipamientoService.crear(dto);
+
+    obs.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.equipamientoSaving.set(false);
+        this.cerrarModalEquipamiento();
+        this.notif.mostrar(
+          this.successMessage,
+          editId ? 'Registro GT-002 actualizado.' : 'Registro GT-002 creado.',
+          5000
+        );
+        this.cargarEquipamiento();
+      },
+      error: (err) => {
+        this.equipamientoSaving.set(false);
+        this.equipamientoFormError.set(
+          err.error?.error || err.error?.message || 'Error al guardar el recurso GT-002.'
+        );
+      },
+    });
+  }
+
+  eliminarEquipamiento(item: EquipamientoBibliotecaGt002): void {
+    if (!item.id) return;
+    if (!window.confirm(`¿Dar de baja el recurso "${item.denominacion}"?`)) return;
+    this.equipamientoService
+      .eliminar(item.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.notif.mostrar(this.successMessage, `Recurso "${item.denominacion}" dado de baja.`, 5000);
+          this.cargarEquipamiento();
+        },
+        error: (err) => {
+          this.notif.mostrar(
+            this.errorMessage,
+            'Error al dar de baja el recurso: ' + (err.error?.error || err.message),
+            6000
+          );
         },
       });
   }

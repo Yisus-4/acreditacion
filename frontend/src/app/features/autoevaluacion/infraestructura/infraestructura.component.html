@@ -1,9 +1,9 @@
 <div class="vista-gestion-layout" [class.vista-gestion-layout--embedded]="embedded()">
   <!-- Barra de Navegación y Retorno (Atrás) - En la cabecera superior -->
-  @if (!embedded() || actividadSeleccionada()) {
+  @if (!embedded() || (actividadSeleccionada() && !forcedActividad())) {
     <div class="nav-volver-bar" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; flex-wrap: wrap; gap: 8px;">
       <div style="display: flex; align-items: center; gap: 8px;">
-        @if (actividadSeleccionada()) {
+        @if (actividadSeleccionada() && !forcedActividad()) {
           <button
             type="button"
             class="btn-volver-atras"
@@ -741,23 +741,226 @@
     }
 
   } @else if (actividadSeleccionada() === 'EQUIPAMIENTO_BIBLIOTECA') {
-    <div style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px;">
-      <div style="font-weight: 700; color: #92400e; font-size: 14px; margin-bottom: 4px;">
-        Requisito Previo PRG-002 (Secuenciamiento de Actividades)
+    @if (!esRutaMaestra()) {
+      <div style="background: #fffbeb; border: 1px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 8px; padding: 14px 18px; margin-bottom: 20px;">
+        <div style="font-weight: 700; color: #92400e; font-size: 14px; margin-bottom: 4px;">
+          Requisito Previo PRG-002 (Secuenciamiento de Actividades)
+        </div>
+        <p style="margin: 0; font-size: 13.5px; color: #78350f; line-height: 1.4;">
+          Para realizar la carga del acervo bibliográfico físico y virtual (RG-014 / Actividad 4.4), se requiere como insumo prioritario que los <strong>programas analíticos de las asignaturas (Actividad 8.4)</strong> se encuentren aprobados y completados para constatar los títulos requeridos y la cantidad de ejemplares disponibles en sala o en biblioteca digital.
+        </p>
       </div>
-      <p style="margin: 0; font-size: 13.5px; color: #78350f; line-height: 1.4;">
-        Para realizar la carga del acervo bibliográfico físico y virtual (RG-014 / Actividad 4.4), se requiere como insumo prioritario que los <strong>programas analíticos de las asignaturas (Actividad 8.4)</strong> se encuentren aprobados y completados para constatar los títulos requeridos y la cantidad de ejemplares disponibles en sala o en biblioteca digital.
-      </p>
+    } @else {
+      <div class="banner-procedimiento" style="margin-bottom: 16px;">
+        <strong>GT-002: Equipamiento didáctico y centros de documentación (Padrón Maestro)</strong>
+        <span class="subtexto-banner">
+          Inventario institucional de equipamiento didáctico, centros de documentación, recursos informáticos y bases de datos bibliográficas disponibles para las carreras.
+        </span>
+      </div>
+    }
+
+    <div class="gt002-toolbar">
+      <input
+        type="search"
+        aria-label="Buscar recurso GT-002"
+        placeholder="Buscar por denominación, descripción o responsable..."
+        [ngModel]="equipamientoFiltroTexto()"
+        (ngModelChange)="equipamientoFiltroTexto.set($event)"
+        (keyup.enter)="cargarEquipamiento()"
+      />
+      <select
+        aria-label="Filtrar por tipo de recurso"
+        [ngModel]="equipamientoFiltroTipo()"
+        (ngModelChange)="onEquipamientoFiltroTipoChange($event)"
+      >
+        <option value="">Todos los tipos</option>
+        @for (t of tiposRecursoGt002; track t.value) {
+          <option [value]="t.value">{{ t.label }}</option>
+        }
+      </select>
+      <button type="button" class="btn-cancelar-figma" (click)="cargarEquipamiento()">Filtrar</button>
+      <button type="button" class="btn-cancelar-figma" (click)="limpiarFiltrosEquipamiento()">Limpiar</button>
+      @if (puedeGestionarEquipamiento()) {
+        <button type="button" class="gt002-btn-pri" (click)="abrirModalEquipamiento()">
+          + Nuevo recurso GT-002
+        </button>
+      }
     </div>
 
-    <div class="tabla-figma-wrapper" style="padding: 40px; text-align: center;">
-      <h3 style="font-size: 18px; color: var(--color-primary-dark); margin-bottom: 8px;">
-        Gestión de Información sobre Equipamiento Didáctico y Biblioteca
-      </h3>
-      <p style="color: var(--color-text-muted); font-size: 14.5px; max-width: 600px; margin: 0 auto;">
-        Registro del acervo bibliográfico físico y virtual, licencias de software, equipamiento especializado de laboratorio y centros de cómputo para las carreras de la institución.
-      </p>
+    <div class="tabla-figma-wrapper">
+      @if (equipamientoLoading()) {
+        <div style="padding: 28px; text-align: center; color: #6b7280;">Cargando recursos GT-002...</div>
+      } @else {
+        <table class="subtabla-espacios gt002-tabla">
+          <thead>
+            <tr>
+              <th>Denominación</th>
+              <th>Tipo de recurso</th>
+              <th>Sede / Espacio físico</th>
+              <th>Cantidad / Volúmenes</th>
+              <th>Disponibilidad</th>
+              <th>Estado</th>
+              <th>Responsable</th>
+              @if (puedeGestionarEquipamiento()) {
+                <th>Acciones</th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of equipamientoItems(); track item.id) {
+              <tr>
+                <td>
+                  <strong>{{ item.denominacion }}</strong>
+                  @if (item.descripcion) {
+                    <div class="gt002-subcell">{{ item.descripcion }}</div>
+                  }
+                </td>
+                <td><span class="gt002-chip">{{ etiquetaTipoRecursoGt002(item.tipoRecurso) }}</span></td>
+                <td>
+                  <div>{{ item.sedeNombre || '—' }}</div>
+                  @if (item.espacioFisicoNombre) {
+                    <div class="gt002-subcell">{{ item.espacioFisicoNombre }}</div>
+                  }
+                </td>
+                <td>
+                  @if (item.cantidad !== null && item.cantidad !== undefined) {
+                    <div>Cant.: {{ item.cantidad }}</div>
+                  }
+                  @if (item.volumenesTitulos !== null && item.volumenesTitulos !== undefined) {
+                    <div>Vol./Tít.: {{ item.volumenesTitulos }}</div>
+                  }
+                  @if ((item.cantidad === null || item.cantidad === undefined) && (item.volumenesTitulos === null || item.volumenesTitulos === undefined)) {
+                    <span>—</span>
+                  }
+                </td>
+                <td>{{ item.disponibilidadHoraria || '—' }}</td>
+                <td><span class="gt002-badge">{{ etiquetaEstadoGt002(item.estadoOperativo) }}</span></td>
+                <td>{{ item.responsableArea || '—' }}</td>
+                @if (puedeGestionarEquipamiento()) {
+                  <td>
+                    <div class="gt002-acciones">
+                      <button type="button" class="btn-tabla-accion" (click)="abrirModalEquipamiento(item)">Editar</button>
+                      <button type="button" class="gt002-btn-danger" (click)="eliminarEquipamiento(item)">Dar de baja</button>
+                    </div>
+                  </td>
+                }
+              </tr>
+            } @empty {
+              <tr>
+                <td [attr.colspan]="puedeGestionarEquipamiento() ? 8 : 7" style="text-align: center; padding: 28px; color: #6b7280;">
+                  Sin registros de equipamiento didáctico ni centros de documentación cargados.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
     </div>
+
+    <dialog
+      #equipamientoDialog
+      class="gt002-dialog"
+      aria-labelledby="modal-gt002-title"
+      (cancel)="cerrarModalEquipamiento()"
+      (click)="onEquipamientoBackdropClick($event)"
+    >
+      <div class="gt002-dialog-inner">
+        <div class="gt002-dialog-header">
+          <h3 id="modal-gt002-title">
+            {{ equipamientoEditId() ? 'Editar recurso GT-002' : 'Nuevo recurso GT-002' }}
+          </h3>
+          <button type="button" class="btn-cerrar-modal" (click)="cerrarModalEquipamiento()" aria-label="Cerrar diálogo">✕</button>
+        </div>
+
+        <form [formGroup]="equipamientoForm" (ngSubmit)="guardarEquipamiento()" novalidate>
+          <label class="gt002-field">
+            Denominación *
+            <input type="text" formControlName="denominacion" required maxlength="255" />
+          </label>
+
+          <div class="gt002-grid2">
+            <label class="gt002-field">
+              Tipo de recurso *
+              <select formControlName="tipoRecurso" required>
+                @for (t of tiposRecursoGt002; track t.value) {
+                  <option [value]="t.value">{{ t.label }}</option>
+                }
+              </select>
+            </label>
+            <label class="gt002-field">
+              Estado operativo
+              <select formControlName="estadoOperativo">
+                @for (e of estadosOperativosGt002; track e.value) {
+                  <option [value]="e.value">{{ e.label }}</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          <div class="gt002-grid2">
+            <label class="gt002-field">
+              Sede
+              <select formControlName="sedeId">
+                <option value="">— Sin sede específica —</option>
+                @for (s of sedes(); track s.id) {
+                  <option [value]="s.id">{{ s.nombre }}</option>
+                }
+              </select>
+            </label>
+            <label class="gt002-field">
+              Espacio físico
+              <select formControlName="espacioFisicoId">
+                <option value="">— Sin espacio específico —</option>
+                @for (esp of espaciosDisponiblesGt002(); track esp.id) {
+                  <option [value]="esp.id">{{ esp.label }}</option>
+                }
+              </select>
+            </label>
+          </div>
+
+          <div class="gt002-grid3">
+            <label class="gt002-field">
+              Cantidad
+              <input type="number" formControlName="cantidad" min="0" />
+            </label>
+            <label class="gt002-field">
+              Volúmenes / Títulos
+              <input type="number" formControlName="volumenesTitulos" min="0" />
+            </label>
+            <label class="gt002-field">
+              Disponibilidad horaria
+              <input type="text" formControlName="disponibilidadHoraria" maxlength="150" placeholder="Ej. Lun a Vie 08-20h" />
+            </label>
+          </div>
+
+          <label class="gt002-field">
+            Responsable / Área
+            <input type="text" formControlName="responsableArea" maxlength="150" />
+          </label>
+
+          <label class="gt002-field">
+            Descripción
+            <textarea formControlName="descripcion" rows="2"></textarea>
+          </label>
+
+          <label class="gt002-field">
+            Observaciones
+            <textarea formControlName="observaciones" rows="2"></textarea>
+          </label>
+
+          @if (equipamientoFormError()) {
+            <div class="alert-banner-figma error" role="alert">{{ equipamientoFormError() }}</div>
+          }
+
+          <div class="gt002-dialog-actions">
+            <button type="button" class="btn-cancelar-figma" (click)="cerrarModalEquipamiento()">Cancelar</button>
+            <button type="submit" class="gt002-btn-pri" [disabled]="equipamientoForm.invalid || equipamientoSaving()">
+              {{ equipamientoSaving() ? 'Guardando...' : 'Guardar' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </dialog>
   }
 
   }
