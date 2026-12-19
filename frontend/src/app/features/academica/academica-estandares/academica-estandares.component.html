@@ -1,0 +1,1531 @@
+<div class="acad-wrap">
+  <app-subnav-academica seccionActual="Estándares"></app-subnav-academica>
+
+  @if (errorMessage()) {
+    <div class="alert error" role="alert">
+      <span><span aria-hidden="true">✕ </span>{{ errorMessage() }}</span>
+      <button type="button" class="btn-icon-close" (click)="errorMessage.set(null)" aria-label="Cerrar mensaje de error">✕</button>
+    </div>
+  }
+  @if (successMessage()) {
+    <div class="alert success" role="status">
+      <span><span aria-hidden="true">✓ </span>{{ successMessage() }}</span>
+      <button type="button" class="btn-icon-close" (click)="successMessage.set(null)" aria-label="Cerrar mensaje">✕</button>
+    </div>
+  }
+
+  <section class="panel">
+    <div class="bar">
+      <div>
+        <h3>Estándares Normativos CONEAU por Carrera</h3>
+        <p class="sub">
+          Plantilla en 4 anexos (2.1 CCB, 2.2 Competencias y formas de evaluación, 2.3 Carga horaria
+          mínima y 2.4 Formación práctica) que heredan los nuevos planes de estudio.
+        </p>
+      </div>
+      @if (canManage()) {
+        <button type="button" class="btn-pri" (click)="abrirNuevo()">+ Nuevo Estándar</button>
+      }
+    </div>
+
+    <div class="filters">
+      <label class="filter-field">
+        <span class="visually-hidden">Filtrar por carrera</span>
+        <select
+          [ngModel]="filtroCarreraId()"
+          (ngModelChange)="filtroCarreraId.set($event); cargarEstandares()"
+        >
+          <option value="">Todas las carreras</option>
+          @for (c of carreras(); track c.id) {
+            <option [value]="c.id">{{ c.nombre }}</option>
+          }
+        </select>
+      </label>
+      <label class="filter-field">
+        <span class="visually-hidden">Filtrar por estado de vigencia</span>
+        <select
+          [ngModel]="filtroEstado()"
+          (ngModelChange)="filtroEstado.set($event); cargarEstandares()"
+        >
+          <option value="">Todos los estados</option>
+          <option value="VIGENTE">Vigente</option>
+          <option value="NO_VIGENTE">No Vigente</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="table-scroll">
+      <table class="tabla">
+        <thead>
+          <tr>
+            <th scope="col">Carrera</th>
+            <th scope="col">Estándar / Resolución</th>
+            <th scope="col">Año</th>
+            <th scope="col">Vigencia</th>
+            <th scope="col">Anexo 2.2</th>
+            <th scope="col">Carga horaria</th>
+            <th scope="col">Planes</th>
+            <th scope="col">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (e of estandares(); track e.id) {
+            <tr>
+              <td>
+                <strong>{{ e.carreraNombre || 'Carrera' }}</strong>
+                @if (e.carreraSigla) {
+                  <div class="meta">{{ e.carreraSigla }}</div>
+                }
+              </td>
+              <td>
+                <strong>{{ e.nombre }}</strong>
+                @if (e.resolucionMinisterial) {
+                  <div class="meta">{{ e.resolucionMinisterial }}</div>
+                }
+              </td>
+              <td>{{ e.anioVigencia || '—' }}</td>
+              <td>
+                <span
+                  class="badge"
+                  [class.vigente]="e.estadoVigencia === 'VIGENTE'"
+                  [class.no-vigente]="e.estadoVigencia !== 'VIGENTE'"
+                >
+                  {{ e.estadoVigencia === 'VIGENTE' ? 'Vigente' : 'No Vigente' }}
+                </span>
+              </td>
+              <td>
+                <span class="pill-tipo">{{ etiquetaTipo22(e.tipoSeccion22) }}</span>
+                <div class="meta">
+                  {{ etiquetaEval22(e.tipoEvaluacion22) }} · {{ e.cantidadGrupos22 }} gr. / {{ e.cantidadItems22 }} ítems
+                </div>
+              </td>
+              <td>{{ e.cantidadAreas3 }} bloque(s) 2.3</td>
+              <td>
+                <div class="meta">{{ e.planesAsociados }} plan(es)</div>
+                @if (!e.editable) {
+                  <span class="pill-lock" title="Bloqueado para edición directa">Solo lectura</span>
+                }
+              </td>
+              <td class="acciones">
+                <button type="button" class="btn-sec" (click)="abrirDetalle(e.id)">
+                  {{ canManageEstandar(e) && e.editable ? 'Editar' : 'Ver detalle' }}
+                </button>
+                @if (canManageEstandar(e)) {
+                  <button
+                    type="button"
+                    class="btn-xs"
+                    (click)="crearNuevaVersion(e)"
+                    [disabled]="procesando()"
+                  >
+                    Crear nueva versión
+                  </button>
+                  <button
+                    type="button"
+                    class="btn-sec"
+                    (click)="alternarVigencia(e)"
+                    [disabled]="procesando()"
+                  >
+                    {{ e.estadoVigencia === 'VIGENTE' ? 'Pasar a No Vigente' : 'Marcar Vigente' }}
+                  </button>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="8" class="empty">
+                @if (cargando()) {
+                  Cargando estándares...
+                } @else {
+                  No hay estándares configurados para los filtros seleccionados.
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Diálogo modal nativo accesible (5 secciones CONEAU) -->
+  <dialog
+    #editorDialog
+    class="est-dialog"
+    aria-labelledby="est-dialog-title"
+    (cancel)="onDialogCancel($event)"
+  >
+    @if (modalAbierto()) {
+      <form class="dialog-shell" novalidate (ngSubmit)="guardar()">
+        <header class="modal-head">
+          <div>
+            <h1 id="est-dialog-title" class="dialog-title">
+              @if (!editandoId()) {
+                Nuevo Estándar de Carrera CONEAU
+              } @else if (soloLectura()) {
+                Detalle de Estándar (Solo lectura)
+              } @else {
+                Editar Estándar vigente
+              }
+            </h1>
+            <p class="sub">
+              Complete las 5 secciones normativas (Datos generales y Anexos 2.1 a 2.4).
+            </p>
+          </div>
+          <button
+            type="button"
+            class="btn-close"
+            (click)="cerrarModal()"
+            aria-label="Cerrar editor de estándar"
+          >
+            ✕
+          </button>
+        </header>
+
+        @if (soloLectura() && editandoId()) {
+          <div class="alert info" role="status">
+            <span>
+              <span aria-hidden="true">ℹ </span>
+              Este estándar está en modo <strong>solo lectura</strong>
+              @if (planesAsociadosDetalle() > 0) {
+                (tiene {{ planesAsociadosDetalle() }} plan(es) asociado(s))
+              } @else if (draftEstado() !== 'VIGENTE') {
+                (estado No Vigente histórico)
+              } @else {
+                (sin permisos de edición sobre esta carrera)
+              }.
+              @if (canManageDetalle()) {
+                Para realizar cambios normativos utilice <strong>Crear nueva versión</strong>.
+              }
+            </span>
+          </div>
+        }
+
+        @if (errorModal()) {
+          <div class="alert error" role="alert">
+            <span><span aria-hidden="true">✕ </span>{{ errorModal() }}</span>
+            <button type="button" class="btn-icon-close" (click)="errorModal.set(null)" aria-label="Cerrar error">✕</button>
+          </div>
+        }
+
+        <!-- Barra de pestañas accesible (single-row scroll) -->
+        <div
+          #tablistRef
+          class="est-tablist"
+          role="tablist"
+          aria-label="Secciones del estándar CONEAU"
+        >
+          @for (t of tabs; track t.key; let idx = $index) {
+            <button
+              type="button"
+              role="tab"
+              class="est-tab"
+              [id]="'est-tab-' + t.key"
+              [attr.aria-selected]="tabActiva() === t.key ? 'true' : 'false'"
+              [attr.tabindex]="tabActiva() === t.key ? 0 : -1"
+              [class.tab-has-error]="!!erroresPorTab()[t.key]"
+              (click)="irATab(t.key)"
+              (keydown)="onTabKeydown($event, idx)"
+            >
+              <span class="tab-main">
+                <span class="tab-label">{{ t.label }}</span>
+                <span class="tab-anexo">{{ t.anexo }}</span>
+              </span>
+              @if (erroresPorTab()[t.key]) {
+                <span class="tab-err-mark" aria-label="Sección con errores">⚠</span>
+              } @else if (badgeTab(t.key); as b) {
+                <span class="tab-count">{{ b }}</span>
+              }
+            </button>
+          }
+        </div>
+
+        <!-- Contenido scrolleable con container-type: inline-size -->
+        <div class="modal-body-scroll">
+          <!-- TAB 1: Datos generales -->
+          <div
+            role="tabpanel"
+            aria-labelledby="est-tab-datos"
+            [attr.hidden]="tabActiva() === 'datos' ? null : 'until-found'"
+            (beforematch)="irATab('datos')"
+          >
+            <div class="tab-panel-body">
+              <fieldset class="card-block" [disabled]="soloLectura()">
+                <legend>1. Datos generales del estándar</legend>
+                <div class="grid2">
+                  <div class="field">
+                    <label for="est-carrera">Carrera *</label>
+                    <select
+                      id="est-carrera"
+                      name="carreraId"
+                      required
+                      [ngModel]="draftCarreraId()"
+                      (ngModelChange)="draftCarreraId.set($event)"
+                      [disabled]="!!editandoId() || soloLectura()"
+                      [attr.aria-invalid]="intentoGuardar() && !draftCarreraId() ? 'true' : 'false'"
+                    >
+                      <option value="">Seleccione una carrera</option>
+                      @for (c of carrerasGestionables(); track c.id) {
+                        <option [value]="c.id">{{ c.nombre }}</option>
+                      }
+                    </select>
+                    <span class="field-error">Seleccione una carrera válida.</span>
+                  </div>
+
+                  <div class="field">
+                    <label for="est-resolucion">Nro. Resolución Ministerial</label>
+                    <input
+                      id="est-resolucion"
+                      name="resolucionMinisterial"
+                      type="text"
+                      [ngModel]="draftResolucion()"
+                      (ngModelChange)="draftResolucion.set($event)"
+                      placeholder="Ej: RM 1254/18"
+                    />
+                  </div>
+                </div>
+
+                <div class="field">
+                  <label for="est-nombre">Título / Nombre del estándar *</label>
+                  <input
+                    id="est-nombre"
+                    name="nombre"
+                    type="text"
+                    maxlength="180"
+                    [required]="!draftDescripcion().trim()"
+                    [ngModel]="draftNombre()"
+                    (ngModelChange)="draftNombre.set($event)"
+                    [attr.aria-invalid]="intentoGuardar() && !draftNombre().trim() && !draftDescripcion().trim() ? 'true' : 'false'"
+                    placeholder="Ej: Estándar CONEAU Ingeniería Agronómica"
+                  />
+                  <span class="field-error">Ingrese un título o descripción para el estándar.</span>
+                </div>
+
+                <div class="field">
+                  <label for="est-descripcion">Descripción del estándar</label>
+                  <span class="hint">
+                    Alcance normativo o denominación oficial del anexo. Si completa solo título o
+                    solo descripción, ambos campos se completarán de forma coherente al guardar.
+                  </span>
+                  <textarea
+                    id="est-descripcion"
+                    name="descripcion"
+                    rows="3"
+                    [ngModel]="draftDescripcion()"
+                    (ngModelChange)="draftDescripcion.set($event)"
+                    placeholder="Ej: Contenidos básicos, competencias y criterios de intensidad práctica según resolución ministerial..."
+                  ></textarea>
+                </div>
+
+                <div class="grid2">
+                  <div class="field">
+                    <label for="est-anio">Año de entrada en vigencia</label>
+                    <input
+                      id="est-anio"
+                      name="anioVigencia"
+                      type="number"
+                      min="1990"
+                      max="2100"
+                      [ngModel]="draftAnio()"
+                      (ngModelChange)="draftAnio.set(parseNumeroNullable($event))"
+                      placeholder="Ej: 2026"
+                    />
+                    <span class="field-error">Ingrese un año entre 1990 y 2100.</span>
+                  </div>
+
+                  <div class="field">
+                    <label for="est-estado">Estado de vigencia</label>
+                    <select
+                      id="est-estado"
+                      name="estadoVigencia"
+                      [ngModel]="draftEstado()"
+                      (ngModelChange)="draftEstado.set($event)"
+                      [disabled]="!!editandoId() || soloLectura()"
+                    >
+                      <option value="VIGENTE">Vigente (reemplaza al estándar vigente anterior)</option>
+                      <option value="NO_VIGENTE">No Vigente (histórico / borrador)</option>
+                    </select>
+                  </div>
+                </div>
+
+                @if (!editandoId() && draftEstado() === 'VIGENTE') {
+                  <div class="alert warn-inline" role="note">
+                    <span>
+                      <span aria-hidden="true">⚠ </span>
+                      <strong>Reemplaza al estándar vigente anterior:</strong> al guardar como
+                      <em>Vigente</em>, el estándar vigente previo de esta carrera pasará
+                      automáticamente a <em>No Vigente</em> sin afectar a los planes ya creados.
+                    </span>
+                  </div>
+                }
+
+                <div class="field">
+                  <label for="est-observaciones">Observaciones</label>
+                  <textarea
+                    id="est-observaciones"
+                    name="observaciones"
+                    rows="2"
+                    [ngModel]="draftObservaciones()"
+                    (ngModelChange)="draftObservaciones.set($event)"
+                    placeholder="Notas internas opcionales sobre la normativa o versión"
+                  ></textarea>
+                </div>
+              </fieldset>
+            </div>
+          </div>
+
+          <!-- TAB 2: 2.1 Contenidos Curriculares Básicos (CCB) — Anexo I -->
+          <div
+            role="tabpanel"
+            aria-labelledby="est-tab-ccb21"
+            [attr.hidden]="tabActiva() === 'ccb21' ? null : 'until-found'"
+            (beforematch)="irATab('ccb21')"
+          >
+            <div class="tab-panel-body">
+              <fieldset class="card-block" [disabled]="soloLectura()">
+                <legend>2.1. Contenidos Curriculares Básicos (CCB) — Anexo I</legend>
+
+                <label class="toggle-card">
+                  <input
+                    type="checkbox"
+                    name="ccbOrganizadosPorGrupos"
+                    [ngModel]="draftCcbOrganizadosPorGrupos()"
+                    (ngModelChange)="onToggleCcbPorGrupos($event)"
+                  />
+                  <span>
+                    <strong>Los CCB de la carrera se encuentran organizados por áreas, bloques, ejes, trayectos de formación, etc.</strong>
+                    <span class="hint-block">
+                      Cada bloque habilitado definido aquí se sincroniza automáticamente con la tabla de carga horaria mínima en la sección <strong>2.3 (Anexo II)</strong>.
+                    </span>
+                  </span>
+                </label>
+
+                @if (!draftCcbOrganizadosPorGrupos()) {
+                  <div class="empty-panel">
+                    <p>
+                      Los CCB no se encuentran organizados por grupos o bloques. Puede definir
+                      directamente la <strong>carga horaria mínima total</strong> en la sección 2.3.
+                    </p>
+                    <button type="button" class="btn-sec" (click)="irATab('carga23')">
+                      Ir a 2.3 Carga horaria (Anexo II)
+                    </button>
+                  </div>
+                } @else {
+                  <div class="section-toolbar">
+                    <span class="meta">
+                      {{ cantidadGruposCcbHabilitados() }} grupo(s) habilitado(s) ·
+                      {{ cantidadItemsCcb() }} contenido(s) CCB
+                    </span>
+                    @if (!soloLectura()) {
+                      <div class="toolbar-actions">
+                        @if (draftGruposCcb21().length === 0) {
+                          <button type="button" class="btn-xs" (click)="cargarPlantillaCcb()">
+                            Cargar 3 áreas base
+                          </button>
+                        }
+                        <button type="button" class="btn-pri-sm" (click)="agregarGrupoCcb()">
+                          + Agregar grupo CCB
+                        </button>
+                      </div>
+                    }
+                  </div>
+
+                  @for (grp of draftGruposCcb21(); track grp.localKey; let gIdx = $index) {
+                    <article class="grupo-card" [class.grupo-disabled]="!grp.habilitado">
+                      <div class="grupo-head">
+                        <label class="chk-inline">
+                          <input
+                            type="checkbox"
+                            [name]="'ccb-hab-' + grp.localKey"
+                            [ngModel]="grp.habilitado"
+                            (ngModelChange)="actualizarGrupoCcb(grp.localKey, { habilitado: $event })"
+                          />
+                          <span>Habilitado</span>
+                        </label>
+                        <input
+                          type="text"
+                          class="grp-title"
+                          required
+                          [name]="'ccb-titulo-' + grp.localKey"
+                          [attr.aria-label]="'Título del grupo CCB ' + (gIdx + 1)"
+                          [ngModel]="grp.titulo"
+                          (ngModelChange)="actualizarGrupoCcb(grp.localKey, { titulo: $event })"
+                          placeholder="Ej: Ciencias Básicas / Formación Básica"
+                        />
+                        @if (grp.horasMinimasCarrera && grp.horasMinimasCarrera > 0) {
+                          <span class="hs-pill" title="Horas mínimas asignadas en 2.3">
+                            {{ grp.horasMinimasCarrera }} HS en 2.3
+                          </span>
+                        }
+                        @if (!soloLectura()) {
+                          <button
+                            type="button"
+                            class="btn-xs"
+                            (click)="actualizarGrupoCcb(grp.localKey, { mostrarPegado: !grp.mostrarPegado })"
+                          >
+                            Pegar lista
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-xs"
+                            (click)="agregarItemCcb(grp.localKey)"
+                          >
+                            + Ítem
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-danger-xs"
+                            (click)="eliminarGrupoCcb(grp.localKey)"
+                          >
+                            Eliminar
+                          </button>
+                        }
+                      </div>
+
+                      <input
+                        type="text"
+                        class="grp-desc"
+                        [name]="'ccb-desc-' + grp.localKey"
+                        [attr.aria-label]="'Descripción opcional del grupo CCB ' + (gIdx + 1)"
+                        [ngModel]="grp.descripcion"
+                        (ngModelChange)="actualizarGrupoCcb(grp.localKey, { descripcion: $event })"
+                        placeholder="Descripción opcional del bloque, área o trayecto"
+                      />
+
+                      @if (grp.mostrarPegado && !soloLectura()) {
+                        <div class="pegado-box">
+                          <textarea
+                            rows="3"
+                            [name]="'ccb-pegado-' + grp.localKey"
+                            [ngModel]="grp.pegadoMasivo"
+                            (ngModelChange)="actualizarGrupoCcb(grp.localKey, { pegadoMasivo: $event })"
+                            placeholder="Pegue una línea por cada contenido curricular básico..."
+                          ></textarea>
+                          <div class="pegado-actions">
+                            <button
+                              type="button"
+                              class="btn-xs"
+                              (click)="aplicarPegadoMasivoCcb(grp.localKey)"
+                            >
+                              Agregar líneas como ítems CCB
+                            </button>
+                          </div>
+                        </div>
+                      }
+
+                      @if (grp.habilitado) {
+                        <div class="items-list">
+                          @for (it of grp.items; track it.localKey; let iIdx = $index) {
+                            <div class="item-ccb-row">
+                              <span class="item-num">{{ iIdx + 1 }}.</span>
+                              <div class="item-ccb-fields">
+                                <input
+                                  type="text"
+                                  [name]="'ccbit-titulo-' + it.localKey"
+                                  [attr.aria-label]="'Título del contenido CCB ' + (iIdx + 1)"
+                                  [ngModel]="it.titulo"
+                                  (ngModelChange)="actualizarItemCcb(grp.localKey, it.localKey, { titulo: $event })"
+                                  placeholder="Título o enunciado del contenido curricular básico"
+                                />
+                                <input
+                                  type="text"
+                                  class="input-subtle"
+                                  [name]="'ccbit-desc-' + it.localKey"
+                                  [attr.aria-label]="'Descripción opcional del contenido CCB ' + (iIdx + 1)"
+                                  [ngModel]="it.descripcion"
+                                  (ngModelChange)="actualizarItemCcb(grp.localKey, it.localKey, { descripcion: $event })"
+                                  placeholder="Descripción o alcance opcional"
+                                />
+                              </div>
+                              @if (!soloLectura()) {
+                                <button
+                                  type="button"
+                                  class="btn-danger-xs"
+                                  (click)="eliminarItemCcb(grp.localKey, it.localKey)"
+                                  aria-label="Eliminar ítem CCB"
+                                >
+                                  ✕
+                                </button>
+                              }
+                            </div>
+                          } @empty {
+                            <p class="meta">Sin ítems CCB aún. Use "+ Ítem" o "Pegar lista".</p>
+                          }
+                        </div>
+                      } @else {
+                        <p class="meta">Grupo deshabilitado: no se reflejará activo en 2.3 ni en los planes.</p>
+                      }
+                    </article>
+                  } @empty {
+                    <div class="empty-panel">
+                      <p>Agregue al menos un bloque o área CCB para organizarlos y vincularlos con 2.3.</p>
+                    </div>
+                  }
+                }
+              </fieldset>
+            </div>
+          </div>
+
+          <!-- TAB 3: 2.2 Competencias y Formas de Evaluación — Anexo I -->
+          <div
+            role="tabpanel"
+            aria-labelledby="est-tab-comp22"
+            [attr.hidden]="tabActiva() === 'comp22' ? null : 'until-found'"
+            (beforematch)="irATab('comp22')"
+          >
+            <div class="tab-panel-body">
+              <fieldset class="card-block" [disabled]="soloLectura()">
+                <legend>2.2. Competencias, habilidades, destrezas, ejes transversales o multidimensionales — Anexo I</legend>
+
+                <label class="toggle-card">
+                  <input
+                    type="checkbox"
+                    name="desarrollaCompetencias22"
+                    [ngModel]="draftDesarrolla22()"
+                    (ngModelChange)="onToggleDesarrolla22($event)"
+                  />
+                  <span>
+                    <strong>La carrera desarrolla competencias, habilidades, destrezas, ejes transversales o multidimensionales</strong>
+                    <span class="hint-block">
+                      Si desmarca esta opción, no se solicitará evaluación en Sección 2.2 a los docentes.
+                    </span>
+                  </span>
+                </label>
+
+                @if (!draftDesarrolla22()) {
+                  <div class="empty-panel">
+                    <p>
+                      Se guardará sin evaluación en Sección 2.2 (<code>NINGUNA</code>).
+                    </p>
+                  </div>
+                } @else {
+                  <div class="grid3">
+                    <div class="field">
+                      <span class="field-label">Organización de los ítems</span>
+                      <div class="segmented" role="radiogroup" aria-label="Modo de agrupación de competencias">
+                        <label class="seg-opt" [class.seg-active]="draftAgrupa22()">
+                          <input
+                            type="radio"
+                            name="agrupaCompetencias22"
+                            [value]="true"
+                            [ngModel]="draftAgrupa22()"
+                            (ngModelChange)="onChangeAgrupa22(true)"
+                          />
+                          Agrupado en bloques / ejes
+                        </label>
+                        <label class="seg-opt" [class.seg-active]="!draftAgrupa22()">
+                          <input
+                            type="radio"
+                            name="agrupaCompetencias22"
+                            [value]="false"
+                            [ngModel]="draftAgrupa22()"
+                            (ngModelChange)="onChangeAgrupa22(false)"
+                          />
+                          Grupo único por defecto
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="field">
+                      <label for="est-tipo22">Tipo de criterio</label>
+                      <select
+                        id="est-tipo22"
+                        name="tipoSeccion22"
+                        [ngModel]="draftTipo22()"
+                        (ngModelChange)="draftTipo22.set($event)"
+                      >
+                        <option value="COMPETENCIAS">Competencias / Habilidades</option>
+                        <option value="EJES">Ejes transversales / multidimensionales</option>
+                        @if (draftTipo22() === 'BLOQUES') {
+                          <option value="BLOQUES">Bloques</option>
+                        }
+                      </select>
+                    </div>
+
+                    <div class="field">
+                      <label for="est-eval22">Modalidad base</label>
+                      <select
+                        id="est-eval22"
+                        name="tipoEvaluacion22"
+                        [ngModel]="draftEval22()"
+                        (ngModelChange)="draftEval22.set($event)"
+                      >
+                        <option value="MATRIZ_MULTIPLE">Matriz de niveles</option>
+                        <option value="ESCALA_UNICA">Escala única por ítem</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="field">
+                    <label for="est-inst22">Instrucciones para el docente</label>
+                    <textarea
+                      id="est-inst22"
+                      name="instrucciones22"
+                      rows="2"
+                      [ngModel]="draftInstrucciones22()"
+                      (ngModelChange)="draftInstrucciones22.set($event)"
+                      placeholder="Indicaciones visibles al completar la sección 2.2"
+                    ></textarea>
+                  </div>
+
+                  <!-- Gestor de formas de evaluación reutilizables -->
+                  <div class="subcard">
+                    <div class="subcard-head">
+                      <div>
+                        <strong>Formas de evaluación reutilizables ({{ draftFormas22().length }})</strong>
+                        <div class="meta">
+                          Cree una o varias escalas y luego asigne la forma correspondiente en cada ítem.
+                        </div>
+                      </div>
+                      @if (!soloLectura()) {
+                        <div class="toolbar-actions">
+                          <button
+                            type="button"
+                            class="btn-xs"
+                            (click)="agregarPlantillaProfundidad()"
+                          >
+                            + Ninguno / Bajo / Medio / Alto
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-xs"
+                            (click)="agregarPlantillaDominio()"
+                          >
+                            + Observa / Aprende / Resuelve / Ejecuta
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-pri-sm"
+                            (click)="agregarFormaPersonalizada()"
+                          >
+                            + Forma personalizada
+                          </button>
+                        </div>
+                      }
+                    </div>
+
+                    @for (frm of draftFormas22(); track frm.localKey; let fIdx = $index) {
+                      <article class="forma-card">
+                        <div class="forma-head">
+                          <input
+                            type="text"
+                            class="grp-title"
+                            required
+                            [name]="'frm-nombre-' + frm.localKey"
+                            [attr.aria-label]="'Nombre de forma de evaluación ' + (fIdx + 1)"
+                            [ngModel]="frm.nombre"
+                            (ngModelChange)="actualizarForma22(frm.localKey, { nombre: $event })"
+                            placeholder="Nombre de la forma (ej: Escala de profundidad)"
+                          />
+                          <span class="code-chip" title="Código interno de vinculación">{{ frm.codigo }}</span>
+                          <span class="meta-pill">
+                            {{ usoFormasPorCodigo()[frm.codigo] || 0 }} ítem(s)
+                          </span>
+                          @if (!soloLectura()) {
+                            <button
+                              type="button"
+                              class="btn-xs"
+                              (click)="agregarEscalaAForma(frm.localKey)"
+                            >
+                              + Opción
+                            </button>
+                            <button
+                              type="button"
+                              class="btn-danger-xs"
+                              (click)="eliminarForma22(frm)"
+                            >
+                              Eliminar forma
+                            </button>
+                          }
+                        </div>
+
+                        <input
+                          type="text"
+                          class="grp-desc input-subtle"
+                          [name]="'frm-desc-' + frm.localKey"
+                          [attr.aria-label]="'Descripción de la forma ' + (fIdx + 1)"
+                          [ngModel]="frm.descripcion"
+                          (ngModelChange)="actualizarForma22(frm.localKey, { descripcion: $event })"
+                          placeholder="Descripción opcional de esta forma de evaluación"
+                        />
+
+                        <div class="escalas-list">
+                          @for (esc of frm.escalas; track esc.localKey; let eIdx = $index) {
+                            <div class="escala-row">
+                              <input
+                                type="text"
+                                required
+                                [name]="'esc-etiq-' + esc.localKey"
+                                [attr.aria-label]="'Etiqueta de nivel ' + (eIdx + 1)"
+                                [ngModel]="esc.etiqueta"
+                                (ngModelChange)="actualizarEscalaDeForma(frm.localKey, esc.localKey, { etiqueta: $event })"
+                                placeholder="Etiqueta (ej: Medio)"
+                              />
+                              <input
+                                type="text"
+                                [name]="'esc-ref-' + esc.localKey"
+                                [attr.aria-label]="'Descripción de referencia de nivel ' + (eIdx + 1)"
+                                [ngModel]="esc.descripcionReferencia"
+                                (ngModelChange)="actualizarEscalaDeForma(frm.localKey, esc.localKey, { descripcionReferencia: $event })"
+                                placeholder="Descripción o referencia para el docente"
+                              />
+                              <label class="chk-inline" title="Opción seleccionada por defecto">
+                                <input
+                                  type="checkbox"
+                                  [name]="'esc-def-' + esc.localKey"
+                                  [ngModel]="esc.esValorPorDefecto"
+                                  (ngModelChange)="actualizarEscalaDeForma(frm.localKey, esc.localKey, { esValorPorDefecto: $event })"
+                                />
+                                Por defecto
+                              </label>
+                              @if (!soloLectura()) {
+                                <button
+                                  type="button"
+                                  class="btn-danger-xs"
+                                  (click)="eliminarEscalaDeForma(frm.localKey, esc.localKey)"
+                                  aria-label="Eliminar opción de escala"
+                                >
+                                  ✕
+                                </button>
+                              }
+                            </div>
+                          } @empty {
+                            <p class="meta">Agregue al menos una opción/nivel para esta forma.</p>
+                          }
+                        </div>
+                      </article>
+                    } @empty {
+                      <div class="empty-panel compact">
+                        <p>
+                          Sin formas de evaluación definidas. Elija una plantilla rápida arriba
+                          (<strong>Ninguno / Bajo / Medio / Alto</strong> o
+                          <strong>Observa / Aprende / Resuelve / Ejecuta</strong>) o cree una forma personalizada.
+                        </p>
+                      </div>
+                    }
+                  </div>
+
+                  <!-- Grupos (o Grupo único) + ítems con selector de Forma -->
+                  <div class="subcard">
+                    <div class="subcard-head">
+                      <strong>
+                        @if (draftAgrupa22()) {
+                          Grupos / Bloques / Ejes de la Sección 2.2 ({{ draftGrupos22().length }})
+                        } @else {
+                          Ítems en Grupo único por defecto ({{ cantidadItems22() }})
+                        }
+                      </strong>
+                      @if (!soloLectura() && draftAgrupa22()) {
+                        <button type="button" class="btn-pri-sm" (click)="agregarGrupo22()">
+                          + Agregar grupo / eje
+                        </button>
+                      }
+                    </div>
+
+                    @for (grp of draftGrupos22(); track grp.localKey; let gIdx = $index) {
+                      <article class="grupo-card" [class.grupo-disabled]="draftAgrupa22() && !grp.habilitado">
+                        <div class="grupo-head">
+                          @if (draftAgrupa22()) {
+                            <label class="chk-inline">
+                              <input
+                                type="checkbox"
+                                [name]="'g22-hab-' + grp.localKey"
+                                [ngModel]="grp.habilitado"
+                                (ngModelChange)="actualizarGrupo22(grp.localKey, { habilitado: $event })"
+                              />
+                              <span>Habilitado</span>
+                            </label>
+                            <input
+                              type="text"
+                              class="grp-title"
+                              required
+                              [name]="'g22-titulo-' + grp.localKey"
+                              [attr.aria-label]="'Título del grupo 2.2 ' + (gIdx + 1)"
+                              [ngModel]="grp.titulo"
+                              (ngModelChange)="actualizarGrupo22(grp.localKey, { titulo: $event })"
+                              placeholder="Título (ej: Competencias específicas / Ejes transversales)"
+                            />
+                          } @else {
+                            <strong class="grp-title-static">Grupo único por defecto</strong>
+                          }
+
+                          @if (!soloLectura()) {
+                            @if (draftFormas22().length >= 2 && grp.items.length > 1) {
+                              <select
+                                class="bulk-forma-select"
+                                [attr.aria-label]="'Aplicar forma de evaluación a todos los ítems de ' + (grp.titulo || 'este grupo')"
+                                (change)="aplicarFormaATodoGrupo22(grp.localKey, $any($event.target).value); $any($event.target).value = ''"
+                              >
+                                <option value="">Aplicar forma a todos…</option>
+                                @for (frm of draftFormas22(); track frm.localKey) {
+                                  <option [value]="frm.codigo">{{ frm.nombre || frm.codigo }}</option>
+                                }
+                              </select>
+                            }
+                            <button
+                              type="button"
+                              class="btn-xs"
+                              (click)="actualizarGrupo22(grp.localKey, { mostrarPegado: !grp.mostrarPegado })"
+                            >
+                              Pegar lista
+                            </button>
+                            <button
+                              type="button"
+                              class="btn-xs"
+                              (click)="agregarItem22(grp.localKey)"
+                            >
+                              + Ítem
+                            </button>
+                            @if (draftAgrupa22()) {
+                              <button
+                                type="button"
+                                class="btn-danger-xs"
+                                (click)="eliminarGrupo22(grp.localKey)"
+                              >
+                                Eliminar grupo
+                              </button>
+                            }
+                          }
+                        </div>
+
+                        @if (draftAgrupa22()) {
+                          <input
+                            type="text"
+                            class="grp-desc input-subtle"
+                            [name]="'g22-desc-' + grp.localKey"
+                            [attr.aria-label]="'Descripción opcional del grupo 2.2 ' + (gIdx + 1)"
+                            [ngModel]="grp.descripcion"
+                            (ngModelChange)="actualizarGrupo22(grp.localKey, { descripcion: $event })"
+                            placeholder="Descripción opcional del grupo o eje"
+                          />
+                        }
+
+                        @if (grp.mostrarPegado && !soloLectura()) {
+                          <div class="pegado-box">
+                            <textarea
+                              rows="3"
+                              [name]="'g22-pegado-' + grp.localKey"
+                              [ngModel]="grp.pegadoMasivo"
+                              (ngModelChange)="actualizarGrupo22(grp.localKey, { pegadoMasivo: $event })"
+                              placeholder="Pegue una línea por cada competencia, habilidad o eje..."
+                            ></textarea>
+                            <div class="pegado-actions">
+                              <button
+                                type="button"
+                                class="btn-xs"
+                                (click)="aplicarPegadoMasivo22(grp.localKey)"
+                              >
+                                Agregar líneas como ítems
+                              </button>
+                            </div>
+                          </div>
+                        }
+
+                        @if (!draftAgrupa22() || grp.habilitado) {
+                          <div class="items-list">
+                            @for (it of grp.items; track it.localKey; let iIdx = $index) {
+                              <div class="item22-row">
+                                <span class="item-num">{{ iIdx + 1 }}.</span>
+                                <textarea
+                                  rows="2"
+                                  [name]="'it22-enun-' + it.localKey"
+                                  [attr.aria-label]="'Enunciado del ítem ' + (iIdx + 1)"
+                                  [ngModel]="it.enunciado"
+                                  (ngModelChange)="actualizarItem22(grp.localKey, it.localKey, { enunciado: $event })"
+                                  placeholder="Enunciado de la competencia, habilidad o eje..."
+                                ></textarea>
+                                <select
+                                  class="forma-select"
+                                  [name]="'it22-forma-' + it.localKey"
+                                  [attr.aria-label]="'Forma de evaluación del ítem ' + (iIdx + 1)"
+                                  [required]="draftFormas22().length > 1 && it.enunciado.trim().length > 0"
+                                  [class.select-missing]="intentoGuardar() && draftFormas22().length > 1 && it.enunciado.trim().length > 0 && !it.formaEvaluacionCodigo"
+                                  [ngModel]="it.formaEvaluacionCodigo"
+                                  (ngModelChange)="actualizarItem22(grp.localKey, it.localKey, { formaEvaluacionCodigo: $event, formaEvaluacionId: null })"
+                                >
+                                  <option value="">
+                                    {{ draftFormas22().length === 0 ? 'Sin formas aún' : 'Seleccionar forma…' }}
+                                  </option>
+                                  @for (frm of draftFormas22(); track frm.localKey) {
+                                    <option [value]="frm.codigo">{{ frm.nombre || frm.codigo }}</option>
+                                  }
+                                </select>
+                                @if (!soloLectura()) {
+                                  <button
+                                    type="button"
+                                    class="btn-danger-xs"
+                                    (click)="eliminarItem22(grp.localKey, it.localKey)"
+                                    aria-label="Eliminar ítem"
+                                  >
+                                    ✕
+                                  </button>
+                                }
+                              </div>
+                            } @empty {
+                              <p class="meta">Sin ítems aún. Use "+ Ítem" o "Pegar lista".</p>
+                            }
+                          </div>
+                        } @else {
+                          <p class="meta">Grupo deshabilitado: no se solicitará completar este bloque al docente.</p>
+                        }
+                      </article>
+                    } @empty {
+                      <div class="empty-panel compact">
+                        <p>No hay grupos cargados. Use "+ Agregar grupo / eje" para comenzar.</p>
+                      </div>
+                    }
+                  </div>
+                }
+              </fieldset>
+            </div>
+          </div>
+
+          <!-- TAB 4: 2.3 Carga horaria mínima de la carrera — Anexo II -->
+          <div
+            role="tabpanel"
+            aria-labelledby="est-tab-carga23"
+            [attr.hidden]="tabActiva() === 'carga23' ? null : 'until-found'"
+            (beforematch)="irATab('carga23')"
+          >
+            <div class="tab-panel-body">
+              <fieldset class="card-block" [disabled]="soloLectura()">
+                <legend>2.3. Carga horaria mínima de la carrera — Anexo II</legend>
+
+                <div class="grid2 summary-inputs">
+                  <div class="field">
+                    <label for="est-duracion">Duración mínima de la carrera (años)</label>
+                    <input
+                      id="est-duracion"
+                      name="duracionMinimaAnios"
+                      type="number"
+                      min="1"
+                      step="1"
+                      [ngModel]="draftDuracionMinimaAnios()"
+                      (ngModelChange)="draftDuracionMinimaAnios.set(parseNumeroNullable($event))"
+                      placeholder="Ej: 5"
+                    />
+                    <span class="field-error">Debe ser un número mayor a 0.</span>
+                  </div>
+
+                  <div class="field">
+                    <label for="est-horas-total-311">Carga horaria mínima de la carrera (HS)</label>
+                    <input
+                      id="est-horas-total-311"
+                      name="horasMinimasTotal311"
+                      type="number"
+                      min="0"
+                      step="1"
+                      [ngModel]="draftHorasMinimasTotal311()"
+                      (ngModelChange)="draftHorasMinimasTotal311.set(parseNumeroNullable($event))"
+                      placeholder="Ej: 3600"
+                    />
+                    <span class="field-error">Ingrese un valor mayor o igual a 0.</span>
+                  </div>
+                </div>
+
+                @if (draftCcbOrganizadosPorGrupos()) {
+                  <div class="sync-notice">
+                    <span aria-hidden="true">↻ </span>
+                    Tabla sincronizada automáticamente con los grupos definidos en <strong>2.1 CCB</strong>.
+                    Al agregar, renombrar o eliminar bloques en 2.1, los cambios se reflejan aquí en vivo
+                    preservando las horas ya ingresadas.
+                  </div>
+
+                  <div class="table-scroll">
+                    <table class="tabla tabla-compact">
+                      <thead>
+                        <tr>
+                          <th scope="col">#</th>
+                          <th scope="col">Bloque / Área (desde 2.1)</th>
+                          <th scope="col">Ítems CCB</th>
+                          <th scope="col">Estado</th>
+                          <th scope="col" class="col-num">Hs mínimas (HS)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (g of draftGruposCcb21(); track g.localKey; let idx = $index) {
+                          <tr [class.row-disabled]="!g.habilitado">
+                            <td>{{ idx + 1 }}</td>
+                            <td>
+                              <strong>{{ g.titulo || '(Bloque sin título)' }}</strong>
+                              @if (g.descripcion) {
+                                <div class="meta">{{ g.descripcion }}</div>
+                              }
+                            </td>
+                            <td>{{ contarItemsCcbGrupo(g) }}</td>
+                            <td>
+                              <span
+                                class="badge-sm"
+                                [class.vigente]="g.habilitado"
+                                [class.no-vigente]="!g.habilitado"
+                              >
+                                {{ g.habilitado ? 'Activo' : 'Deshabilitado' }}
+                              </span>
+                            </td>
+                            <td class="col-num">
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                class="num-min-input"
+                                [name]="'hs23-' + g.localKey"
+                                [attr.aria-label]="'Horas mínimas para ' + (g.titulo || 'bloque ' + (idx + 1))"
+                                [disabled]="!g.habilitado || soloLectura()"
+                                [ngModel]="g.horasMinimasCarrera"
+                                (ngModelChange)="actualizarHorasGrupoCcb(g.localKey, $event)"
+                                placeholder="0"
+                              />
+                            </td>
+                          </tr>
+                        } @empty {
+                          <tr>
+                            <td colspan="5" class="empty">
+                              Aún no hay grupos CCB cargados en 2.1.
+                              <button type="button" class="btn-link" (click)="irATab('ccb21')">
+                                Ir a 2.1 CCB
+                              </button>
+                            </td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                } @else {
+                  <div class="empty-panel">
+                    <p>
+                      Los CCB (sección 2.1) no están organizados por grupos. Basta con declarar la
+                      <strong>carga horaria mínima de la carrera (HS)</strong> arriba, o activar la
+                      organización por grupos en 2.1 para distribuir horas por bloque.
+                    </p>
+                    <div class="toolbar-actions">
+                      <button type="button" class="btn-sec" (click)="irATab('ccb21')">
+                        Configurar grupos en 2.1 CCB
+                      </button>
+                      @if (!soloLectura() && !mostrarManual311()) {
+                        <button type="button" class="btn-xs" (click)="agregarArea311()">
+                          + Agregar fila manual 3.1.1 (opcional)
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  @if (mostrarManual311() || draftAreas311().length > 0) {
+                    <div class="subcard">
+                      <div class="subcard-head">
+                        <strong>Filas manuales de carga horaria total (esquema clásico 3.1.1)</strong>
+                        @if (!soloLectura()) {
+                          <button type="button" class="btn-xs" (click)="agregarArea311()">
+                            + Agregar fila
+                          </button>
+                        }
+                      </div>
+                      @for (area of draftAreas311(); track area.localKey; let aIdx = $index) {
+                        <div class="area-row-min">
+                          <label class="chk-inline">
+                            <input
+                              type="checkbox"
+                              [name]="'a311-hab-' + area.localKey"
+                              [ngModel]="area.habilitada"
+                              (ngModelChange)="actualizarArea311(area.localKey, { habilitada: $event })"
+                            />
+                            <span>Activa</span>
+                          </label>
+                          <input
+                            type="text"
+                            [name]="'a311-nom-' + area.localKey"
+                            [attr.aria-label]="'Nombre de fila 3.1.1 ' + (aIdx + 1)"
+                            [ngModel]="area.nombre"
+                            (ngModelChange)="actualizarArea311(area.localKey, { nombre: $event })"
+                            placeholder="Nombre del bloque o área temática"
+                          />
+                          <div class="min-cell">
+                            <span class="min-tag">HS mín.</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              class="num-min-input"
+                              [name]="'a311-hs-' + area.localKey"
+                              [disabled]="!area.habilitada || soloLectura()"
+                              [ngModel]="area.horasMinimasCarrera"
+                              (ngModelChange)="actualizarArea311(area.localKey, { horasMinimasCarrera: parseNumeroNullable($event) })"
+                              placeholder="Opcional"
+                            />
+                          </div>
+                          @if (!soloLectura()) {
+                            <button
+                              type="button"
+                              class="btn-danger-xs"
+                              (click)="eliminarArea311(area.localKey)"
+                              aria-label="Eliminar fila 3.1.1"
+                            >
+                              ✕
+                            </button>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+
+                <!-- Suma de control 2.3 -->
+                <div class="sum-bar" [attr.data-estado]="estadoSuma23().estado">
+                  <div class="sum-metrics">
+                    <span>
+                      Suma por bloques: <strong>{{ sumaHoras23() }} HS</strong>
+                    </span>
+                    <span class="sum-sep" aria-hidden="true">|</span>
+                    <span>
+                      Total mínimo declarado:
+                      <strong>
+                        {{ draftHorasMinimasTotal311() ? draftHorasMinimasTotal311() + ' HS' : 'Sin definir' }}
+                      </strong>
+                    </span>
+                  </div>
+                  <div class="sum-status">
+                    <span aria-hidden="true">{{ estadoSuma23().icono }} </span>
+                    <span>{{ estadoSuma23().texto }}</span>
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+          </div>
+
+          <!-- TAB 5: 2.4 Criterios de intensidad de la formación práctica — Anexo III -->
+          <div
+            role="tabpanel"
+            aria-labelledby="est-tab-practica24"
+            [attr.hidden]="tabActiva() === 'practica24' ? null : 'until-found'"
+            (beforematch)="irATab('practica24')"
+          >
+            <div class="tab-panel-body">
+              <fieldset class="card-block" [disabled]="soloLectura()">
+                <legend>2.4. Criterios de intensidad de la formación práctica — Anexo III</legend>
+
+                <div class="summary-inputs single-metric">
+                  <div class="field">
+                    <label for="est-horas-total-312">Carga horaria mínima de formación práctica (HS)</label>
+                    <input
+                      id="est-horas-total-312"
+                      name="horasMinimasTotal312"
+                      type="number"
+                      min="0"
+                      step="1"
+                      [ngModel]="draftHorasMinimasTotal312()"
+                      (ngModelChange)="draftHorasMinimasTotal312.set(parseNumeroNullable($event))"
+                      placeholder="Ej: 750"
+                    />
+                    <span class="field-error">Ingrese un valor mayor o igual a 0.</span>
+                  </div>
+                </div>
+
+                <label class="toggle-card">
+                  <input
+                    type="checkbox"
+                    name="practicaDistribuidaEnGrupos"
+                    [ngModel]="draftPracticaDistribuidaEnGrupos()"
+                    (ngModelChange)="onTogglePracticaPorGrupos($event)"
+                  />
+                  <span>
+                    <strong>La formación práctica se encuentra distribuida en grupos, áreas o modalidades específicas</strong>
+                    <span class="hint-block">
+                      Permite organizar ítems de práctica supervisada (laboratorio, campo, proyecto integrador, PPS, etc.) con horas mínimas por ítem.
+                    </span>
+                  </span>
+                </label>
+
+                @if (!draftPracticaDistribuidaEnGrupos()) {
+                  <div class="empty-panel">
+                    <p>
+                      Sin distribución por grupos: se controlará únicamente la carga horaria mínima
+                      total de formación práctica declarada arriba.
+                    </p>
+                    @if (!soloLectura() && !mostrarManual312()) {
+                      <button type="button" class="btn-xs" (click)="agregarArea312()">
+                        + Agregar fila manual 3.1.2 (opcional)
+                      </button>
+                    }
+                  </div>
+
+                  @if (mostrarManual312() || draftAreas312().length > 0) {
+                    <div class="subcard">
+                      <div class="subcard-head">
+                        <strong>Filas manuales de formación práctica (esquema clásico 3.1.2)</strong>
+                        @if (!soloLectura()) {
+                          <button type="button" class="btn-xs" (click)="agregarArea312()">
+                            + Agregar fila
+                          </button>
+                        }
+                      </div>
+                      @for (area of draftAreas312(); track area.localKey; let aIdx = $index) {
+                        <div class="area-row-min">
+                          <label class="chk-inline">
+                            <input
+                              type="checkbox"
+                              [name]="'a312-hab-' + area.localKey"
+                              [ngModel]="area.habilitada"
+                              (ngModelChange)="actualizarArea312(area.localKey, { habilitada: $event })"
+                            />
+                            <span>Activa</span>
+                          </label>
+                          <input
+                            type="text"
+                            [name]="'a312-nom-' + area.localKey"
+                            [attr.aria-label]="'Nombre de fila práctica 3.1.2 ' + (aIdx + 1)"
+                            [ngModel]="area.nombre"
+                            (ngModelChange)="actualizarArea312(area.localKey, { nombre: $event })"
+                            placeholder="Nombre de la modalidad o área práctica"
+                          />
+                          <div class="min-cell">
+                            <span class="min-tag">HS mín.</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              class="num-min-input"
+                              [name]="'a312-hs-' + area.localKey"
+                              [disabled]="!area.habilitada || soloLectura()"
+                              [ngModel]="area.horasMinimasCarrera"
+                              (ngModelChange)="actualizarArea312(area.localKey, { horasMinimasCarrera: parseNumeroNullable($event) })"
+                              placeholder="Opcional"
+                            />
+                          </div>
+                          @if (!soloLectura()) {
+                            <button
+                              type="button"
+                              class="btn-danger-xs"
+                              (click)="eliminarArea312(area.localKey)"
+                              aria-label="Eliminar fila 3.1.2"
+                            >
+                              ✕
+                            </button>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                } @else {
+                  <div class="section-toolbar">
+                    <span class="meta">
+                      {{ draftGruposPractica24().length }} grupo(s) · {{ cantidadItemsPractica24() }} ítem(s) práctico(s) activo(s)
+                    </span>
+                    @if (!soloLectura()) {
+                      <div class="toolbar-actions">
+                        @if (draftGruposPractica24().length === 0) {
+                          <button type="button" class="btn-xs" (click)="cargarPlantillaPractica24()">
+                            Cargar modalidades base
+                          </button>
+                        }
+                        <button type="button" class="btn-pri-sm" (click)="agregarGrupoPractica24()">
+                          + Agregar grupo práctico
+                        </button>
+                      </div>
+                    }
+                  </div>
+
+                  @for (grp of draftGruposPractica24(); track grp.localKey; let gIdx = $index) {
+                    <article class="grupo-card" [class.grupo-disabled]="!grp.habilitado">
+                      <div class="grupo-head">
+                        <label class="chk-inline">
+                          <input
+                            type="checkbox"
+                            [name]="'gp24-hab-' + grp.localKey"
+                            [ngModel]="grp.habilitado"
+                            (ngModelChange)="actualizarGrupoPractica24(grp.localKey, { habilitado: $event })"
+                          />
+                          <span>Habilitado</span>
+                        </label>
+                        <input
+                          type="text"
+                          class="grp-title"
+                          required
+                          [name]="'gp24-titulo-' + grp.localKey"
+                          [attr.aria-label]="'Título del grupo práctico ' + (gIdx + 1)"
+                          [ngModel]="grp.titulo"
+                          (ngModelChange)="actualizarGrupoPractica24(grp.localKey, { titulo: $event })"
+                          placeholder="Ej: Ámbitos de práctica / Modalidades de formación práctica"
+                        />
+                        <span class="hs-pill">Subtotal: {{ subtotalGrupoPractica24(grp) }} HS</span>
+                        @if (!soloLectura()) {
+                          <button
+                            type="button"
+                            class="btn-xs"
+                            (click)="actualizarGrupoPractica24(grp.localKey, { mostrarPegado: !grp.mostrarPegado })"
+                          >
+                            Pegar lista
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-xs"
+                            (click)="agregarItemPractica24(grp.localKey)"
+                          >
+                            + Ítem
+                          </button>
+                          <button
+                            type="button"
+                            class="btn-danger-xs"
+                            (click)="eliminarGrupoPractica24(grp.localKey)"
+                          >
+                            Eliminar grupo
+                          </button>
+                        }
+                      </div>
+
+                      <input
+                        type="text"
+                        class="grp-desc input-subtle"
+                        [name]="'gp24-desc-' + grp.localKey"
+                        [attr.aria-label]="'Descripción opcional del grupo práctico ' + (gIdx + 1)"
+                        [ngModel]="grp.descripcion"
+                        (ngModelChange)="actualizarGrupoPractica24(grp.localKey, { descripcion: $event })"
+                        placeholder="Descripción opcional del grupo de formación práctica"
+                      />
+
+                      @if (grp.mostrarPegado && !soloLectura()) {
+                        <div class="pegado-box">
+                          <textarea
+                            rows="3"
+                            [name]="'gp24-pegado-' + grp.localKey"
+                            [ngModel]="grp.pegadoMasivo"
+                            (ngModelChange)="actualizarGrupoPractica24(grp.localKey, { pegadoMasivo: $event })"
+                            placeholder="Pegue una línea por cada ítem de formación práctica..."
+                          ></textarea>
+                          <div class="pegado-actions">
+                            <button
+                              type="button"
+                              class="btn-xs"
+                              (click)="aplicarPegadoMasivo24(grp.localKey)"
+                            >
+                              Agregar líneas como ítems prácticos
+                            </button>
+                          </div>
+                        </div>
+                      }
+
+                      @if (grp.habilitado) {
+                        <div class="items-list">
+                          @for (it of grp.items; track it.localKey; let iIdx = $index) {
+                            <div class="area24-row" [class.row-disabled]="!it.habilitada">
+                              <span class="item-num">{{ iIdx + 1 }}.</span>
+                              <label class="chk-inline">
+                                <input
+                                  type="checkbox"
+                                  [name]="'it24-hab-' + it.localKey"
+                                  [ngModel]="it.habilitada"
+                                  (ngModelChange)="actualizarItemPractica24(grp.localKey, it.localKey, { habilitada: $event })"
+                                  [attr.aria-label]="'Habilitar ítem práctico ' + (iIdx + 1)"
+                                />
+                              </label>
+                              <input
+                                type="text"
+                                [name]="'it24-nom-' + it.localKey"
+                                [attr.aria-label]="'Nombre del ítem práctico ' + (iIdx + 1)"
+                                [ngModel]="it.nombre"
+                                (ngModelChange)="actualizarItemPractica24(grp.localKey, it.localKey, { nombre: $event })"
+                                placeholder="Ej: Prácticas en laboratorio / Proyecto integrador / PPS"
+                              />
+                              <div class="min-cell">
+                                <span class="min-tag">HS mín.</span>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  class="num-min-input"
+                                  [name]="'it24-hs-' + it.localKey"
+                                  [attr.aria-label]="'Horas mínimas del ítem práctico ' + (iIdx + 1)"
+                                  [disabled]="!it.habilitada || soloLectura()"
+                                  [ngModel]="it.horasMinimasCarrera"
+                                  (ngModelChange)="actualizarItemPractica24(grp.localKey, it.localKey, { horasMinimasCarrera: parseNumeroNullable($event) })"
+                                  placeholder="0"
+                                />
+                              </div>
+                              @if (!soloLectura()) {
+                                <button
+                                  type="button"
+                                  class="btn-danger-xs"
+                                  (click)="eliminarItemPractica24(grp.localKey, it.localKey)"
+                                  aria-label="Eliminar ítem práctico"
+                                >
+                                  ✕
+                                </button>
+                              }
+                            </div>
+                          } @empty {
+                            <p class="meta">Sin ítems aún. Use "+ Ítem" o "Pegar lista".</p>
+                          }
+                        </div>
+                      } @else {
+                        <p class="meta">Grupo deshabilitado: sus ítems no sumarán ni se exigirán en el plan.</p>
+                      }
+                    </article>
+                  } @empty {
+                    <div class="empty-panel">
+                      <p>Agregue un grupo práctico (o cargue las modalidades base) para definir horas por ítem.</p>
+                    </div>
+                  }
+                }
+
+                <!-- Suma de control 2.4 -->
+                <div class="sum-bar" [attr.data-estado]="estadoSuma24().estado">
+                  <div class="sum-metrics">
+                    <span>
+                      Suma práctica por ítems: <strong>{{ sumaHoras24() }} HS</strong>
+                    </span>
+                    <span class="sum-sep" aria-hidden="true">|</span>
+                    <span>
+                      Total mínimo práctico:
+                      <strong>
+                        {{ draftHorasMinimasTotal312() ? draftHorasMinimasTotal312() + ' HS' : 'Sin definir' }}
+                      </strong>
+                    </span>
+                  </div>
+                  <div class="sum-status">
+                    <span aria-hidden="true">{{ estadoSuma24().icono }} </span>
+                    <span>{{ estadoSuma24().texto }}</span>
+                  </div>
+                </div>
+              </fieldset>
+            </div>
+          </div>
+        </div>
+
+        <footer class="m-actions">
+          <div class="m-actions-nav">
+            <button
+              type="button"
+              class="btn-sec"
+              (click)="irTabAnterior()"
+              [disabled]="!puedeIrAnterior()"
+            >
+              ← Anterior
+            </button>
+            <button
+              type="button"
+              class="btn-sec"
+              (click)="irTabSiguiente()"
+              [disabled]="!puedeIrSiguiente()"
+            >
+              Siguiente →
+            </button>
+          </div>
+          <div class="m-actions-main">
+            @if (soloLectura() && editandoId() && canManageDetalle()) {
+              <button
+                type="button"
+                class="btn-pri"
+                (click)="crearNuevaVersionDesdeModal()"
+                [disabled]="procesando()"
+              >
+                Crear nueva versión
+              </button>
+            }
+            <button type="button" class="btn-sec" (click)="cerrarModal()">Cerrar</button>
+            @if (!soloLectura()) {
+              <button type="submit" class="btn-pri" [disabled]="procesando()">
+                {{ procesando() ? 'Guardando...' : 'Guardar Estándar' }}
+              </button>
+            }
+          </div>
+        </footer>
+      </form>
+    }
+  </dialog>
+</div>
