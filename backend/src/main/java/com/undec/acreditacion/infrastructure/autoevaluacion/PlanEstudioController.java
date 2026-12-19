@@ -302,6 +302,7 @@ public class PlanEstudioController {
         if (dto.carreraId() == null) {
             throw new DomainValidationException("El ID de la carrera es obligatorio");
         }
+        validarDuracionMeses(dto.duracionMeses());
         validarPermisoEscrituraPlan(dto.procesoId() == null);
         CarreraJpaEntity carrera = carreraRepository.findById(dto.carreraId())
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró la carrera con ID: " + dto.carreraId()));
@@ -375,7 +376,21 @@ public class PlanEstudioController {
     public ResponseEntity<PlanEstudioFt001Dto> actualizar(@PathVariable UUID id, @RequestBody PlanEstudioFt001Dto dto) {
         PlanEstudioFt001JpaEntity plan = planRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró el plan de estudio con ID: " + id));
+        validarDuracionMeses(dto.duracionMeses());
         validarPermisoEscrituraPlan(Boolean.TRUE.equals(plan.getEsMaestro()) || plan.getProcesoId() == null);
+
+        if (dto.estandarId() != null && estandarRepository != null) {
+            EstandarJpaEntity estandarAsignado = estandarRepository.findById(dto.estandarId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "No se encontró el estándar con ID: " + dto.estandarId()));
+            UUID carreraRefId = plan.getCarrera() != null ? plan.getCarrera().getId() : dto.carreraId();
+            if (carreraRefId == null || estandarAsignado.getCarrera() == null
+                    || !carreraRefId.equals(estandarAsignado.getCarrera().getId())) {
+                throw new DomainValidationException(
+                        "El estándar seleccionado no pertenece a la carrera del plan.");
+            }
+            plan.setEstandar(estandarAsignado);
+        }
 
         mapearDatosPlan(plan, dto);
         if (plan.getProcesoId() != null && procesoRepository.findById(plan.getProcesoId()).isEmpty()) {
@@ -763,6 +778,12 @@ public class PlanEstudioController {
         return new PlanYProcesoResuelto(planEntidad, effectiveProcesoId, totalActivas, planTrabajoOpt);
     }
 
+    private void validarDuracionMeses(Integer duracionMeses) {
+        if (duracionMeses != null && (duracionMeses < 0 || duracionMeses > 11)) {
+            throw new DomainValidationException("La duración en meses debe estar entre 0 y 11.");
+        }
+    }
+
     private void mapearDatosPlan(PlanEstudioFt001JpaEntity plan, PlanEstudioFt001Dto dto) {
         if (dto.nombrePlan() != null && !dto.nombrePlan().isBlank()) {
             plan.setNombrePlan(dto.nombrePlan().trim());
@@ -777,6 +798,11 @@ public class PlanEstudioController {
         plan.setAnioAprobacion(dto.anioAprobacion());
         plan.setAnioInicio(dto.anioInicio());
         plan.setDuracionAnios(dto.duracionAnios());
+        if (dto.duracionMeses() != null) {
+            plan.setDuracionMeses(dto.duracionMeses());
+        } else if (plan.getDuracionMeses() == null) {
+            plan.setDuracionMeses(0);
+        }
         plan.setOrientacionesJson(dto.orientacionesJson());
         plan.setFundamentacionModificaciones(dto.fundamentacionModificaciones());
         plan.setEstructuraSintetica(dto.estructuraSintetica());
@@ -888,7 +914,8 @@ public class PlanEstudioController {
                 plan.getActualizadoEn(),
                 estandarId,
                 estandarNombre,
-                estandarResolucion
+                estandarResolucion,
+                plan.getDuracionMeses()
         );
     }
 }

@@ -33,7 +33,8 @@ public record PlanEstudioFt001Dto(
         Instant actualizadoEn,
         UUID estandarId,
         String estandarNombre,
-        String estandarResolucion
+        String estandarResolucion,
+        Integer duracionMeses
 ) {
     public PlanEstudioFt001Dto(
             UUID id,
@@ -68,6 +69,46 @@ public record PlanEstudioFt001Dto(
                 estructuraSintetica, horasPresenciales, horasNoPresenciales, horasTotales,
                 horasOptativasMinimas, actividadesComunesCiclo, tituloIntermedioDenominacion,
                 tituloIntermedioDuracion, tituloIntermedioActividades, instanciaFinalGraduacion,
-                otraInformacion, activo, asignaturas, creadoEn, actualizadoEn, null, null, null);
+                otraInformacion, activo, asignaturas, creadoEn, actualizadoEn, null, null, null, null);
+    }
+
+    public PlanEstudioFt001Dto(
+            UUID id,
+            UUID carreraId,
+            String carreraNombre,
+            UUID procesoId,
+            String nombrePlan,
+            String codigoResolucion,
+            Integer anioAprobacion,
+            Integer anioInicio,
+            Integer duracionAnios,
+            String orientacionesJson,
+            String fundamentacionModificaciones,
+            String estructuraSintetica,
+            Integer horasPresenciales,
+            Integer horasNoPresenciales,
+            Integer horasTotales,
+            Integer horasOptativasMinimas,
+            String actividadesComunesCiclo,
+            String tituloIntermedioDenominacion,
+            String tituloIntermedioDuracion,
+            String tituloIntermedioActividades,
+            String instanciaFinalGraduacion,
+            String otraInformacion,
+            Boolean activo,
+            List<ActividadCurricularPlanDto> asignaturas,
+            Instant creadoEn,
+            Instant actualizadoEn,
+            UUID estandarId,
+            String estandarNombre,
+            String estandarResolucion
+    ) {
+        this(id, carreraId, carreraNombre, procesoId, nombrePlan, codigoResolucion, anioAprobacion,
+                anioInicio, duracionAnios, orientacionesJson, fundamentacionModificaciones,
+                estructuraSintetica, horasPresenciales, horasNoPresenciales, horasTotales,
+                horasOptativasMinimas, actividadesComunesCiclo, tituloIntermedioDenominacion,
+                tituloIntermedioDuracion, tituloIntermedioActividades, instanciaFinalGraduacion,
+                otraInformacion, activo, asignaturas, creadoEn, actualizadoEn,
+                estandarId, estandarNombre, estandarResolucion, null);
     }
 }

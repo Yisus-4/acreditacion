@@ -148,19 +148,12 @@ public class DatosCentralesService {
         if (req.nombrePlan() == null || req.nombrePlan().isBlank()) {
             throw new DomainValidationException("El nombre del plan de estudio es obligatorio");
         }
+        validarDuracionMeses(req.duracionMeses());
 
         CarreraJpaEntity carrera = carreraRepository.findById(req.carreraId())
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró la carrera ID: " + req.carreraId()));
 
-        EstandarJpaEntity estandarVigente = null;
-        if (estandarRepository != null) {
-            estandarVigente = estandarRepository
-                    .findByCarreraIdAndEstadoVigencia(carrera.getId(), EstadoVigenciaEstandar.VIGENTE)
-                    .orElseThrow(() -> new DomainValidationException(
-                            "La carrera '" + carrera.getNombre()
-                                    + "' no tiene un Estándar vigente configurado. "
-                                    + "Configure un estándar vigente en Gestión Académica -> Estándares antes de crear un plan de estudio."));
-        }
+        EstandarJpaEntity estandarVigente = resolverEstandarParaPlan(carrera, req.estandarId(), true);
 
         PlanEstudioFt001JpaEntity plan = new PlanEstudioFt001JpaEntity();
         plan.setId(UUID.randomUUID());
@@ -175,6 +168,7 @@ public class DatosCentralesService {
         plan.setAnioAprobacion(req.anioAprobacion());
         plan.setAnioInicio(req.anioInicio());
         plan.setDuracionAnios(req.duracionAnios());
+        plan.setDuracionMeses(req.duracionMeses() != null ? req.duracionMeses() : 0);
         plan.setHorasPresenciales(req.horasPresenciales());
         plan.setHorasNoPresenciales(req.horasNoPresenciales());
         plan.setHorasTotales(req.horasTotales());
@@ -229,6 +223,7 @@ public class DatosCentralesService {
         if (req.nombrePlan() == null || req.nombrePlan().isBlank()) {
             throw new DomainValidationException("El nombre del plan de estudio es obligatorio");
         }
+        validarDuracionMeses(req.duracionMeses());
 
         PlanEstudioFt001JpaEntity plan = planRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("No se encontró el plan de estudio ID: " + id));
@@ -237,10 +232,21 @@ public class DatosCentralesService {
             throw new DomainValidationException("Solo se pueden editar planes maestros desde Gestión Académica");
         }
 
-        if (req.carreraId() != null && (plan.getCarrera() == null || !req.carreraId().equals(plan.getCarrera().getId()))) {
+        boolean carreraCambiada = req.carreraId() != null
+                && (plan.getCarrera() == null || !req.carreraId().equals(plan.getCarrera().getId()));
+        if (carreraCambiada) {
             CarreraJpaEntity carrera = carreraRepository.findById(req.carreraId())
                     .orElseThrow(() -> new ResourceNotFoundException("No se encontró la carrera ID: " + req.carreraId()));
             plan.setCarrera(carrera);
+        }
+
+        if (req.estandarId() != null) {
+            if (estandarRepository != null) {
+                EstandarJpaEntity estandar = resolverEstandarParaPlan(plan.getCarrera(), req.estandarId(), false);
+                plan.setEstandar(estandar);
+            }
+        } else if (carreraCambiada) {
+            plan.setEstandar(resolverEstandarParaPlan(plan.getCarrera(), null, false));
         }
 
         plan.setNombrePlan(req.nombrePlan().trim());
@@ -252,7 +258,13 @@ public class DatosCentralesService {
             plan.setAnioInicio(req.anioInicio());
         }
         plan.setDuracionAnios(req.duracionAnios());
+        if (req.duracionMeses() != null) {
+            plan.setDuracionMeses(req.duracionMeses());
+        }
         plan.setHorasTotales(req.horasTotales());
+        if (req.orientacionesJson() != null) {
+            plan.setOrientacionesJson(req.orientacionesJson());
+        }
         plan.setActualizadoEn(Instant.now());
 
         PlanEstudioFt001JpaEntity guardado = planRepository.save(plan);
@@ -632,6 +644,42 @@ public class DatosCentralesService {
         return field != null && field.toLowerCase(Locale.ROOT).contains(lowerQuery);
     }
 
+    private void validarDuracionMeses(Integer duracionMeses) {
+        if (duracionMeses != null && (duracionMeses < 0 || duracionMeses > 11)) {
+            throw new DomainValidationException("La duración en meses debe estar entre 0 y 11.");
+        }
+    }
+
+    private EstandarJpaEntity resolverEstandarParaPlan(
+            CarreraJpaEntity carrera,
+            UUID estandarIdSolicitado,
+            boolean exigirVigenteSiNulo
+    ) {
+        if (estandarRepository == null) {
+            return null;
+        }
+        if (estandarIdSolicitado != null) {
+            EstandarJpaEntity estandar = estandarRepository.findById(estandarIdSolicitado)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "No se encontró el estándar con ID: " + estandarIdSolicitado));
+            if (carrera == null || estandar.getCarrera() == null
+                    || !carrera.getId().equals(estandar.getCarrera().getId())) {
+                throw new DomainValidationException(
+                        "El estándar seleccionado no pertenece a la carrera del plan.");
+            }
+            return estandar;
+        }
+        Optional<EstandarJpaEntity> vigenteOpt = estandarRepository
+                .findByCarreraIdAndEstadoVigencia(carrera.getId(), EstadoVigenciaEstandar.VIGENTE);
+        if (exigirVigenteSiNulo) {
+            return vigenteOpt.orElseThrow(() -> new DomainValidationException(
+                    "La carrera '" + carrera.getNombre()
+                            + "' no tiene un Estándar vigente configurado. "
+                            + "Configure un estándar vigente en Gestión Académica -> Estándares antes de crear un plan de estudio."));
+        }
+        return vigenteOpt.orElse(null);
+    }
+
     private PlanEstudioMaestroDto toPlanDto(PlanEstudioFt001JpaEntity p) {
         return new PlanEstudioMaestroDto(
                 p.getId(),
@@ -655,7 +703,9 @@ public class DatosCentralesService {
                 p.getActualizadoEn(),
                 p.getEstandar() != null ? p.getEstandar().getId() : null,
                 p.getEstandar() != null ? p.getEstandar().getNombre() : null,
-                p.getEstandar() != null ? p.getEstandar().getResolucionMinisterial() : null
+                p.getEstandar() != null ? p.getEstandar().getResolucionMinisterial() : null,
+                p.getDuracionMeses(),
+                p.getOrientacionesJson()
         );
     }
 

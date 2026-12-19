@@ -29,6 +29,12 @@ export interface AsignacionCatedra {
   cargaHorariaSemanal?: number;
 }
 
+export interface OrientacionPlanFt001 {
+  denominacion: string;
+  resolucionAprobacion: string;
+  observaciones: string;
+}
+
 export interface PlanEstudioMaestro {
   id: string;
   carreraId: string;
@@ -41,7 +47,9 @@ export interface PlanEstudioMaestro {
   anioAprobacion?: number;
   anioInicio?: number;
   duracionAnios?: number;
+  duracionMeses?: number | null;
   horasTotales?: number;
+  orientacionesJson?: string | null;
   activo?: boolean;
   cantidadAsignaturas?: number;
   estandarId?: string;
@@ -81,7 +89,10 @@ export interface CrearPlanEstudioMaestroRequest {
   anioAprobacion?: number;
   anioInicio?: number;
   duracionAnios?: number;
+  duracionMeses?: number;
   horasTotales?: number;
+  orientacionesJson?: string;
+  estandarId?: string;
 }
 
 export interface CrearCuerpoAcademicoMaestroRequest {
