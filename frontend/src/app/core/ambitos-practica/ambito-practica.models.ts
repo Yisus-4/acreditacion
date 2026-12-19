@@ -40,6 +40,19 @@ export interface ActividadVinculadaResumen {
   nombre: string;
 }
 
+export interface AmbitoPracticaActividad {
+  id?: string;
+  ambitoPracticaId: string;
+  actividadCurricularId: string;
+  actividadCodigo?: string;
+  actividadNombre?: string;
+  planEstudioId?: string;
+  planEstudioNombre?: string;
+  carreraNombre?: string;
+  observaciones?: string;
+  creadoEn?: string;
+}
+
 export interface AutoevaluacionCarreraAmbito {
   id?: string;
   carreraId: string;

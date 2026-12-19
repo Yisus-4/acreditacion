@@ -1,7 +1,12 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { AmbitoPractica, AutoevaluacionCarreraAmbito, TipoCategoriaAmbito } from './ambito-practica.models';
+import {
+  AmbitoPractica,
+  AmbitoPracticaActividad,
+  AutoevaluacionCarreraAmbito,
+  TipoCategoriaAmbito,
+} from './ambito-practica.models';
 import { DocenteResumen } from '../planes-estudio/plan-estudio.models';
 
 @Injectable({
@@ -43,6 +48,23 @@ export class AmbitoPracticaService {
 
   eliminarAmbito(id: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  }
+
+  listarActividadesMaestras(ambitoId: string): Observable<AmbitoPracticaActividad[]> {
+    return this.http.get<AmbitoPracticaActividad[]>(`${this.baseUrl}/${ambitoId}/actividades-maestras`);
+  }
+
+  guardarActividadesMaestras(
+    ambitoId: string,
+    actividadCurricularIds: string[]
+  ): Observable<AmbitoPracticaActividad[]> {
+    return this.http.put<AmbitoPracticaActividad[]>(`${this.baseUrl}/${ambitoId}/actividades-maestras`, {
+      actividadCurricularIds,
+    });
+  }
+
+  listarAmbitosPorActividad(actividadCurricularId: string): Observable<AmbitoPractica[]> {
+    return this.http.get<AmbitoPractica[]>(`${this.baseUrl}/por-actividad/${actividadCurricularId}`);
   }
 
   listarAutoevaluaciones(carreraId?: string, procesoId?: string): Observable<AutoevaluacionCarreraAmbito[]> {
