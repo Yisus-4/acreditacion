@@ -10,6 +10,7 @@ import com.undec.acreditacion.application.input.RegistrarCarreraUseCase;
 import com.undec.acreditacion.domain.entities.Carrera;
 import com.undec.acreditacion.domain.entities.EstadoCarrera;
 import com.undec.acreditacion.domain.entities.ModalidadCarrera;
+import com.undec.acreditacion.domain.entities.TipoCarrera;
 import com.undec.acreditacion.domain.exceptions.DomainValidationException;
 import com.undec.acreditacion.infrastructure.estructura.dto.ActualizarCarreraRequest;
 import com.undec.acreditacion.infrastructure.estructura.dto.CambiarEstadoRequest;
@@ -76,6 +77,7 @@ public class CarreraController {
     ) {
         ModalidadCarrera modalidad = parseModalidad(request.modalidad());
         EstadoCarrera estado = parseEstado(request.estado());
+        TipoCarrera tipoCarrera = parseTipoCarrera(request.tipoCarrera(), TipoCarrera.GRADO);
 
         RegistrarCarreraCommand command = new RegistrarCarreraCommand(
                 request.unidadAcademicaId(),
@@ -87,7 +89,15 @@ public class CarreraController {
                 request.tituloOtorgado(),
                 request.duracionAnios(),
                 request.descripcion(),
-                request.sedesIds()
+                request.sedesIds(),
+                request.unidadAcademicaConeauId(),
+                request.duracionMeses(),
+                tipoCarrera,
+                request.tituloTroncalId(),
+                request.tituloIntermedio(),
+                request.nroResolucionMinisterial(),
+                request.anioCreacion(),
+                request.anioInicio()
         );
 
         Carrera creada = registrarCarreraUseCase.registrar(command);
@@ -102,6 +112,7 @@ public class CarreraController {
     ) {
         ModalidadCarrera modalidad = parseModalidad(request.modalidad());
         EstadoCarrera estado = parseEstado(request.estado());
+        TipoCarrera tipoCarrera = parseTipoCarrera(request.tipoCarrera(), null);
 
         ActualizarCarreraCommand command = new ActualizarCarreraCommand(
                 id,
@@ -114,7 +125,16 @@ public class CarreraController {
                 request.duracionAnios(),
                 request.descripcion(),
                 request.activo(),
-                request.sedesIds()
+                request.sedesIds(),
+                request.unidadAcademicaConeauId(),
+                request.duracionMeses(),
+                tipoCarrera,
+                request.tituloTroncalId(),
+                request.tituloIntermedio(),
+                request.nroResolucionMinisterial(),
+                request.anioCreacion(),
+                request.anioInicio(),
+                true
         );
 
         Carrera actualizada = actualizarCarreraUseCase.actualizar(command);
@@ -155,6 +175,19 @@ public class CarreraController {
                     : EstadoCarrera.EN_FUNCIONAMIENTO;
         } catch (IllegalArgumentException e) {
             throw new DomainValidationException("Estado inválido. Debe ser NUEVA o EN_FUNCIONAMIENTO");
+        }
+    }
+
+    private TipoCarrera parseTipoCarrera(String tipoStr, TipoCarrera fallback) {
+        if (tipoStr == null || tipoStr.isBlank()) {
+            return fallback;
+        }
+        try {
+            return TipoCarrera.valueOf(tipoStr.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            throw new DomainValidationException(
+                    "Tipo de carrera inválido. Debe ser PREGRADO, TERCIARIO, GRADO, ESPECIALIZACION, MAESTRIA o DOCTORADO"
+            );
         }
     }
 }

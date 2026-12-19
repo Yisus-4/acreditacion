@@ -88,19 +88,49 @@ export interface ActualizarSedeLocalizacionData {
 
 export type ModalidadCarrera = 'PRESENCIAL' | 'DISTANCIA';
 export type EstadoCarrera = 'NUEVA' | 'EN_FUNCIONAMIENTO';
+export type TipoCarrera =
+  | 'PREGRADO'
+  | 'TERCIARIO'
+  | 'GRADO'
+  | 'ESPECIALIZACION'
+  | 'MAESTRIA'
+  | 'DOCTORADO';
+
+export interface TituloTroncalResponse {
+  id: string;
+  codigo: string;
+  denominacion: string;
+  activo: boolean;
+}
+
+export interface CrearTituloTroncalData {
+  codigo?: string;
+  denominacion: string;
+}
 
 export interface CarreraResponse {
   id: string;
   unidadAcademicaId: string;
+  escuelaId?: string;
+  unidadAcademicaConeauId?: string;
+  unidadAcademicaConeauNombre?: string;
   nombre: string;
   sigla?: string;
   descripcion?: string;
-  nivel: 'GRADO';
+  nivel: TipoCarrera | string;
+  tipoCarrera?: TipoCarrera;
   areaDisciplinaria: string;
   modalidad: ModalidadCarrera;
   estado: EstadoCarrera;
   tituloOtorgado?: string;
+  tituloTroncalId?: string;
+  tituloTroncalNombre?: string;
+  tituloIntermedio?: string;
+  nroResolucionMinisterial?: string;
   duracionAnios?: number;
+  duracionMeses?: number;
+  anioCreacion?: number;
+  anioInicio?: number;
   activo: boolean;
   sedesIds: string[];
   creadoEn: string;
@@ -109,26 +139,42 @@ export interface CarreraResponse {
 
 export interface RegistrarCarreraData {
   unidadAcademicaId: string;
+  unidadAcademicaConeauId?: string;
   nombre: string;
   sigla?: string;
   descripcion?: string;
-  areaDisciplinaria: string;
+  tipoCarrera?: TipoCarrera;
+  areaDisciplinaria?: string;
   modalidad: ModalidadCarrera;
   estado: EstadoCarrera;
   tituloOtorgado?: string;
+  tituloTroncalId?: string;
+  tituloIntermedio?: string;
+  nroResolucionMinisterial?: string;
   duracionAnios?: number;
+  duracionMeses?: number;
+  anioCreacion?: number;
+  anioInicio?: number;
   sedesIds?: string[];
 }
 
 export interface ActualizarCarreraData {
+  unidadAcademicaConeauId?: string;
   nombre: string;
   sigla?: string;
   descripcion?: string;
-  areaDisciplinaria: string;
+  tipoCarrera?: TipoCarrera;
+  areaDisciplinaria?: string;
   modalidad: ModalidadCarrera;
   estado: EstadoCarrera;
   tituloOtorgado?: string;
+  tituloTroncalId?: string;
+  tituloIntermedio?: string;
+  nroResolucionMinisterial?: string;
   duracionAnios?: number;
+  duracionMeses?: number;
+  anioCreacion?: number;
+  anioInicio?: number;
   activo?: boolean;
   sedesIds?: string[];
 }

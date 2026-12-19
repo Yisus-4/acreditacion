@@ -9,10 +9,10 @@ import java.util.UUID;
 
 public interface SpringDataCarreraRepository extends JpaRepository<CarreraJpaEntity, UUID> {
 
-    @Query("SELECT c FROM CarreraJpaEntity c LEFT JOIN FETCH c.sedes WHERE c.unidadAcademica.id = :unidadAcademicaId")
+    @Query("SELECT DISTINCT c FROM CarreraJpaEntity c LEFT JOIN FETCH c.sedes LEFT JOIN FETCH c.unidadAcademicaConeau LEFT JOIN FETCH c.tituloTroncal WHERE c.unidadAcademica.id = :unidadAcademicaId")
     List<CarreraJpaEntity> findByUnidadAcademicaId(@Param("unidadAcademicaId") UUID unidadAcademicaId);
 
-    @Query("SELECT c FROM CarreraJpaEntity c LEFT JOIN FETCH c.sedes")
+    @Query("SELECT DISTINCT c FROM CarreraJpaEntity c LEFT JOIN FETCH c.sedes LEFT JOIN FETCH c.unidadAcademicaConeau LEFT JOIN FETCH c.tituloTroncal")
     List<CarreraJpaEntity> findAllWithSedes();
 
     boolean existsByUnidadAcademicaIdAndNombre(UUID unidadAcademicaId, String nombre);

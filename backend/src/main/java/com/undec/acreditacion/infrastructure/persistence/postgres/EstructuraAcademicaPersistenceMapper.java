@@ -4,6 +4,7 @@ import com.undec.acreditacion.domain.entities.Carrera;
 import com.undec.acreditacion.domain.entities.EstadoCarrera;
 import com.undec.acreditacion.domain.entities.ModalidadCarrera;
 import com.undec.acreditacion.domain.entities.SedeLocalizacion;
+import com.undec.acreditacion.domain.entities.TipoCarrera;
 import com.undec.acreditacion.domain.entities.UnidadAcademica;
 import org.springframework.stereotype.Component;
 
@@ -118,17 +119,28 @@ public class EstructuraAcademicaPersistenceMapper {
                 ? entity.getSedes().stream().map(SedeLocalizacionJpaEntity::getId).toList()
                 : Collections.emptyList();
 
-        return Carrera.rehydrate(
+        TipoCarrera tipoCarrera = resolverTipoCarrera(entity.getTipoCarrera(), entity.getNivel());
+
+        return Carrera.rehydrateConeau(
                 entity.getId(),
+                entity.getUnidadAcademicaConeau() != null ? entity.getUnidadAcademicaConeau().getId() : null,
+                entity.getUnidadAcademicaConeau() != null ? entity.getUnidadAcademicaConeau().getDenominacion() : null,
                 entity.getUnidadAcademica() != null ? entity.getUnidadAcademica().getId() : null,
                 entity.getNombre(),
                 entity.getSigla(),
-                entity.getNivel(),
+                tipoCarrera,
                 entity.getAreaDisciplinaria(),
                 ModalidadCarrera.valueOf(entity.getModalidad()),
                 EstadoCarrera.valueOf(entity.getEstado()),
                 entity.getTituloOtorgado(),
+                entity.getTituloTroncal() != null ? entity.getTituloTroncal().getId() : null,
+                entity.getTituloTroncal() != null ? entity.getTituloTroncal().getDenominacion() : null,
+                entity.getTituloIntermedio(),
+                entity.getNroResolucionMinisterial(),
                 entity.getDuracionAnios(),
+                entity.getDuracionMeses() != null ? entity.getDuracionMeses() : 0,
+                entity.getAnioCreacion(),
+                entity.getAnioInicio(),
                 entity.getDescripcion(),
                 entity.isActivo(),
                 entity.getCreadoEn(),
@@ -140,20 +152,37 @@ public class EstructuraAcademicaPersistenceMapper {
     public CarreraJpaEntity toJpa(Carrera domain,
                                   UnidadAcademicaJpaEntity unidadAcademica,
                                   Set<SedeLocalizacionJpaEntity> sedes) {
+        return toJpa(domain, unidadAcademica, sedes, null, null);
+    }
+
+    public CarreraJpaEntity toJpa(Carrera domain,
+                                  UnidadAcademicaJpaEntity unidadAcademica,
+                                  Set<SedeLocalizacionJpaEntity> sedes,
+                                  UnidadAcademicaConeauJpaEntity unidadAcademicaConeau,
+                                  CatalogoTituloTroncalJpaEntity tituloTroncal) {
         if (domain == null) {
             return null;
         }
+        TipoCarrera tipoCarrera = domain.getTipoCarrera() != null ? domain.getTipoCarrera() : TipoCarrera.GRADO;
         CarreraJpaEntity entity = new CarreraJpaEntity();
         entity.setId(domain.getId());
+        entity.setUnidadAcademicaConeau(unidadAcademicaConeau);
         entity.setUnidadAcademica(unidadAcademica);
         entity.setNombre(domain.getNombre());
         entity.setSigla(domain.getSigla());
-        entity.setNivel(domain.getNivel());
+        entity.setTipoCarrera(tipoCarrera.name());
+        entity.setNivel(tipoCarrera.name());
         entity.setAreaDisciplinaria(domain.getAreaDisciplinaria());
         entity.setModalidad(domain.getModalidad().name());
         entity.setEstado(domain.getEstado().name());
         entity.setTituloOtorgado(domain.getTituloOtorgado());
+        entity.setTituloTroncal(tituloTroncal);
+        entity.setTituloIntermedio(domain.getTituloIntermedio());
+        entity.setNroResolucionMinisterial(domain.getNroResolucionMinisterial());
         entity.setDuracionAnios(domain.getDuracionAnios());
+        entity.setDuracionMeses(domain.getDuracionMeses() != null ? domain.getDuracionMeses() : 0);
+        entity.setAnioCreacion(domain.getAnioCreacion());
+        entity.setAnioInicio(domain.getAnioInicio());
         entity.setDescripcion(domain.getDescripcion());
         entity.setActivo(domain.isActivo());
         entity.setCreadoEn(domain.getCreadoEn());
@@ -162,5 +191,17 @@ public class EstructuraAcademicaPersistenceMapper {
             entity.setSedes(sedes);
         }
         return entity;
+    }
+
+    private TipoCarrera resolverTipoCarrera(String tipoCarreraStr, String nivelStr) {
+        String raw = tipoCarreraStr != null && !tipoCarreraStr.isBlank() ? tipoCarreraStr : nivelStr;
+        if (raw == null || raw.isBlank()) {
+            return TipoCarrera.GRADO;
+        }
+        try {
+            return TipoCarrera.valueOf(raw.trim().toUpperCase());
+        } catch (IllegalArgumentException ex) {
+            return TipoCarrera.GRADO;
+        }
     }
 }

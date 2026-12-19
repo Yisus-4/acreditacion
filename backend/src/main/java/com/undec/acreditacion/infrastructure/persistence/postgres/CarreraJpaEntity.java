@@ -25,6 +25,10 @@ public class CarreraJpaEntity {
     private UUID id;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "unidad_academica_coneau_id")
+    private UnidadAcademicaConeauJpaEntity unidadAcademicaConeau;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "unidad_academica_id", nullable = false)
     private UnidadAcademicaJpaEntity unidadAcademica;
 
@@ -36,6 +40,9 @@ public class CarreraJpaEntity {
 
     @Column(name = "nivel", nullable = false, length = 50)
     private String nivel;
+
+    @Column(name = "tipo_carrera", nullable = false, length = 40)
+    private String tipoCarrera = "GRADO";
 
     @Column(name = "area_disciplinaria", nullable = false, length = 150)
     private String areaDisciplinaria;
@@ -49,8 +56,27 @@ public class CarreraJpaEntity {
     @Column(name = "titulo_otorgado")
     private String tituloOtorgado;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "titulo_troncal_id")
+    private CatalogoTituloTroncalJpaEntity tituloTroncal;
+
+    @Column(name = "titulo_intermedio")
+    private String tituloIntermedio;
+
+    @Column(name = "nro_resolucion_ministerial", length = 120)
+    private String nroResolucionMinisterial;
+
     @Column(name = "duracion_anios")
     private Integer duracionAnios;
+
+    @Column(name = "duracion_meses")
+    private Integer duracionMeses = 0;
+
+    @Column(name = "anio_creacion")
+    private Integer anioCreacion;
+
+    @Column(name = "anio_inicio")
+    private Integer anioInicio;
 
     @Column(name = "descripcion")
     private String descripcion;
@@ -81,6 +107,14 @@ public class CarreraJpaEntity {
 
     public void setId(UUID id) {
         this.id = id;
+    }
+
+    public UnidadAcademicaConeauJpaEntity getUnidadAcademicaConeau() {
+        return unidadAcademicaConeau;
+    }
+
+    public void setUnidadAcademicaConeau(UnidadAcademicaConeauJpaEntity unidadAcademicaConeau) {
+        this.unidadAcademicaConeau = unidadAcademicaConeau;
     }
 
     public UnidadAcademicaJpaEntity getUnidadAcademica() {
@@ -115,6 +149,14 @@ public class CarreraJpaEntity {
         this.nivel = nivel;
     }
 
+    public String getTipoCarrera() {
+        return tipoCarrera;
+    }
+
+    public void setTipoCarrera(String tipoCarrera) {
+        this.tipoCarrera = tipoCarrera;
+    }
+
     public String getAreaDisciplinaria() {
         return areaDisciplinaria;
     }
@@ -147,12 +189,60 @@ public class CarreraJpaEntity {
         this.tituloOtorgado = tituloOtorgado;
     }
 
+    public CatalogoTituloTroncalJpaEntity getTituloTroncal() {
+        return tituloTroncal;
+    }
+
+    public void setTituloTroncal(CatalogoTituloTroncalJpaEntity tituloTroncal) {
+        this.tituloTroncal = tituloTroncal;
+    }
+
+    public String getTituloIntermedio() {
+        return tituloIntermedio;
+    }
+
+    public void setTituloIntermedio(String tituloIntermedio) {
+        this.tituloIntermedio = tituloIntermedio;
+    }
+
+    public String getNroResolucionMinisterial() {
+        return nroResolucionMinisterial;
+    }
+
+    public void setNroResolucionMinisterial(String nroResolucionMinisterial) {
+        this.nroResolucionMinisterial = nroResolucionMinisterial;
+    }
+
     public Integer getDuracionAnios() {
         return duracionAnios;
     }
 
     public void setDuracionAnios(Integer duracionAnios) {
         this.duracionAnios = duracionAnios;
+    }
+
+    public Integer getDuracionMeses() {
+        return duracionMeses;
+    }
+
+    public void setDuracionMeses(Integer duracionMeses) {
+        this.duracionMeses = duracionMeses;
+    }
+
+    public Integer getAnioCreacion() {
+        return anioCreacion;
+    }
+
+    public void setAnioCreacion(Integer anioCreacion) {
+        this.anioCreacion = anioCreacion;
+    }
+
+    public Integer getAnioInicio() {
+        return anioInicio;
+    }
+
+    public void setAnioInicio(Integer anioInicio) {
+        this.anioInicio = anioInicio;
     }
 
     public String getDescripcion() {

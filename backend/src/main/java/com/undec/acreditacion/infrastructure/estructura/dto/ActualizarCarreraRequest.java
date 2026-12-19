@@ -13,6 +13,47 @@ public record ActualizarCarreraRequest(
         Integer duracionAnios,
         String descripcion,
         Boolean activo,
-        List<UUID> sedesIds
+        List<UUID> sedesIds,
+        UUID unidadAcademicaConeauId,
+        Integer duracionMeses,
+        String tipoCarrera,
+        UUID tituloTroncalId,
+        String tituloIntermedio,
+        String nroResolucionMinisterial,
+        Integer anioCreacion,
+        Integer anioInicio
 ) {
+    public ActualizarCarreraRequest(
+            String nombre,
+            String sigla,
+            String areaDisciplinaria,
+            String modalidad,
+            String estado,
+            String tituloOtorgado,
+            Integer duracionAnios,
+            String descripcion,
+            Boolean activo,
+            List<UUID> sedesIds
+    ) {
+        this(
+                nombre,
+                sigla,
+                areaDisciplinaria,
+                modalidad,
+                estado,
+                tituloOtorgado,
+                duracionAnios,
+                descripcion,
+                activo,
+                sedesIds,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null
+        );
+    }
 }
