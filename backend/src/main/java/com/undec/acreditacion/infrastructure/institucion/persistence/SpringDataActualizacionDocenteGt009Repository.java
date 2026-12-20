@@ -15,12 +15,12 @@ public interface SpringDataActualizacionDocenteGt009Repository
     @Query("SELECT a FROM ActualizacionDocenteGt009JpaEntity a " +
            "LEFT JOIN FETCH a.departamentoAcademico d " +
            "WHERE (:anio IS NULL OR a.anio = :anio) " +
-           "AND (:tipo IS NULL OR UPPER(a.tipoActividad) = UPPER(:tipo)) " +
-           "AND (:q IS NULL OR " +
-           "     LOWER(a.denominacion) LIKE LOWER(CONCAT('%', :q, '%')) OR " +
-           "     LOWER(COALESCE(a.institucionOrganizadora, '')) LIKE LOWER(CONCAT('%', :q, '%')) OR " +
-           "     LOWER(COALESCE(a.resolucionAprobacion, '')) LIKE LOWER(CONCAT('%', :q, '%')) OR " +
-           "     LOWER(COALESCE(a.destinatarios, '')) LIKE LOWER(CONCAT('%', :q, '%'))) " +
+           "AND (CAST(:tipo AS string) IS NULL OR UPPER(a.tipoActividad) = UPPER(CAST(:tipo AS string))) " +
+           "AND (CAST(:q AS string) IS NULL OR " +
+           "     LOWER(a.denominacion) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%')) OR " +
+           "     LOWER(COALESCE(a.institucionOrganizadora, '')) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%')) OR " +
+           "     LOWER(COALESCE(a.resolucionAprobacion, '')) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%')) OR " +
+           "     LOWER(COALESCE(a.destinatarios, '')) LIKE LOWER(CONCAT('%', CAST(:q AS string), '%'))) " +
            "ORDER BY a.anio DESC, a.denominacion ASC")
     List<ActualizacionDocenteGt009JpaEntity> buscar(
             @Param("anio") Integer anio,

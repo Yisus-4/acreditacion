@@ -114,6 +114,7 @@ def start_backend() -> None:
         subprocess.Popen(["powershell", "-NoExit", "-Command", cmd])
     elif OS_NAME == "Darwin":  # macOS
         jdk_candidates = [
+            Path.home() / ".sdkman/candidates/java/current",
             Path("/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"),
             Path("/opt/homebrew/opt/openjdk/libexec/openjdk.jdk/Contents/Home"),
             Path("/usr/local/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home"),
@@ -144,24 +145,32 @@ def start_frontend() -> None:
     """Inicia el Frontend Angular en una terminal dedicada según el SO."""
     print_colored("[3/4] Iniciando Frontend (Angular en puerto 4200)...", YELLOW)
 
+    # En git worktrees donde node_modules es un symlink, pnpm intenta borrar y reinstalar
+    # interactivamente el directorio; usar npm start evita ese prompt y ejecuta ng serve directo.
+    frontend_cmd = "npm start" if (FRONTEND_DIR / "node_modules").is_symlink() else "pnpm start"
+
     if OS_NAME == "Windows":
         cmd = (
             f"$Host.UI.RawUI.WindowTitle='Frontend — UNdeC Acreditacion (4200)'; "
             f"Set-Location '{FRONTEND_DIR}'; "
             f"Write-Host 'Iniciando Frontend Angular...' -ForegroundColor Cyan; "
-            f"pnpm start"
+            f"{frontend_cmd}"
         )
         subprocess.Popen(["powershell", "-NoExit", "-Command", cmd])
     elif OS_NAME == "Darwin":  # macOS
-        script = f'tell application "Terminal" to do script "cd \\"{FRONTEND_DIR}\\" && echo \\"Iniciando Frontend...\\" && pnpm start"'
+        path_export = 'export PATH=\\"/opt/homebrew/bin:/usr/local/bin:$PATH\\" && '
+        script = (
+            f'tell application "Terminal" to do script '
+            f'"{path_export}cd \\"{FRONTEND_DIR}\\" && echo \\"Iniciando Frontend...\\" && {frontend_cmd}"'
+        )
         subprocess.Popen(["osascript", "-e", script])
     else:  # Linux
         terminal = shutil.which("gnome-terminal") or shutil.which("x-terminal-emulator")
         if terminal:
-            subprocess.Popen([terminal, "--", "bash", "-c", f"cd '{FRONTEND_DIR}' && pnpm start; exec bash"])
+            subprocess.Popen([terminal, "--", "bash", "-c", f"cd '{FRONTEND_DIR}' && {frontend_cmd}; exec bash"])
         else:
             log_file = open(ROOT_DIR / "frontend.log", "a")
-            subprocess.Popen(["pnpm", "start"], cwd=str(FRONTEND_DIR), stdout=log_file, stderr=log_file)
+            subprocess.Popen(frontend_cmd.split(), cwd=str(FRONTEND_DIR), stdout=log_file, stderr=log_file)
 
     print_colored("  -> Frontend iniciado en ventana independiente.", GREEN)
 
