@@ -983,18 +983,22 @@
                   </div>
                 }
 
-                <!-- Tabla 2.3 (Anexo II — CARGA_TOTAL_311) -->
-                <fieldset class="card-block">
-                  <legend>Tabla 2.3 — Carga horaria por bloque / área (Anexo II)</legend>
+                <!-- 3.1 Carga horaria de la actividad curricular — Clasificación (Anexo II) -->
+                <fieldset class="card-block sec-ft004">
+                  <legend>3.1. Carga horaria de la actividad curricular — Clasificación (Anexo II)</legend>
+                  <p class="hint">
+                    Clasificación según los bloques/áreas de la sección 2.3 del estándar (presencial y a distancia).
+                  </p>
                   @if (est.habilitar311 === false) {
                     <p class="hint">
-                      El estándar de este plan no habilita la tabla 2.3 de carga horaria total.
+                      El estándar de este plan no habilita la clasificación de carga horaria (Anexo II).
                     </p>
                   } @else if (areas311.length === 0) {
                     <p class="hint">
                       No hay áreas o bloques habilitados en la sección 2.3 del estándar.
                     </p>
                   } @else {
+                    @let mostrarMin311 = tieneMinimosEnAreas(areas311);
                     <div
                       tabindex="0"
                       role="region"
@@ -1003,12 +1007,14 @@
                     >
                       <table class="tabla tabla-horas">
                         <caption id="tabla-23-caption" class="visually-hidden">
-                          Distribución de carga horaria total en bloques y áreas (Anexo II)
+                          Clasificación de la carga horaria de la actividad curricular (Anexo II)
                         </caption>
                         <thead>
                           <tr>
                             <th scope="col">Bloque / Área</th>
-                            <th scope="col" class="col-num-sm">Ref. mín. carrera</th>
+                            @if (mostrarMin311) {
+                              <th scope="col" class="col-num-sm">Mín. carrera</th>
+                            }
                             <th scope="col" class="col-input">Presencial (hs)</th>
                             <th scope="col" class="col-input">A distancia (hs)</th>
                             <th scope="col" class="col-num-sm">Subtotal (hs)</th>
@@ -1020,18 +1026,17 @@
                             @let dist = getValorCarga(area.id, 'horasTotalDistancia');
                             <tr>
                               <th scope="row">
-                                @if (area.codigo) {
-                                  <span class="code-chip">{{ area.codigo }}</span>
-                                }
                                 <span class="area-name">{{ area.nombre }}</span>
                               </th>
-                              <td class="col-num-sm">
-                                @if (area.horasMinimasCarrera != null) {
-                                  {{ area.horasMinimasCarrera }} hs
-                                } @else {
-                                  —
-                                }
-                              </td>
+                              @if (mostrarMin311) {
+                                <td class="col-num-sm">
+                                  @if (area.horasMinimasCarrera != null) {
+                                    {{ area.horasMinimasCarrera }} hs
+                                  } @else {
+                                    —
+                                  }
+                                </td>
+                              }
                               <td class="col-input">
                                 <input
                                   type="number"
@@ -1062,14 +1067,16 @@
                         </tbody>
                         <tfoot>
                           <tr class="total-row">
-                            <th scope="row">TOTAL 2.3 (Carga horaria total)</th>
-                            <td class="col-num-sm">
-                              @if (est.horasMinimasTotal311 != null) {
-                                {{ est.horasMinimasTotal311 }} hs
-                              } @else {
-                                —
-                              }
-                            </td>
+                            <th scope="row">Subtotal clasificado</th>
+                            @if (mostrarMin311) {
+                              <td class="col-num-sm">
+                                @if (est.horasMinimasTotal311 != null) {
+                                  {{ est.horasMinimasTotal311 }} hs
+                                } @else {
+                                  —
+                                }
+                              </td>
+                            }
                             <td class="col-num-sm"><strong>{{ resumen.total311Pres }} hs</strong></td>
                             <td class="col-num-sm"><strong>{{ resumen.total311Dist }} hs</strong></td>
                             <td class="col-num-sm">
@@ -1079,70 +1086,87 @@
                         </tfoot>
                       </table>
                     </div>
-
-                    <div
-                      class="sum-bar"
-                      [attr.data-estado]="
-                        plan.horasReloj && plan.horasReloj > 0
-                          ? resumen.total311 === plan.horasReloj
-                            ? 'ok'
-                            : 'falta'
-                          : 'info'
-                      "
-                    >
-                      <div class="sum-metrics">
-                        <strong>Total calculado: {{ resumen.total311 }} hs</strong>
-                        <span class="sum-sep">|</span>
-                        <span>Presencial: {{ resumen.total311Pres }} hs</span>
-                        <span class="sum-sep">·</span>
-                        <span>A distancia: {{ resumen.total311Dist }} hs</span>
-                        @if (est.horasMinimasTotal311 != null) {
-                          <span class="sum-sep">|</span>
-                          <span>Mín. carrera estándar: {{ est.horasMinimasTotal311 }} hs</span>
-                        }
-                      </div>
-                      <span class="sum-status">
-                        @if (plan.horasReloj && plan.horasReloj > 0) {
-                          @if (resumen.total311 === plan.horasReloj) {
-                            ✓ Coincide con las {{ plan.horasReloj }} hs del plan
-                          } @else {
-                            Diferencia respecto al plan:
-                            {{ resumen.total311 - plan.horasReloj }} hs (plan: {{ plan.horasReloj }} hs)
-                          }
-                        } @else {
-                          Suma en tiempo real
-                        }
-                      </span>
-                    </div>
                   }
                 </fieldset>
 
-                <!-- Tabla 2.4 (Anexo III — PRACTICA_312) -->
-                <fieldset class="card-block">
+                <!-- 3.2 Carga horaria total -->
+                <fieldset class="card-block sec-ft004">
+                  <legend>3.2. Carga horaria total</legend>
+                  <div class="kpi-total-grid">
+                    <div class="kpi-box">
+                      <span class="kpi-label">Presencial</span>
+                      <strong class="kpi-val">{{ resumen.total311Pres }} hs</strong>
+                    </div>
+                    <div class="kpi-box">
+                      <span class="kpi-label">A distancia</span>
+                      <strong class="kpi-val">{{ resumen.total311Dist }} hs</strong>
+                    </div>
+                    <div class="kpi-box kpi-box-total">
+                      <span class="kpi-label">Carga horaria total</span>
+                      <strong class="kpi-val">{{ resumen.total311 }} hs</strong>
+                    </div>
+                  </div>
+                  <div
+                    class="sum-bar"
+                    [attr.data-estado]="
+                      plan.horasReloj && plan.horasReloj > 0
+                        ? resumen.total311 === plan.horasReloj
+                          ? 'ok'
+                          : 'falta'
+                        : 'info'
+                    "
+                  >
+                    <div class="sum-metrics">
+                      <span>
+                        @if (plan.horasReloj && plan.horasReloj > 0) {
+                          Hs. reloj declaradas en el plan: <strong>{{ plan.horasReloj }} hs</strong>
+                        } @else {
+                          Suma calculada automáticamente a partir de la clasificación 3.1
+                        }
+                      </span>
+                    </div>
+                    <span class="sum-status">
+                      @if (plan.horasReloj && plan.horasReloj > 0) {
+                        @if (resumen.total311 === plan.horasReloj) {
+                          ✓ Coincide con las {{ plan.horasReloj }} hs del plan
+                        } @else {
+                          Diferencia respecto al plan:
+                          {{ resumen.total311 - plan.horasReloj }} hs
+                        }
+                      } @else {
+                        Sin tope declarado en el plan
+                      }
+                    </span>
+                  </div>
+                </fieldset>
+
+                <!-- 3.3 Carga horaria destinada a las actividades de formación práctica (Anexo III) -->
+                <fieldset class="card-block sec-ft004">
                   <legend>
-                    Tabla 2.4 — Intensidad de formación práctica (Anexo III)
+                    3.3. Carga horaria destinada a las actividades de formación práctica (Anexo III)
                   </legend>
+                  <p class="hint">
+                    Según los criterios de intensidad de la formación práctica configurados en la sección 2.4 del estándar (presencial y a distancia).
+                  </p>
                   @if (est.habilitar312 === false) {
                     <p class="hint">
-                      El estándar de este plan no habilita la tabla 2.4 de formación práctica.
+                      El estándar de este plan no habilita la carga horaria de formación práctica (Anexo III).
                     </p>
                   } @else if (est.practicaDistribuidaEnGrupos && grupos24.length > 0) {
                     <div class="stack-md">
                       @for (grupo of grupos24; track grupo.id || grupo.orden) {
                         @let sub = getSubtotalGrupo24(grupo);
+                        @let mostrarMinGrupo = tieneMinimosEnAreas(grupo.items);
                         <div class="grupo-24-card">
                           <div class="grupo-24-head">
                             <div>
-                              @if (grupo.codigo) {
-                                <span class="code-chip">{{ grupo.codigo }}</span>
-                              }
                               <strong>{{ grupo.titulo }}</strong>
                               @if (grupo.descripcion) {
                                 <p class="hint">{{ grupo.descripcion }}</p>
                               }
                             </div>
                             <span class="hs-pill">
-                              Subtotal grupo: {{ sub.total }} hs ({{ sub.pres }} pres. / {{ sub.dist }} dist.)
+                              Subtotal: {{ sub.total }} hs ({{ sub.pres }} pres. / {{ sub.dist }} dist.)
                             </span>
                           </div>
 
@@ -1156,8 +1180,10 @@
                               <table class="tabla tabla-horas">
                                 <thead>
                                   <tr>
-                                    <th scope="col">Ítem de formación práctica</th>
-                                    <th scope="col" class="col-num-sm">Ref. mín. carrera</th>
+                                    <th scope="col">Actividad de formación práctica</th>
+                                    @if (mostrarMinGrupo) {
+                                      <th scope="col" class="col-num-sm">Mín. carrera</th>
+                                    }
                                     <th scope="col" class="col-input">Presencial (hs)</th>
                                     <th scope="col" class="col-input">A distancia (hs)</th>
                                     <th scope="col" class="col-num-sm">Subtotal (hs)</th>
@@ -1169,18 +1195,17 @@
                                     @let pd = getValorCarga(it.id, 'horasPracticaDistancia');
                                     <tr>
                                       <th scope="row">
-                                        @if (it.codigo) {
-                                          <span class="code-chip">{{ it.codigo }}</span>
-                                        }
                                         <span class="area-name">{{ it.nombre }}</span>
                                       </th>
-                                      <td class="col-num-sm">
-                                        @if (it.horasMinimasCarrera != null) {
-                                          {{ it.horasMinimasCarrera }} hs
-                                        } @else {
-                                          —
-                                        }
-                                      </td>
+                                      @if (mostrarMinGrupo) {
+                                        <td class="col-num-sm">
+                                          @if (it.horasMinimasCarrera != null) {
+                                            {{ it.horasMinimasCarrera }} hs
+                                          } @else {
+                                            —
+                                          }
+                                        </td>
+                                      }
                                       <td class="col-input">
                                         <input
                                           type="number"
@@ -1233,18 +1258,15 @@
                       "
                     >
                       <div class="sum-metrics">
-                        <strong>Total Práctica 2.4: {{ resumen.total312 }} hs</strong>
+                        <strong>Total formación práctica: {{ resumen.total312 }} hs</strong>
                         <span class="sum-sep">|</span>
                         <span>Presencial: {{ resumen.total312Pres }} hs</span>
                         <span class="sum-sep">·</span>
                         <span>A distancia: {{ resumen.total312Dist }} hs</span>
-                        @if (est.horasMinimasTotal312 != null) {
-                          <span class="sum-sep">|</span>
-                          <span>Mín. carrera estándar: {{ est.horasMinimasTotal312 }} hs</span>
-                        }
                       </div>
                     </div>
                   } @else if (areas312.length > 0) {
+                    @let mostrarMin312 = tieneMinimosEnAreas(areas312);
                     <div
                       tabindex="0"
                       role="region"
@@ -1253,12 +1275,14 @@
                     >
                       <table class="tabla tabla-horas">
                         <caption id="tabla-24-caption" class="visually-hidden">
-                          Intensidad de formación práctica por modalidad o área (Anexo III)
+                          Carga horaria destinada a actividades de formación práctica (Anexo III)
                         </caption>
                         <thead>
                           <tr>
                             <th scope="col">Área / Modalidad práctica</th>
-                            <th scope="col" class="col-num-sm">Ref. mín. carrera</th>
+                            @if (mostrarMin312) {
+                              <th scope="col" class="col-num-sm">Mín. carrera</th>
+                            }
                             <th scope="col" class="col-input">Presencial (hs)</th>
                             <th scope="col" class="col-input">A distancia (hs)</th>
                             <th scope="col" class="col-num-sm">Subtotal (hs)</th>
@@ -1270,18 +1294,17 @@
                             @let pd = getValorCarga(area.id, 'horasPracticaDistancia');
                             <tr>
                               <th scope="row">
-                                @if (area.codigo) {
-                                  <span class="code-chip">{{ area.codigo }}</span>
-                                }
                                 <span class="area-name">{{ area.nombre }}</span>
                               </th>
-                              <td class="col-num-sm">
-                                @if (area.horasMinimasCarrera != null) {
-                                  {{ area.horasMinimasCarrera }} hs
-                                } @else {
-                                  —
-                                }
-                              </td>
+                              @if (mostrarMin312) {
+                                <td class="col-num-sm">
+                                  @if (area.horasMinimasCarrera != null) {
+                                    {{ area.horasMinimasCarrera }} hs
+                                  } @else {
+                                    —
+                                  }
+                                </td>
+                              }
                               <td class="col-input">
                                 <input
                                   type="number"
@@ -1316,14 +1339,16 @@
                         </tbody>
                         <tfoot>
                           <tr class="total-row">
-                            <th scope="row">TOTAL 2.4 (Formación práctica)</th>
-                            <td class="col-num-sm">
-                              @if (est.horasMinimasTotal312 != null) {
-                                {{ est.horasMinimasTotal312 }} hs
-                              } @else {
-                                —
-                              }
-                            </td>
+                            <th scope="row">Total formación práctica</th>
+                            @if (mostrarMin312) {
+                              <td class="col-num-sm">
+                                @if (est.horasMinimasTotal312 != null) {
+                                  {{ est.horasMinimasTotal312 }} hs
+                                } @else {
+                                  —
+                                }
+                              </td>
+                            }
                             <td class="col-num-sm"><strong>{{ resumen.total312Pres }} hs</strong></td>
                             <td class="col-num-sm"><strong>{{ resumen.total312Dist }} hs</strong></td>
                             <td class="col-num-sm">
@@ -1335,24 +1360,51 @@
                     </div>
                   } @else {
                     <p class="hint">
-                      El estándar no define áreas ni grupos habilitados en la tabla 2.4.
+                      El estándar no define áreas ni grupos habilitados en la sección 2.4.
                     </p>
                   }
                 </fieldset>
 
-                <!-- Ámbitos donde se desarrollan las actividades de formación práctica -->
-                <fieldset class="card-block">
-                  <legend>Ámbitos donde se desarrollan las actividades de formación práctica</legend>
+                <!-- 3.4 Ámbitos donde se desarrollan las actividades de formación práctica -->
+                <fieldset class="card-block sec-ft004">
+                  <legend>3.4. Ámbitos donde se desarrollan las actividades de formación práctica</legend>
+                  @if (laboratoriosQueUsa().length > 0) {
+                    <div class="ambitos-vinculados-bar">
+                      <div class="ambitos-chips">
+                        <span class="hint-strong">Ámbitos / laboratorios vinculados:</span>
+                        @for (lab of laboratoriosQueUsa(); track lab.origen + '-' + lab.ambitoId) {
+                          <span class="lab-count-pill">{{ lab.denominacion }}</span>
+                        }
+                      </div>
+                      @if (puedeEditarFichaActiva()) {
+                        <button
+                          type="button"
+                          class="btn-sec"
+                          (click)="insertarAmbitosVinculadosEnDescripcion()"
+                        >
+                          Copiar a la descripción
+                        </button>
+                      }
+                    </div>
+                  } @else {
+                    <div class="ambitos-empty-inline">
+                      <span>Sin ámbitos/laboratorios vinculados desde Institución todavía.</span>
+                      <a routerLink="/admin/ambitos-practica" class="btn-xs-link" (click)="cerrarModal()">
+                        Vincular en Ámbitos de Práctica →
+                      </a>
+                    </div>
+                  }
+
                   <div class="field">
                     <label for="act-ambitos-practica">
-                      Descripción de ámbitos
+                      Especifique los ámbitos donde se desarrollan las actividades de formación práctica a las que se hace referencia en el punto anterior
                       @if (resumen.total312 > 0) {
                         <span class="req-mark" aria-hidden="true">*</span>
                       }
                     </label>
                     <span class="hint">
-                      Ej.: laboratorio-taller, aula informática, campo, hospital escuela, empresa
-                      conveniada. Obligatorio cuando se declaran horas en la tabla 2.4.
+                      Ejemplo: laboratorio-taller, aula informática, campo, hospital escuela, empresa
+                      conveniada. Obligatorio cuando se declaran horas en el punto 3.3.
                     </span>
                     <textarea
                       id="act-ambitos-practica"
@@ -1366,12 +1418,15 @@
                   </div>
                 </fieldset>
 
-                <!-- Carga horaria semanal -->
-                <fieldset class="card-block">
-                  <legend>Carga horaria semanal</legend>
+                <!-- 3.5 Carga horaria semanal -->
+                <fieldset class="card-block sec-ft004">
+                  <legend>3.5. Carga horaria semanal</legend>
+                  <p class="hint">
+                    Carga horaria semanal dedicada a la actividad curricular y, en particular, a las actividades de formación práctica.
+                  </p>
                   <div class="semanal-grid">
                     <div class="semanal-card">
-                      <h4>Carga horaria semanal total</h4>
+                      <h4>Dedicada a la actividad curricular</h4>
                       <div class="grid2">
                         <div class="field">
                           <label for="sem-total-pres">Presencial (hs/sem)</label>
@@ -1408,7 +1463,7 @@
                     </div>
 
                     <div class="semanal-card">
-                      <h4>Dedicada a formación práctica</h4>
+                      <h4>En particular, dedicada a formación práctica</h4>
                       <div class="grid2">
                         <div class="field">
                           <label for="sem-prac-pres">Presencial (hs/sem)</label>

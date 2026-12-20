@@ -111,16 +111,16 @@ export interface ResumenCargaPlan {
 }
 
 const TABS_ACTIVIDAD: readonly TabActividadConfig[] = [
-  { key: 'datos', label: '1. Datos generales', corto: 'Pestaña 1' },
+  { key: 'datos', label: '1. Datos generales', corto: 'Planes y labs' },
   {
     key: 'programa22',
-    label: '2. Programa analítico, contenidos y competencias',
-    corto: 'Anexo 2.2',
+    label: '2. Programa y competencias',
+    corto: 'Anexo I · 2.2',
   },
   {
     key: 'cargaHoraria',
     label: '3. Clasificación y carga horaria',
-    corto: 'Anexos 2.3 / 2.4',
+    corto: 'Anexos II y III',
   },
 ];
 
@@ -1071,6 +1071,26 @@ export class AcademicaActividadesComponent implements OnInit {
       dist += this.getValorCarga(it.id, 'horasPracticaDistancia');
     }
     return { pres, dist, total: pres + dist };
+  }
+
+  tieneMinimosEnAreas(areas: AreaCargaHorariaEstandar[] | null | undefined): boolean {
+    return (areas || []).some((a) => a.horasMinimasCarrera != null && a.horasMinimasCarrera > 0);
+  }
+
+  insertarAmbitosVinculadosEnDescripcion(): void {
+    const plan = this.planActivoDetalle();
+    const draft = this.draftFichaActivo();
+    const labs = this.laboratoriosQueUsa();
+    if (!plan || !draft || !this.puedeEditarFichaActiva() || labs.length === 0) return;
+
+    const existentes = (draft.ambitosFormacionPractica || '').trim();
+    const nombres = labs
+      .map((l) => (l.denominacion || '').trim())
+      .filter((n) => n.length > 0 && !existentes.toLowerCase().includes(n.toLowerCase()));
+    if (nombres.length === 0) return;
+
+    const textoNuevo = existentes ? `${existentes}, ${nombres.join(', ')}` : nombres.join(', ');
+    this.setResumenField('ambitosFormacionPractica', textoNuevo);
   }
 
   setResumenField(
