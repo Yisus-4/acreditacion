@@ -14,7 +14,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Subject, debounceTime, distinctUntilChanged } from 'rxjs';
+import { Subject, delay, of, switchMap } from 'rxjs';
 import {
   ActividadCurricularCatalogoDto,
   ESTADOS_DICTADO_CATALOGO,
@@ -145,7 +145,7 @@ export class AcademicaActividadesComponent implements OnInit {
   private readonly planTablist3Ref = viewChild<ElementRef<HTMLElement>>('planTablist3Ref');
   private readonly denominacionInput = viewChild<ElementRef<HTMLInputElement>>('denominacionInput');
 
-  private readonly searchInput$ = new Subject<string>();
+  private readonly searchInput$ = new Subject<{ term: string; inmediato: boolean }>();
   private readonly ariaFlagged = new WeakSet<Element>();
   private announceTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -301,9 +301,11 @@ export class AcademicaActividadesComponent implements OnInit {
 
   ngOnInit(): void {
     this.searchInput$
-      .pipe(debounceTime(250), distinctUntilChanged(), takeUntilDestroyed(this.destroyRef))
-      .subscribe((term) => {
-        this.filtroBusqueda.set(term);
+      .pipe(
+        switchMap((ev) => (ev.inmediato ? of(ev.term) : of(ev.term).pipe(delay(250)))),
+        takeUntilDestroyed(this.destroyRef)
+      )
+      .subscribe(() => {
         this.cargarActividades();
       });
 
@@ -337,23 +339,24 @@ export class AcademicaActividadesComponent implements OnInit {
         this.filtroPlanId.set('');
       }
     }
-    this.cargarActividades();
+    this.searchInput$.next({ term: this.filtroBusqueda(), inmediato: true });
   }
 
   onFiltroPlanChange(planId: string): void {
     this.filtroPlanId.set(planId);
-    this.cargarActividades();
+    this.searchInput$.next({ term: this.filtroBusqueda(), inmediato: true });
   }
 
   onSearchInput(term: string): void {
-    this.searchInput$.next(term);
+    this.filtroBusqueda.set(term);
+    this.searchInput$.next({ term, inmediato: false });
   }
 
   limpiarFiltros(): void {
     this.filtroCarreraId.set('');
     this.filtroPlanId.set('');
     this.filtroBusqueda.set('');
-    this.cargarActividades();
+    this.searchInput$.next({ term: '', inmediato: true });
   }
 
   cargarActividades(): void {
@@ -445,42 +448,46 @@ export class AcademicaActividadesComponent implements OnInit {
 
   private hidratarDesdeDetalle(
     det: ActividadCurricularCatalogoDto,
-    reconstruirFichas: boolean
+    reconstruirFichas: boolean,
+    preservarBorradorTab1 = false
   ): void {
     this.editandoId.set(det.id);
     this.actividadDetalle.set(det);
-    this.draftCodigo.set(det.codigo || '');
-    this.draftDenominacion.set(det.denominacion || '');
-    this.draftActivo.set(det.activo !== false);
     this.draftProgramaAnalitico.set(det.programaAnaliticoTexto || '');
-    this.filtroPlanesModal.set('');
 
-    const planesMap = new Map(this.planesMaestros().map((p) => [p.id, p]));
-    this.draftVinculos.set(
-      (det.planesAsociados || []).map((pa) => {
-        const pm = planesMap.get(pa.planEstudioId);
-        return {
-          planEstudioId: pa.planEstudioId,
-          planNombre: pa.planNombre,
-          carreraId: pa.carreraId,
-          carreraNombre: pa.carreraNombre,
-          carreraSigla: pa.carreraSigla,
-          tieneEstandar: pa.fichaEstandar != null || !!pm?.estandarId,
-          estandarNombre: pa.fichaEstandar?.estandar?.nombre ?? pm?.estandarNombre ?? null,
-          situacionCurricular: this.normalizarSituacion(pa.situacionCurricular),
-          estadoDictado: this.normalizarEstadoDictado(pa.estadoDictado),
-          numeroOrden: pa.numeroOrden ?? null,
-          grupo: pa.grupo ?? '',
-          subgrupo: pa.subgrupo ?? '',
-          horasReloj: pa.horasReloj ?? null,
-          horasPresenciales: pa.horasPresenciales ?? null,
-          horasNoPresenciales: pa.horasNoPresenciales ?? null,
-          horasSemanales: pa.horasSemanales ?? null,
-          correlativas: pa.correlativas ?? '',
-          esExistente: true,
-        };
-      })
-    );
+    if (!preservarBorradorTab1) {
+      this.draftCodigo.set(det.codigo || '');
+      this.draftDenominacion.set(det.denominacion || '');
+      this.draftActivo.set(det.activo !== false);
+      this.filtroPlanesModal.set('');
+
+      const planesMap = new Map(this.planesMaestros().map((p) => [p.id, p]));
+      this.draftVinculos.set(
+        (det.planesAsociados || []).map((pa) => {
+          const pm = planesMap.get(pa.planEstudioId);
+          return {
+            planEstudioId: pa.planEstudioId,
+            planNombre: pa.planNombre,
+            carreraId: pa.carreraId,
+            carreraNombre: pa.carreraNombre,
+            carreraSigla: pa.carreraSigla,
+            tieneEstandar: pa.fichaEstandar != null || !!pm?.estandarId,
+            estandarNombre: pa.fichaEstandar?.estandar?.nombre ?? pm?.estandarNombre ?? null,
+            situacionCurricular: this.normalizarSituacion(pa.situacionCurricular),
+            estadoDictado: this.normalizarEstadoDictado(pa.estadoDictado),
+            numeroOrden: pa.numeroOrden ?? null,
+            grupo: pa.grupo ?? '',
+            subgrupo: pa.subgrupo ?? '',
+            horasReloj: pa.horasReloj ?? null,
+            horasPresenciales: pa.horasPresenciales ?? null,
+            horasNoPresenciales: pa.horasNoPresenciales ?? null,
+            horasSemanales: pa.horasSemanales ?? null,
+            correlativas: pa.correlativas ?? '',
+            esExistente: true,
+          };
+        })
+      );
+    }
 
     const prevDrafts = this.fichaDrafts();
     const nextDrafts: Record<string, FichaPlanDraft> = {};
@@ -694,38 +701,53 @@ export class AcademicaActividadesComponent implements OnInit {
 
   guardarCatalogo(soloPrograma = false): void {
     if (!this.canManageCatalogo()) return;
-    const denominacion = this.draftDenominacion().trim();
-    if (!denominacion) {
-      this.errorModal.set('La denominación de la actividad curricular es obligatoria.');
-      if (this.tabActiva() !== 'datos') {
-        this.seleccionarTab('datos');
-      }
-      setTimeout(() => this.denominacionInput()?.nativeElement.focus(), 0);
+    const id = this.editandoId();
+    const detalleActual = this.actividadDetalle();
+
+    if (soloPrograma && (!id || !detalleActual)) {
       return;
     }
 
-    const id = this.editandoId();
-    const request: GuardarActividadCatalogoRequest = {
-      codigo: this.draftCodigo().trim() || null,
-      denominacion,
-      programaAnaliticoTexto: this.draftProgramaAnalitico().trim() || null,
-      activo: this.draftActivo(),
-    };
+    let request: GuardarActividadCatalogoRequest;
+    if (soloPrograma && detalleActual) {
+      // Envía únicamente el programa analítico junto con los últimos metadatos persistidos
+      // para no cometer ni descartar cambios aún sin guardar de la Pestaña 1.
+      request = {
+        codigo: detalleActual.codigo,
+        denominacion: detalleActual.denominacion,
+        programaAnaliticoTexto: this.draftProgramaAnalitico().trim() || null,
+        activo: detalleActual.activo,
+      };
+    } else {
+      const denominacion = this.draftDenominacion().trim();
+      if (!denominacion) {
+        this.errorModal.set('La denominación de la actividad curricular es obligatoria.');
+        if (this.tabActiva() !== 'datos') {
+          this.seleccionarTab('datos');
+        }
+        setTimeout(() => this.denominacionInput()?.nativeElement.focus(), 0);
+        return;
+      }
 
-    if (!soloPrograma) {
-      request.planesAsociados = this.draftVinculos().map<PlanVinculoRequest>((v) => ({
-        planEstudioId: v.planEstudioId,
-        situacionCurricular: v.situacionCurricular,
-        numeroOrden: v.numeroOrden,
-        grupo: v.esExistente ? v.grupo.trim() : v.grupo.trim() || null,
-        subgrupo: v.esExistente ? v.subgrupo.trim() : v.subgrupo.trim() || null,
-        horasReloj: v.horasReloj,
-        horasPresenciales: v.horasPresenciales,
-        horasNoPresenciales: v.horasNoPresenciales,
-        horasSemanales: v.horasSemanales,
-        correlativas: v.esExistente ? v.correlativas.trim() : v.correlativas.trim() || null,
-        estadoDictado: v.estadoDictado,
-      }));
+      request = {
+        codigo: this.draftCodigo().trim() || null,
+        denominacion,
+        programaAnaliticoTexto: this.draftProgramaAnalitico().trim() || null,
+        activo: this.draftActivo(),
+        planesAsociados: this.draftVinculos().map<PlanVinculoRequest>((v) => ({
+          planEstudioId: v.planEstudioId,
+          situacionCurricular: v.situacionCurricular,
+          numeroOrden: v.numeroOrden,
+          grupo: v.esExistente ? v.grupo.trim() : v.grupo.trim() || null,
+          subgrupo: v.esExistente ? v.subgrupo.trim() : v.subgrupo.trim() || null,
+          horasReloj: v.horasReloj,
+          horasPresenciales: v.horasPresenciales,
+          horasNoPresenciales: v.horasNoPresenciales,
+          horasSemanales: v.horasSemanales,
+          correlativas: v.esExistente ? v.correlativas.trim() : v.correlativas.trim() || null,
+          estadoDictado: v.estadoDictado,
+        })),
+      };
     }
 
     this.guardandoCatalogo.set(true);
@@ -739,7 +761,7 @@ export class AcademicaActividadesComponent implements OnInit {
     obs$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (saved) => {
         this.guardandoCatalogo.set(false);
-        this.hidratarDesdeDetalle(saved, false);
+        this.hidratarDesdeDetalle(saved, false, soloPrograma);
         this.successModal.set(
           soloPrograma
             ? 'Programa analítico actualizado correctamente sin alterar los vínculos ni cargas por plan.'
