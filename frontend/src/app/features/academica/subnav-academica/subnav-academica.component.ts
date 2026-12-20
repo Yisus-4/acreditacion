@@ -28,7 +28,10 @@ import { RouterLink, RouterLinkActive } from '@angular/router';
           Estándares CONEAU
         </a>
         <a routerLink="/academica/planes" routerLinkActive="active" class="subnav-tab">
-          Planes de estudio y Actividades curriculares
+          Planes de estudio
+        </a>
+        <a routerLink="/academica/actividades" routerLinkActive="active" class="subnav-tab">
+          Actividades Curriculares
         </a>
       </nav>
     </header>
@@ -108,7 +111,10 @@ export class SubnavAcademicaComponent {
       case 'Estándares CONEAU':
         return '/academica/estandares';
       case 'Planes y Actividades Curriculares':
+      case 'Planes de estudio':
         return '/academica/planes';
+      case 'Actividades Curriculares':
+        return '/academica/actividades';
       default:
         return '/academica/planes';
     }

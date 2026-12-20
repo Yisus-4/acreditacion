@@ -241,11 +241,10 @@ export const routes: Routes = [
     path: 'academica/actividades',
     title: `Actividades Curriculares — ${APP_TITLE}`,
     canActivate: [authGuard, roleGuard(...ROLES_ACADEMICA)],
-    data: { vista: 'actividades' },
     loadComponent: () =>
       import(
-        './features/academica/academica-planes/academica-planes.component'
-      ).then((m) => m.AcademicaPlanesComponent),
+        './features/academica/academica-actividades/academica-actividades.component'
+      ).then((m) => m.AcademicaActividadesComponent),
   },
   {
     path: 'academica/departamentos-parametros',

@@ -1,0 +1,1542 @@
+<div class="acad-wrap">
+  <app-subnav-academica seccionActual="Actividades Curriculares"></app-subnav-academica>
+
+  @if (errorMessage()) {
+    <div class="alert error" role="alert">
+      <span><span aria-hidden="true">✕ </span>{{ errorMessage() }}</span>
+      <button
+        type="button"
+        class="btn-icon-close"
+        (click)="errorMessage.set(null)"
+        aria-label="Cerrar mensaje de error"
+      >
+        ✕
+      </button>
+    </div>
+  }
+
+  @if (successMessage()) {
+    <div class="alert success" role="status">
+      <span><span aria-hidden="true">✓ </span>{{ successMessage() }}</span>
+      <button
+        type="button"
+        class="btn-icon-close"
+        (click)="successMessage.set(null)"
+        aria-label="Cerrar mensaje"
+      >
+        ✕
+      </button>
+    </div>
+  }
+
+  <section class="panel">
+    <div class="bar">
+      <div>
+        <h3>Actividades Curriculares (Catálogo Multi-Plan CONEAU)</h3>
+        <p class="sub">
+          Ficha estructurada en 3 pestañas: datos generales y planes asociados, programa analítico y
+          aporte a contenidos/competencias (2.2), y clasificación y carga horaria por plan (2.3 / 2.4).
+        </p>
+      </div>
+      @if (canManageCatalogo()) {
+        <button type="button" class="btn-pri" (click)="abrirNueva()">
+          + Nueva Actividad Curricular
+        </button>
+      }
+    </div>
+
+    <div class="filters">
+      <label class="filter-field">
+        <span class="visually-hidden">Filtrar por carrera</span>
+        <select
+          [ngModel]="filtroCarreraId()"
+          (ngModelChange)="onFiltroCarreraChange($event)"
+        >
+          <option value="">Todas las carreras</option>
+          @for (c of carreras(); track c.id) {
+            <option [value]="c.id">{{ c.nombre }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="filter-field">
+        <span class="visually-hidden">Filtrar por plan de estudio</span>
+        <select
+          [ngModel]="filtroPlanId()"
+          (ngModelChange)="onFiltroPlanChange($event)"
+        >
+          <option value="">Todos los planes de estudio</option>
+          @for (p of planesFiltradosListado(); track p.id) {
+            <option [value]="p.id">
+              {{ p.carreraSigla || p.carreraNombre }} — {{ p.nombrePlan }}
+            </option>
+          }
+        </select>
+      </label>
+
+      <label class="filter-field filter-search">
+        <span class="visually-hidden">Buscar por código, denominación o programa</span>
+        <input
+          type="search"
+          placeholder="Buscar por código, denominación o programa…"
+          [ngModel]="filtroBusqueda()"
+          (ngModelChange)="onSearchInput($event)"
+        />
+      </label>
+
+      @if (filtroCarreraId() || filtroPlanId() || filtroBusqueda()) {
+        <button type="button" class="btn-sec" (click)="limpiarFiltros()">Limpiar filtros</button>
+      }
+    </div>
+
+    @if (cargando()) {
+      <div class="empty" role="status">Cargando catálogo de actividades curriculares…</div>
+    } @else {
+      <div
+        tabindex="0"
+        role="region"
+        aria-labelledby="cat-actividades-caption"
+        class="table-scroll"
+      >
+        <table class="tabla tabla-catalogo">
+          <caption id="cat-actividades-caption" class="visually-hidden">
+            Listado de actividades curriculares del catálogo multi-plan
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Código</th>
+              <th scope="col">Denominación</th>
+              <th scope="col">Planes asociados y situación</th>
+              <th scope="col">Laboratorios / Ámbitos</th>
+              <th scope="col">Estado</th>
+              <th scope="col">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (act of actividades(); track act.id) {
+              <tr class="deferred-list-item">
+                <th scope="row" class="col-codigo">
+                  @if (act.codigo) {
+                    <span class="code-chip">{{ act.codigo }}</span>
+                  } @else {
+                    <span class="muted">—</span>
+                  }
+                </th>
+                <td>
+                  <strong>{{ act.denominacion }}</strong>
+                  @if (act.programaAnaliticoTexto) {
+                    <div class="meta line-clamp-1">Programa analítico cargado</div>
+                  } @else {
+                    <div class="meta">Sin programa analítico cargado</div>
+                  }
+                </td>
+                <td>
+                  @if (act.planesAsociados.length > 0) {
+                    <div class="chips-col">
+                      @for (pl of act.planesAsociados; track pl.actividadPlanId) {
+                        <span class="plan-chip">
+                          <span class="plan-chip-name">
+                            {{ pl.carreraSigla || pl.carreraNombre }} · {{ pl.planNombre }}
+                          </span>
+                          <span class="sit-tag" [class.sit-opt]="!pl.esObligatoria">
+                            {{ etiquetaSituacionCorta(pl.situacionCurricular) }}
+                          </span>
+                        </span>
+                      }
+                    </div>
+                  } @else {
+                    <span class="muted">Sin planes asociados</span>
+                  }
+                </td>
+                <td>
+                  @if (act.laboratoriosQueUsa.length > 0) {
+                    <span class="lab-count-pill">
+                      {{ act.laboratoriosQueUsa.length }}
+                      {{ act.laboratoriosQueUsa.length === 1 ? 'ámbito / lab' : 'ámbitos / labs' }}
+                    </span>
+                    <div class="meta">
+                      {{ act.laboratoriosQueUsa[0].denominacion }}@if (act.laboratoriosQueUsa.length > 1) {
+                        <span> y {{ act.laboratoriosQueUsa.length - 1 }} más</span>
+                      }
+                    </div>
+                  } @else {
+                    <span class="muted">Ninguno declarado</span>
+                  }
+                </td>
+                <td>
+                  <span class="badge" [class.vigente]="act.activo" [class.no-vigente]="!act.activo">
+                    {{ act.activo ? 'Activa' : 'Inactiva' }}
+                  </span>
+                </td>
+                <td>
+                  <div class="acciones">
+                    <button
+                      type="button"
+                      class="btn-sec"
+                      [disabled]="cargandoDetalle()"
+                      (click)="abrirDetalle(act.id, 'datos')"
+                    >
+                      {{ canManageCatalogo() ? 'Editar ficha' : 'Ver ficha' }}
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            } @empty {
+              <tr>
+                <td colspan="6" class="empty">
+                  No se encontraron actividades curriculares para los filtros seleccionados.
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>
+
+<!-- Diálogo nativo modal: Ficha CONEAU en 3 Pestañas -->
+<dialog
+  #editorDialog
+  class="act-dialog"
+  aria-labelledby="act-dialog-title"
+  (cancel)="onDialogCancel($event)"
+>
+  <div class="dialog-shell">
+    <div class="visually-hidden" aria-live="polite">{{ announcerText() }}</div>
+
+    <div class="modal-head">
+      <div>
+        <h2 id="act-dialog-title" class="dialog-title">
+          @if (editandoId()) {
+            {{ draftDenominacion() || 'Actividad Curricular' }}
+            @if (draftCodigo()) {
+              <span class="title-code">{{ draftCodigo() }}</span>
+            }
+          } @else {
+            Nueva Actividad Curricular
+          }
+        </h2>
+        <p class="sub">
+          @if (editandoId()) {
+            Catálogo multi-plan CONEAU · {{ planesAsociadosDetalle().length }}
+            {{ planesAsociadosDetalle().length === 1 ? 'plan asociado' : 'planes asociados' }} ·
+            {{ laboratoriosQueUsa().length }}
+            {{ laboratoriosQueUsa().length === 1 ? 'ámbito/laboratorio' : 'ámbitos/laboratorios' }}
+          } @else {
+            Defina primero los datos generales y los planes de estudio que incluyen la actividad.
+          }
+        </p>
+      </div>
+      <button
+        type="button"
+        class="btn-close"
+        (click)="cerrarModal()"
+        aria-label="Cerrar ficha de actividad curricular"
+      >
+        ✕
+      </button>
+    </div>
+
+    @if (errorModal()) {
+      <div class="alert error" role="alert">
+        <span><span aria-hidden="true">✕ </span>{{ errorModal() }}</span>
+        <button
+          type="button"
+          class="btn-icon-close"
+          (click)="errorModal.set(null)"
+          aria-label="Cerrar error"
+        >
+          ✕
+        </button>
+      </div>
+    }
+
+    @if (successModal()) {
+      <div class="alert success" role="status">
+        <span><span aria-hidden="true">✓ </span>{{ successModal() }}</span>
+        <button
+          type="button"
+          class="btn-icon-close"
+          (click)="successModal.set(null)"
+          aria-label="Cerrar aviso"
+        >
+          ✕
+        </button>
+      </div>
+    }
+
+    <!-- Tablist accesible: exactamente 3 pestañas CONEAU -->
+    <div
+      #tablistRef
+      role="tablist"
+      aria-label="Secciones de la ficha de actividad curricular"
+      class="act-tablist"
+    >
+      @for (t of tabs; track t.key; let i = $index) {
+        <button
+          type="button"
+          role="tab"
+          class="act-tab"
+          [id]="'act-tab-' + t.key"
+          [attr.aria-selected]="tabActiva() === t.key ? 'true' : 'false'"
+          [attr.tabindex]="tabActiva() === t.key ? 0 : -1"
+          (click)="seleccionarTab(t.key)"
+          (keydown)="onTabKeydown($event, i)"
+        >
+          <span class="tab-main">{{ t.label }}</span>
+          <span class="tab-tag">{{ t.corto }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="modal-body-scroll">
+      <!-- ═════════════════════ PESTAÑA 1: DATOS GENERALES ═════════════════════ -->
+      <div
+        role="tabpanel"
+        id="act-panel-datos"
+        aria-labelledby="act-tab-datos"
+        [attr.hidden]="tabActiva() === 'datos' ? null : 'until-found'"
+        [attr.tabindex]="tabActiva() === 'datos' ? 0 : null"
+        (beforematch)="seleccionarTab('datos')"
+      >
+        <div class="tab-panel-body stack-lg">
+          <fieldset class="card-block">
+            <legend>Identificación general en el catálogo maestro</legend>
+            <div class="grid-ident">
+              <div class="field">
+                <label for="act-codigo">Código</label>
+                <input
+                  id="act-codigo"
+                  type="text"
+                  maxlength="50"
+                  placeholder="Ej.: MAT-101"
+                  [readonly]="!canManageCatalogo()"
+                  [ngModel]="draftCodigo()"
+                  (ngModelChange)="draftCodigo.set($event)"
+                />
+              </div>
+
+              <div class="field">
+                <label for="act-denominacion">
+                  Denominación <span class="req-mark" aria-hidden="true">*</span>
+                </label>
+                <input
+                  #denominacionInput
+                  id="act-denominacion"
+                  type="text"
+                  required
+                  maxlength="255"
+                  placeholder="Ej.: Análisis Matemático I"
+                  aria-invalid="false"
+                  data-error="act-denominacion-error"
+                  [readonly]="!canManageCatalogo()"
+                  [ngModel]="draftDenominacion()"
+                  (ngModelChange)="draftDenominacion.set($event)"
+                  (blur)="syncAriaInvalid($event, true)"
+                  (input)="syncAriaInvalid($event, false)"
+                />
+                <div id="act-denominacion-error" class="field-error">
+                  <span role="img" aria-label="Error">✕</span> Ingrese la denominación de la
+                  actividad curricular.
+                </div>
+              </div>
+            </div>
+
+            <label class="chk-inline">
+              <input
+                type="checkbox"
+                [disabled]="!canManageCatalogo()"
+                [ngModel]="draftActivo()"
+                (ngModelChange)="draftActivo.set($event)"
+              />
+              <span>Actividad curricular activa en el catálogo</span>
+            </label>
+
+            @if (!editandoId()) {
+              <p class="hint">
+                Al guardar los datos generales se creará el registro maestro y podrá completar las
+                pestañas 2 y 3 para cada plan asociado.
+              </p>
+            }
+          </fieldset>
+
+          <!-- Multi-selector de Planes de Estudio Maestros -->
+          <fieldset class="card-block">
+            <legend>
+              Planes de estudio maestros que incluyen esta actividad ({{ draftVinculos().length }})
+            </legend>
+            <p class="hint">
+              Una misma actividad curricular puede compartirse entre múltiples carreras/planes con
+              situación curricular, correlativas y carga horaria independientes en cada uno.
+            </p>
+
+            @if (canManageCatalogo()) {
+              <div class="plan-picker">
+                <label class="field">
+                  <span class="visually-hidden">Filtrar planes maestros disponibles</span>
+                  <input
+                    type="search"
+                    placeholder="Filtrar planes por carrera, sigla, plan o estándar…"
+                    [ngModel]="filtroPlanesModal()"
+                    (ngModelChange)="filtroPlanesModal.set($event)"
+                  />
+                </label>
+
+                <div class="plan-checklist" role="group" aria-label="Planes de estudio maestros">
+                  @for (pm of planesDisponiblesModal(); track pm.id) {
+                    <label
+                      class="plan-check-item"
+                      [class.checked]="vinculoPlanIds().has(pm.id)"
+                    >
+                      <input
+                        type="checkbox"
+                        [checked]="vinculoPlanIds().has(pm.id)"
+                        (change)="togglePlanVinculo(pm, $any($event.target).checked)"
+                      />
+                      <span class="plan-check-body">
+                        <strong>{{ pm.carreraSigla || pm.carreraNombre }} — {{ pm.nombrePlan }}</strong>
+                        <span class="meta">
+                          {{ pm.estadoVigencia }}
+                          @if (pm.estandarNombre) {
+                            · Estándar: {{ pm.estandarNombre }}
+                          } @else {
+                            · Sin estándar asociado
+                          }
+                        </span>
+                      </span>
+                    </label>
+                  } @empty {
+                    <p class="hint">No hay planes de estudio maestros que coincidan con la búsqueda.</p>
+                  }
+                </div>
+              </div>
+            }
+
+            @if (draftVinculos().length > 0) {
+              <div class="vinculos-list">
+                @for (v of draftVinculos(); track v.planEstudioId) {
+                  <article class="vinculo-card">
+                    <div class="vinculo-head">
+                      <div>
+                        <strong>{{ v.carreraSigla || v.carreraNombre }} — {{ v.planNombre }}</strong>
+                        <div class="meta">
+                          @if (v.estandarNombre) {
+                            Estándar: {{ v.estandarNombre }}
+                          } @else {
+                            Sin estándar CONEAU asociado
+                          }
+                        </div>
+                      </div>
+                      @if (canManageCatalogo()) {
+                        <button
+                          type="button"
+                          class="btn-danger-xs"
+                          (click)="quitarVinculo(v.planEstudioId)"
+                        >
+                          Desvincular
+                        </button>
+                      }
+                    </div>
+
+                    <div class="grid-vinculo">
+                      <div class="field">
+                        <label [attr.for]="'sit-' + v.planEstudioId">Situación curricular</label>
+                        <select
+                          [id]="'sit-' + v.planEstudioId"
+                          [disabled]="!canManageCatalogo()"
+                          [ngModel]="v.situacionCurricular"
+                          (ngModelChange)="
+                            patchVinculo(v.planEstudioId, { situacionCurricular: $event })
+                          "
+                        >
+                          @for (op of situacionesCurriculares; track op.value) {
+                            <option [value]="op.value">{{ op.label }}</option>
+                          }
+                        </select>
+                      </div>
+
+                      <div class="field">
+                        <label [attr.for]="'est-' + v.planEstudioId">Estado de dictado</label>
+                        <select
+                          [id]="'est-' + v.planEstudioId"
+                          [disabled]="!canManageCatalogo()"
+                          [ngModel]="v.estadoDictado"
+                          (ngModelChange)="
+                            patchVinculo(v.planEstudioId, { estadoDictado: $event })
+                          "
+                        >
+                          @for (ed of estadosDictado; track ed.value) {
+                            <option [value]="ed.value">{{ ed.label }}</option>
+                          }
+                        </select>
+                      </div>
+
+                      <div class="field">
+                        <label [attr.for]="'hsrel-' + v.planEstudioId">Hs. reloj del plan</label>
+                        <input
+                          [id]="'hsrel-' + v.planEstudioId"
+                          type="number"
+                          min="0"
+                          step="1"
+                          placeholder="Opcional"
+                          [readonly]="!canManageCatalogo()"
+                          [ngModel]="v.horasReloj"
+                          (ngModelChange)="onHorasRelojVinculoChange(v.planEstudioId, $event)"
+                        />
+                      </div>
+
+                      <div class="field">
+                        <label [attr.for]="'grp-' + v.planEstudioId">Grupo / Año (opcional)</label>
+                        <input
+                          [id]="'grp-' + v.planEstudioId"
+                          type="text"
+                          placeholder="Ej.: 1° Año"
+                          [readonly]="!canManageCatalogo()"
+                          [ngModel]="v.grupo"
+                          (ngModelChange)="patchVinculo(v.planEstudioId, { grupo: $event })"
+                        />
+                      </div>
+
+                      <div class="field">
+                        <label [attr.for]="'subgrp-' + v.planEstudioId">Subgrupo (opcional)</label>
+                        <input
+                          [id]="'subgrp-' + v.planEstudioId"
+                          type="text"
+                          placeholder="Ej.: 1° Cuatrimestre"
+                          [readonly]="!canManageCatalogo()"
+                          [ngModel]="v.subgrupo"
+                          (ngModelChange)="patchVinculo(v.planEstudioId, { subgrupo: $event })"
+                        />
+                      </div>
+
+                      <div class="field">
+                        <label [attr.for]="'corr-' + v.planEstudioId">Correlativas (opcional)</label>
+                        <input
+                          [id]="'corr-' + v.planEstudioId"
+                          type="text"
+                          placeholder="Ej.: Álgebra I"
+                          [readonly]="!canManageCatalogo()"
+                          [ngModel]="v.correlativas"
+                          (ngModelChange)="patchVinculo(v.planEstudioId, { correlativas: $event })"
+                        />
+                      </div>
+                    </div>
+                  </article>
+                }
+              </div>
+            } @else {
+              <div class="empty-panel compact">
+                <p>No hay planes de estudio asociados todavía.</p>
+              </div>
+            }
+          </fieldset>
+
+          <!-- Sección de solo lectura: Laboratorios y ámbitos que usa -->
+          <fieldset class="card-block readonly-section">
+            <legend>Laboratorios y ámbitos que usa (solo lectura)</legend>
+            <div class="section-toolbar">
+              <p class="hint">
+                Heredado automáticamente desde las fichas de Ámbitos de Práctica y Espacios Físicos
+                (tipo Laboratorio) que declararon utilizar esta actividad curricular.
+              </p>
+              <a
+                routerLink="/institucion"
+                class="btn-sec-link"
+                (click)="cerrarModal()"
+              >
+                Administrar en Institución →
+              </a>
+            </div>
+
+            @if (laboratoriosQueUsa().length === 0) {
+              <div class="empty-panel">
+                <p>
+                  Todavía ningún ámbito de práctica ni laboratorio declaró usar esta asignatura.
+                  Puede asociarlos desde la gestión institucional de ámbitos y espacios físicos.
+                </p>
+                <a
+                  routerLink="/institucion"
+                  class="btn-xs-link"
+                  (click)="cerrarModal()"
+                >
+                  Ir a Gestión de la Institución →
+                </a>
+              </div>
+            } @else {
+              <div
+                tabindex="0"
+                role="region"
+                aria-labelledby="labs-usados-caption"
+                class="table-scroll"
+              >
+                <table class="tabla tabla-labs">
+                  <caption id="labs-usados-caption" class="visually-hidden">
+                    Laboratorios y ámbitos de práctica asociados a la actividad curricular
+                  </caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Denominación</th>
+                      <th scope="col">Origen</th>
+                      <th scope="col">Categoría / Tipo</th>
+                      <th scope="col">Inmueble</th>
+                      <th scope="col">Capacidad</th>
+                      <th scope="col">Disponibilidad</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (lab of laboratoriosQueUsa(); track lab.origen + '-' + lab.ambitoId) {
+                      <tr>
+                        <th scope="row"><strong>{{ lab.denominacion }}</strong></th>
+                        <td>
+                          <span
+                            class="pill-origen"
+                            [class.origen-espacio]="lab.origen === 'ESPACIO_FISICO'"
+                          >
+                            {{ etiquetaOrigenLab(lab.origen) }}
+                          </span>
+                        </td>
+                        <td>
+                          {{ etiquetaTipoCategoria(lab.tipoCategoria) }}
+                          @if (lab.tipoAmbito) {
+                            <div class="meta">{{ lab.tipoAmbito }}</div>
+                          }
+                        </td>
+                        <td>{{ lab.inmuebleNombre || '—' }}</td>
+                        <td>
+                          @if (lab.capacidadAlumnos != null) {
+                            {{ lab.capacidadAlumnos }} alumnos
+                          } @else {
+                            —
+                          }
+                        </td>
+                        <td>{{ lab.disponibilidadHoraria || '—' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </fieldset>
+        </div>
+      </div>
+
+      <!-- ═══ PESTAÑA 2: PROGRAMA ANALÍTICO, CONTENIDOS Y COMPETENCIAS (2.2) ═══ -->
+      <div
+        role="tabpanel"
+        id="act-panel-programa22"
+        aria-labelledby="act-tab-programa22"
+        [attr.hidden]="tabActiva() === 'programa22' ? null : 'until-found'"
+        [attr.tabindex]="tabActiva() === 'programa22' ? 0 : null"
+        (beforematch)="seleccionarTab('programa22')"
+      >
+        <div class="tab-panel-body stack-lg">
+          <fieldset class="card-block">
+            <legend>Programa analítico de la asignatura (catálogo maestro)</legend>
+            <div class="field">
+              <label for="act-programa">
+                Contenidos mínimos, unidades temáticas y programa analítico
+              </label>
+              <span class="hint">
+                Este texto se comparte en el catálogo maestro para todos los planes que incluyen la
+                actividad, sin sobrescribir sus cargas horarias ni situaciones curriculares.
+              </span>
+              <textarea
+                id="act-programa"
+                rows="8"
+                placeholder="Describa los objetivos, contenidos mínimos, unidades temáticas, trabajos prácticos y bibliografía de referencia…"
+                [readonly]="!canManageCatalogo()"
+                [ngModel]="draftProgramaAnalitico()"
+                (ngModelChange)="draftProgramaAnalitico.set($event)"
+              ></textarea>
+            </div>
+            @if (canManageCatalogo() && editandoId()) {
+              <div class="inline-save-row">
+                <button
+                  type="button"
+                  class="btn-sec"
+                  [disabled]="guardandoCatalogo()"
+                  (click)="guardarCatalogo(true)"
+                >
+                  {{ guardandoCatalogo() ? 'Guardando…' : 'Guardar programa analítico' }}
+                </button>
+              </div>
+            }
+          </fieldset>
+
+          <fieldset class="card-block">
+            <legend>Matriz de aporte a contenidos y competencias (Sección 2.2 del Estándar)</legend>
+
+            @if (!editandoId()) {
+              <div class="empty-panel">
+                <p>
+                  Guarde primero los datos generales en la Pestaña 1 para habilitar la carga de la
+                  sección 2.2 por plan.
+                </p>
+              </div>
+            } @else if (planesAsociadosDetalle().length === 0) {
+              <div class="empty-panel">
+                <p>
+                  Esta actividad no tiene planes de estudio asociados. Vincule al menos un plan en
+                  la Pestaña 1.
+                </p>
+              </div>
+            } @else {
+              <!-- Selector de plan asociado -->
+              <div
+                #planTablist22Ref
+                role="tablist"
+                aria-label="Seleccionar plan para evaluar sección 2.2"
+                class="plan-subtabs"
+              >
+                @for (p of planesAsociadosDetalle(); track p.planEstudioId; let idx = $index) {
+                  <button
+                    type="button"
+                    role="tab"
+                    class="plan-subtab"
+                    [attr.data-plan-id]="p.planEstudioId"
+                    [attr.aria-selected]="planActivoDetalle()?.planEstudioId === p.planEstudioId ? 'true' : 'false'"
+                    [attr.tabindex]="planActivoDetalle()?.planEstudioId === p.planEstudioId ? 0 : -1"
+                    (click)="seleccionarPlanActivo(p.planEstudioId, '22')"
+                    (keydown)="onPlanTabKeydown($event, idx, '22')"
+                  >
+                    <span>{{ p.carreraSigla || p.carreraNombre }} · {{ p.planNombre }}</span>
+                    @if (!p.fichaEstandar) {
+                      <span class="subtab-badge warn">Sin estándar</span>
+                    } @else if (p.fichaEstandar.seccion22Completa) {
+                      <span class="subtab-badge ok">✓ 2.2</span>
+                    } @else {
+                      <span class="subtab-badge pending">Pendiente</span>
+                    }
+                  </button>
+                }
+              </div>
+
+              @if (planActivoDetalle(); as plan) {
+                @if (!plan.fichaEstandar) {
+                  <div class="alert warn-inline">
+                    <span>
+                      El plan <strong>{{ plan.carreraNombre }} — {{ plan.planNombre }}</strong> no
+                      tiene un Estándar CONEAU asociado. Asocie un estándar para completar la
+                      sección 2.2.
+                    </span>
+                    <a routerLink="/academica/planes" class="btn-xs-link" (click)="cerrarModal()">
+                      Ir a Planes de estudio →
+                    </a>
+                  </div>
+                } @else {
+                  @let est = plan.fichaEstandar.estandar;
+                  @let prog22 = contarProgreso22(plan);
+
+                  <div class="plan-meta-strip">
+                    <div>
+                      <strong>{{ est.nombre }}</strong>
+                      @if (est.resolucionMinisterial) {
+                        <span class="meta"> · {{ est.resolucionMinisterial }}</span>
+                      }
+                    </div>
+                    <div class="strip-pills">
+                      <span class="pill-tipo">{{ etiquetaSituacionCorta(plan.situacionCurricular) }}</span>
+                      @if (tieneSeccion22Activa(est)) {
+                        <span class="pill-tipo">
+                          {{ etiquetaTipoSeccion22(est.tipoSeccion22) }} ·
+                          {{ est.tipoEvaluacion22 === 'ESCALA_UNICA' ? 'Selección única' : 'Selección múltiple' }}
+                        </span>
+                        <span class="hs-pill">
+                          {{ prog22.respondidos }} / {{ prog22.totalItems }} ítems
+                          @if (est.tipoEvaluacion22 === 'MATRIZ_MULTIPLE') {
+                            ({{ prog22.totalMarcas }} marcas)
+                          }
+                        </span>
+                      }
+                    </div>
+                  </div>
+
+                  @if (!puedeEditarFichaActiva()) {
+                    <div class="sync-notice">
+                      Modo solo lectura para la ficha de este plan (no tiene permiso de edición o no
+                      es el docente responsable designado).
+                    </div>
+                  }
+
+                  @if (!tieneSeccion22Activa(est)) {
+                    <div class="alert info">
+                      <span>
+                        El estándar <strong>{{ est.nombre }}</strong> no desarrolla una sección 2.2
+                        de contenidos o competencias para evaluar en las actividades curriculares.
+                      </span>
+                    </div>
+                  } @else {
+                    @if (est.instrucciones22) {
+                      <p class="sync-notice">{{ est.instrucciones22 }}</p>
+                    }
+
+                    @for (grupo of getGrupos22Activos(est); track grupo.id || grupo.orden) {
+                      <div class="grupo-22-card">
+                        <div class="grupo-22-head">
+                          @if (grupo.codigo) {
+                            <span class="code-chip">{{ grupo.codigo }}</span>
+                          }
+                          <strong>{{ grupo.titulo }}</strong>
+                        </div>
+                        @if (grupo.descripcion) {
+                          <p class="hint">{{ grupo.descripcion }}</p>
+                        }
+
+                        <div class="items-22-list">
+                          @for (item of grupo.items; track item.id || item.orden) {
+                            @let escalasItem = getEscalasParaItem(est, item);
+                            @let formaNombre = getNombreFormaEvaluacion(est, item);
+                            <div class="item-22-card">
+                              <div class="item-22-enunciado">
+                                <span class="item-num">{{ item.orden }}.</span>
+                                <div>
+                                  <p class="enunciado-text">{{ item.enunciado }}</p>
+                                  @if (formaNombre) {
+                                    <span class="forma-badge">
+                                      Forma de evaluación: {{ formaNombre }}
+                                    </span>
+                                  }
+                                </div>
+                              </div>
+
+                              <div
+                                class="escalas-opciones"
+                                [attr.role]="est.tipoEvaluacion22 === 'ESCALA_UNICA' ? 'radiogroup' : 'group'"
+                                [attr.aria-label]="item.enunciado"
+                              >
+                                @if (escalasItem.length === 0) {
+                                  <span class="hint">
+                                    Sin opciones de escala configuradas para este ítem.
+                                  </span>
+                                } @else if (est.tipoEvaluacion22 === 'ESCALA_UNICA') {
+                                  @for (esc of escalasItem; track esc.id) {
+                                    <label
+                                      class="escala-opt"
+                                      [class.selected]="isEscalaSeleccionada(item.id, esc.id)"
+                                      [title]="esc.descripcionReferencia || ''"
+                                    >
+                                      <input
+                                        type="radio"
+                                        [name]="'item22-' + plan.planEstudioId + '-' + item.id"
+                                        [value]="esc.id"
+                                        [disabled]="!puedeEditarFichaActiva()"
+                                        [checked]="isEscalaSeleccionada(item.id, esc.id)"
+                                        (change)="seleccionarEscalaUnica(item.id, esc.id)"
+                                      />
+                                      <span>{{ esc.etiqueta }}</span>
+                                    </label>
+                                  }
+                                } @else {
+                                  @for (esc of escalasItem; track esc.id) {
+                                    <label
+                                      class="escala-opt"
+                                      [class.selected]="isEscalaSeleccionada(item.id, esc.id)"
+                                      [title]="esc.descripcionReferencia || ''"
+                                    >
+                                      <input
+                                        type="checkbox"
+                                        [disabled]="!puedeEditarFichaActiva()"
+                                        [checked]="isEscalaSeleccionada(item.id, esc.id)"
+                                        (change)="
+                                          toggleEscalaMultiple(
+                                            item.id,
+                                            esc.id,
+                                            $any($event.target).checked
+                                          )
+                                        "
+                                      />
+                                      <span>{{ esc.etiqueta }}</span>
+                                    </label>
+                                  }
+                                }
+                              </div>
+                            </div>
+                          } @empty {
+                            <p class="hint">Este grupo no contiene ítems definidos.</p>
+                          }
+                        </div>
+                      </div>
+                    } @empty {
+                      <div class="empty-panel compact">
+                        <p>El estándar no tiene grupos ni ítems habilitados en la sección 2.2.</p>
+                      </div>
+                    }
+                  }
+                }
+              }
+            }
+          </fieldset>
+        </div>
+      </div>
+
+      <!-- ═════ PESTAÑA 3: CLASIFICACIÓN Y CARGA HORARIA (POR PLAN ASOCIADO) ═════ -->
+      <div
+        role="tabpanel"
+        id="act-panel-cargaHoraria"
+        aria-labelledby="act-tab-cargaHoraria"
+        [attr.hidden]="tabActiva() === 'cargaHoraria' ? null : 'until-found'"
+        [attr.tabindex]="tabActiva() === 'cargaHoraria' ? 0 : null"
+        (beforematch)="seleccionarTab('cargaHoraria')"
+      >
+        <div class="tab-panel-body stack-lg">
+          @if (!editandoId()) {
+            <div class="empty-panel">
+              <p>
+                Guarde primero los datos generales en la Pestaña 1 para clasificar la carga horaria
+                por plan de estudio.
+              </p>
+            </div>
+          } @else if (planesAsociadosDetalle().length === 0) {
+            <div class="empty-panel">
+              <p>
+                Esta actividad curricular todavía no está asociada a ningún plan de estudio. Vincule
+                al menos un plan en la Pestaña 1.
+              </p>
+            </div>
+          } @else {
+            <!-- Selector de pestañas internas por cada plan asociado -->
+            <div
+              #planTablist3Ref
+              role="tablist"
+              aria-label="Planes asociados para clasificación y carga horaria"
+              class="plan-subtabs"
+            >
+              @for (p of planesAsociadosDetalle(); track p.planEstudioId; let idx = $index) {
+                <button
+                  type="button"
+                  role="tab"
+                  class="plan-subtab"
+                  [attr.data-plan-id]="p.planEstudioId"
+                  [attr.aria-selected]="planActivoDetalle()?.planEstudioId === p.planEstudioId ? 'true' : 'false'"
+                  [attr.tabindex]="planActivoDetalle()?.planEstudioId === p.planEstudioId ? 0 : -1"
+                  (click)="seleccionarPlanActivo(p.planEstudioId, '3')"
+                  (keydown)="onPlanTabKeydown($event, idx, '3')"
+                >
+                  <span>{{ p.carreraSigla || p.carreraNombre }} · {{ p.planNombre }}</span>
+                  @if (!p.fichaEstandar) {
+                    <span class="subtab-badge warn">Sin estándar</span>
+                  } @else if (p.fichaEstandar.seccion3Completa) {
+                    <span class="subtab-badge ok">✓ Carga</span>
+                  } @else {
+                    <span class="subtab-badge pending">Pendiente</span>
+                  }
+                </button>
+              }
+            </div>
+
+            @if (planActivoDetalle(); as plan) {
+              @if (!plan.fichaEstandar) {
+                <div class="alert warn-inline">
+                  <span>
+                    El plan <strong>{{ plan.carreraNombre }} — {{ plan.planNombre }}</strong> no
+                    tiene un Estándar CONEAU asociado. Asocie un estándar para habilitar las tablas
+                    2.3 y 2.4.
+                  </span>
+                  <a routerLink="/academica/planes" class="btn-xs-link" (click)="cerrarModal()">
+                    Ir a Planes de estudio →
+                  </a>
+                </div>
+              } @else {
+                @let est = plan.fichaEstandar.estandar;
+                @let draft = draftFichaActivo()!;
+                @let resumen = resumenCargaActivo();
+                @let areas311 = resumen.areas311;
+                @let grupos24 = getGruposPractica24Activos(est);
+                @let areas312 = resumen.areas312;
+
+                <div class="plan-meta-strip">
+                  <div>
+                    <strong>{{ plan.carreraNombre }} — {{ plan.planNombre }}</strong>
+                    <div class="meta">Estándar: {{ est.nombre }}</div>
+                  </div>
+                  <div class="strip-pills">
+                    <span class="pill-tipo">{{ etiquetaSituacionCorta(plan.situacionCurricular) }}</span>
+                    @if (plan.horasReloj != null && plan.horasReloj > 0) {
+                      <span class="hs-pill">Hs. reloj plan: {{ plan.horasReloj }} hs</span>
+                    } @else {
+                      <span class="meta-pill">Hs. reloj plan: sin declarar</span>
+                    }
+                  </div>
+                </div>
+
+                @if (!puedeEditarFichaActiva()) {
+                  <div class="sync-notice">
+                    Modo solo lectura para la carga horaria de este plan.
+                  </div>
+                }
+
+                <!-- Validaciones cruzadas en tiempo real -->
+                @if (resumen.errores.length > 0) {
+                  <div class="alert error-list" role="alert">
+                    <strong><span aria-hidden="true">✕ </span>Revise la consistencia horaria:</strong>
+                    <ul>
+                      @for (err of resumen.errores; track err) {
+                        <li>{{ err }}</li>
+                      }
+                    </ul>
+                  </div>
+                } @else if (resumen.advertencias.length > 0) {
+                  <div class="alert warn-inline">
+                    <span>{{ resumen.advertencias[0] }}</span>
+                  </div>
+                }
+
+                <!-- Tabla 2.3 (Anexo II — CARGA_TOTAL_311) -->
+                <fieldset class="card-block">
+                  <legend>Tabla 2.3 — Carga horaria por bloque / área (Anexo II)</legend>
+                  @if (est.habilitar311 === false) {
+                    <p class="hint">
+                      El estándar de este plan no habilita la tabla 2.3 de carga horaria total.
+                    </p>
+                  } @else if (areas311.length === 0) {
+                    <p class="hint">
+                      No hay áreas o bloques habilitados en la sección 2.3 del estándar.
+                    </p>
+                  } @else {
+                    <div
+                      tabindex="0"
+                      role="region"
+                      aria-labelledby="tabla-23-caption"
+                      class="table-scroll"
+                    >
+                      <table class="tabla tabla-horas">
+                        <caption id="tabla-23-caption" class="visually-hidden">
+                          Distribución de carga horaria total en bloques y áreas (Anexo II)
+                        </caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">Bloque / Área</th>
+                            <th scope="col" class="col-num-sm">Ref. mín. carrera</th>
+                            <th scope="col" class="col-input">Presencial (hs)</th>
+                            <th scope="col" class="col-input">A distancia (hs)</th>
+                            <th scope="col" class="col-num-sm">Subtotal (hs)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (area of areas311; track area.id) {
+                            @let pres = getValorCarga(area.id, 'horasTotalPresencial');
+                            @let dist = getValorCarga(area.id, 'horasTotalDistancia');
+                            <tr>
+                              <th scope="row">
+                                @if (area.codigo) {
+                                  <span class="code-chip">{{ area.codigo }}</span>
+                                }
+                                <span class="area-name">{{ area.nombre }}</span>
+                              </th>
+                              <td class="col-num-sm">
+                                @if (area.horasMinimasCarrera != null) {
+                                  {{ area.horasMinimasCarrera }} hs
+                                } @else {
+                                  —
+                                }
+                              </td>
+                              <td class="col-input">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  class="num-input"
+                                  [attr.aria-label]="'Horas presenciales ' + area.nombre"
+                                  [readonly]="!puedeEditarFichaActiva()"
+                                  [ngModel]="pres"
+                                  (ngModelChange)="setValorCarga(area.id, 'horasTotalPresencial', $event)"
+                                />
+                              </td>
+                              <td class="col-input">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  class="num-input"
+                                  [attr.aria-label]="'Horas a distancia ' + area.nombre"
+                                  [readonly]="!puedeEditarFichaActiva()"
+                                  [ngModel]="dist"
+                                  (ngModelChange)="setValorCarga(area.id, 'horasTotalDistancia', $event)"
+                                />
+                              </td>
+                              <td class="col-num-sm"><strong>{{ pres + dist }} hs</strong></td>
+                            </tr>
+                          }
+                        </tbody>
+                        <tfoot>
+                          <tr class="total-row">
+                            <th scope="row">TOTAL 2.3 (Carga horaria total)</th>
+                            <td class="col-num-sm">
+                              @if (est.horasMinimasTotal311 != null) {
+                                {{ est.horasMinimasTotal311 }} hs
+                              } @else {
+                                —
+                              }
+                            </td>
+                            <td class="col-num-sm"><strong>{{ resumen.total311Pres }} hs</strong></td>
+                            <td class="col-num-sm"><strong>{{ resumen.total311Dist }} hs</strong></td>
+                            <td class="col-num-sm">
+                              <strong class="grand-total">{{ resumen.total311 }} hs</strong>
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+
+                    <div
+                      class="sum-bar"
+                      [attr.data-estado]="
+                        plan.horasReloj && plan.horasReloj > 0
+                          ? resumen.total311 === plan.horasReloj
+                            ? 'ok'
+                            : 'falta'
+                          : 'info'
+                      "
+                    >
+                      <div class="sum-metrics">
+                        <strong>Total calculado: {{ resumen.total311 }} hs</strong>
+                        <span class="sum-sep">|</span>
+                        <span>Presencial: {{ resumen.total311Pres }} hs</span>
+                        <span class="sum-sep">·</span>
+                        <span>A distancia: {{ resumen.total311Dist }} hs</span>
+                        @if (est.horasMinimasTotal311 != null) {
+                          <span class="sum-sep">|</span>
+                          <span>Mín. carrera estándar: {{ est.horasMinimasTotal311 }} hs</span>
+                        }
+                      </div>
+                      <span class="sum-status">
+                        @if (plan.horasReloj && plan.horasReloj > 0) {
+                          @if (resumen.total311 === plan.horasReloj) {
+                            ✓ Coincide con las {{ plan.horasReloj }} hs del plan
+                          } @else {
+                            Diferencia respecto al plan:
+                            {{ resumen.total311 - plan.horasReloj }} hs (plan: {{ plan.horasReloj }} hs)
+                          }
+                        } @else {
+                          Suma en tiempo real
+                        }
+                      </span>
+                    </div>
+                  }
+                </fieldset>
+
+                <!-- Tabla 2.4 (Anexo III — PRACTICA_312) -->
+                <fieldset class="card-block">
+                  <legend>
+                    Tabla 2.4 — Intensidad de formación práctica (Anexo III)
+                  </legend>
+                  @if (est.habilitar312 === false) {
+                    <p class="hint">
+                      El estándar de este plan no habilita la tabla 2.4 de formación práctica.
+                    </p>
+                  } @else if (est.practicaDistribuidaEnGrupos && grupos24.length > 0) {
+                    <div class="stack-md">
+                      @for (grupo of grupos24; track grupo.id || grupo.orden) {
+                        @let sub = getSubtotalGrupo24(grupo);
+                        <div class="grupo-24-card">
+                          <div class="grupo-24-head">
+                            <div>
+                              @if (grupo.codigo) {
+                                <span class="code-chip">{{ grupo.codigo }}</span>
+                              }
+                              <strong>{{ grupo.titulo }}</strong>
+                              @if (grupo.descripcion) {
+                                <p class="hint">{{ grupo.descripcion }}</p>
+                              }
+                            </div>
+                            <span class="hs-pill">
+                              Subtotal grupo: {{ sub.total }} hs ({{ sub.pres }} pres. / {{ sub.dist }} dist.)
+                            </span>
+                          </div>
+
+                          @if (grupo.items.length > 0) {
+                            <div
+                              tabindex="0"
+                              role="region"
+                              [attr.aria-label]="'Ítems de formación práctica: ' + grupo.titulo"
+                              class="table-scroll"
+                            >
+                              <table class="tabla tabla-horas">
+                                <thead>
+                                  <tr>
+                                    <th scope="col">Ítem de formación práctica</th>
+                                    <th scope="col" class="col-num-sm">Ref. mín. carrera</th>
+                                    <th scope="col" class="col-input">Presencial (hs)</th>
+                                    <th scope="col" class="col-input">A distancia (hs)</th>
+                                    <th scope="col" class="col-num-sm">Subtotal (hs)</th>
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  @for (it of grupo.items; track it.id) {
+                                    @let pp = getValorCarga(it.id, 'horasPracticaPresencial');
+                                    @let pd = getValorCarga(it.id, 'horasPracticaDistancia');
+                                    <tr>
+                                      <th scope="row">
+                                        @if (it.codigo) {
+                                          <span class="code-chip">{{ it.codigo }}</span>
+                                        }
+                                        <span class="area-name">{{ it.nombre }}</span>
+                                      </th>
+                                      <td class="col-num-sm">
+                                        @if (it.horasMinimasCarrera != null) {
+                                          {{ it.horasMinimasCarrera }} hs
+                                        } @else {
+                                          —
+                                        }
+                                      </td>
+                                      <td class="col-input">
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          step="1"
+                                          class="num-input"
+                                          [attr.aria-label]="'Práctica presencial ' + it.nombre"
+                                          [readonly]="!puedeEditarFichaActiva()"
+                                          [ngModel]="pp"
+                                          (ngModelChange)="
+                                            setValorCarga(it.id, 'horasPracticaPresencial', $event)
+                                          "
+                                        />
+                                      </td>
+                                      <td class="col-input">
+                                        <input
+                                          type="number"
+                                          min="0"
+                                          step="1"
+                                          class="num-input"
+                                          [attr.aria-label]="'Práctica a distancia ' + it.nombre"
+                                          [readonly]="!puedeEditarFichaActiva()"
+                                          [ngModel]="pd"
+                                          (ngModelChange)="
+                                            setValorCarga(it.id, 'horasPracticaDistancia', $event)
+                                          "
+                                        />
+                                      </td>
+                                      <td class="col-num-sm"><strong>{{ pp + pd }} hs</strong></td>
+                                    </tr>
+                                  }
+                                </tbody>
+                              </table>
+                            </div>
+                          } @else {
+                            <p class="hint">Este grupo no tiene ítems habilitados.</p>
+                          }
+                        </div>
+                      }
+                    </div>
+
+                    <div
+                      class="sum-bar"
+                      [attr.data-estado]="
+                        areas311.length > 0 &&
+                        (resumen.total312Pres > resumen.total311Pres ||
+                          resumen.total312Dist > resumen.total311Dist)
+                          ? 'excede'
+                          : 'info'
+                      "
+                    >
+                      <div class="sum-metrics">
+                        <strong>Total Práctica 2.4: {{ resumen.total312 }} hs</strong>
+                        <span class="sum-sep">|</span>
+                        <span>Presencial: {{ resumen.total312Pres }} hs</span>
+                        <span class="sum-sep">·</span>
+                        <span>A distancia: {{ resumen.total312Dist }} hs</span>
+                        @if (est.horasMinimasTotal312 != null) {
+                          <span class="sum-sep">|</span>
+                          <span>Mín. carrera estándar: {{ est.horasMinimasTotal312 }} hs</span>
+                        }
+                      </div>
+                    </div>
+                  } @else if (areas312.length > 0) {
+                    <div
+                      tabindex="0"
+                      role="region"
+                      aria-labelledby="tabla-24-caption"
+                      class="table-scroll"
+                    >
+                      <table class="tabla tabla-horas">
+                        <caption id="tabla-24-caption" class="visually-hidden">
+                          Intensidad de formación práctica por modalidad o área (Anexo III)
+                        </caption>
+                        <thead>
+                          <tr>
+                            <th scope="col">Área / Modalidad práctica</th>
+                            <th scope="col" class="col-num-sm">Ref. mín. carrera</th>
+                            <th scope="col" class="col-input">Presencial (hs)</th>
+                            <th scope="col" class="col-input">A distancia (hs)</th>
+                            <th scope="col" class="col-num-sm">Subtotal (hs)</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (area of areas312; track area.id) {
+                            @let pp = getValorCarga(area.id, 'horasPracticaPresencial');
+                            @let pd = getValorCarga(area.id, 'horasPracticaDistancia');
+                            <tr>
+                              <th scope="row">
+                                @if (area.codigo) {
+                                  <span class="code-chip">{{ area.codigo }}</span>
+                                }
+                                <span class="area-name">{{ area.nombre }}</span>
+                              </th>
+                              <td class="col-num-sm">
+                                @if (area.horasMinimasCarrera != null) {
+                                  {{ area.horasMinimasCarrera }} hs
+                                } @else {
+                                  —
+                                }
+                              </td>
+                              <td class="col-input">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  class="num-input"
+                                  [attr.aria-label]="'Práctica presencial ' + area.nombre"
+                                  [readonly]="!puedeEditarFichaActiva()"
+                                  [ngModel]="pp"
+                                  (ngModelChange)="
+                                    setValorCarga(area.id, 'horasPracticaPresencial', $event)
+                                  "
+                                />
+                              </td>
+                              <td class="col-input">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="1"
+                                  class="num-input"
+                                  [attr.aria-label]="'Práctica a distancia ' + area.nombre"
+                                  [readonly]="!puedeEditarFichaActiva()"
+                                  [ngModel]="pd"
+                                  (ngModelChange)="
+                                    setValorCarga(area.id, 'horasPracticaDistancia', $event)
+                                  "
+                                />
+                              </td>
+                              <td class="col-num-sm"><strong>{{ pp + pd }} hs</strong></td>
+                            </tr>
+                          }
+                        </tbody>
+                        <tfoot>
+                          <tr class="total-row">
+                            <th scope="row">TOTAL 2.4 (Formación práctica)</th>
+                            <td class="col-num-sm">
+                              @if (est.horasMinimasTotal312 != null) {
+                                {{ est.horasMinimasTotal312 }} hs
+                              } @else {
+                                —
+                              }
+                            </td>
+                            <td class="col-num-sm"><strong>{{ resumen.total312Pres }} hs</strong></td>
+                            <td class="col-num-sm"><strong>{{ resumen.total312Dist }} hs</strong></td>
+                            <td class="col-num-sm">
+                              <strong class="grand-total">{{ resumen.total312 }} hs</strong>
+                            </td>
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  } @else {
+                    <p class="hint">
+                      El estándar no define áreas ni grupos habilitados en la tabla 2.4.
+                    </p>
+                  }
+                </fieldset>
+
+                <!-- Ámbitos donde se desarrollan las actividades de formación práctica -->
+                <fieldset class="card-block">
+                  <legend>Ámbitos donde se desarrollan las actividades de formación práctica</legend>
+                  <div class="field">
+                    <label for="act-ambitos-practica">
+                      Descripción de ámbitos
+                      @if (resumen.total312 > 0) {
+                        <span class="req-mark" aria-hidden="true">*</span>
+                      }
+                    </label>
+                    <span class="hint">
+                      Ej.: laboratorio-taller, aula informática, campo, hospital escuela, empresa
+                      conveniada. Obligatorio cuando se declaran horas en la tabla 2.4.
+                    </span>
+                    <textarea
+                      id="act-ambitos-practica"
+                      rows="3"
+                      placeholder="Indique los ámbitos utilizados para la formación práctica de esta asignatura…"
+                      [required]="resumen.total312 > 0"
+                      [readonly]="!puedeEditarFichaActiva()"
+                      [ngModel]="draft.ambitosFormacionPractica"
+                      (ngModelChange)="setResumenField('ambitosFormacionPractica', $event)"
+                    ></textarea>
+                  </div>
+                </fieldset>
+
+                <!-- Carga horaria semanal -->
+                <fieldset class="card-block">
+                  <legend>Carga horaria semanal</legend>
+                  <div class="semanal-grid">
+                    <div class="semanal-card">
+                      <h4>Carga horaria semanal total</h4>
+                      <div class="grid2">
+                        <div class="field">
+                          <label for="sem-total-pres">Presencial (hs/sem)</label>
+                          <input
+                            id="sem-total-pres"
+                            type="number"
+                            min="0"
+                            step="1"
+                            [readonly]="!puedeEditarFichaActiva()"
+                            [ngModel]="draft.horasSemanalTotalPresencial"
+                            (ngModelChange)="
+                              setResumenField('horasSemanalTotalPresencial', $event)
+                            "
+                          />
+                        </div>
+                        <div class="field">
+                          <label for="sem-total-dist">A distancia (hs/sem)</label>
+                          <input
+                            id="sem-total-dist"
+                            type="number"
+                            min="0"
+                            step="1"
+                            [readonly]="!puedeEditarFichaActiva()"
+                            [ngModel]="draft.horasSemanalTotalDistancia"
+                            (ngModelChange)="
+                              setResumenField('horasSemanalTotalDistancia', $event)
+                            "
+                          />
+                        </div>
+                      </div>
+                      <div class="semanal-total">
+                        Total semanal: <strong>{{ resumen.semTotal }} hs/sem</strong>
+                      </div>
+                    </div>
+
+                    <div class="semanal-card">
+                      <h4>Dedicada a formación práctica</h4>
+                      <div class="grid2">
+                        <div class="field">
+                          <label for="sem-prac-pres">Presencial (hs/sem)</label>
+                          <input
+                            id="sem-prac-pres"
+                            type="number"
+                            min="0"
+                            step="1"
+                            [class.select-missing]="
+                              draft.horasSemanalPracticaPresencial >
+                              draft.horasSemanalTotalPresencial
+                            "
+                            [readonly]="!puedeEditarFichaActiva()"
+                            [ngModel]="draft.horasSemanalPracticaPresencial"
+                            (ngModelChange)="
+                              setResumenField('horasSemanalPracticaPresencial', $event)
+                            "
+                          />
+                        </div>
+                        <div class="field">
+                          <label for="sem-prac-dist">A distancia (hs/sem)</label>
+                          <input
+                            id="sem-prac-dist"
+                            type="number"
+                            min="0"
+                            step="1"
+                            [class.select-missing]="
+                              draft.horasSemanalPracticaDistancia >
+                              draft.horasSemanalTotalDistancia
+                            "
+                            [readonly]="!puedeEditarFichaActiva()"
+                            [ngModel]="draft.horasSemanalPracticaDistancia"
+                            (ngModelChange)="
+                              setResumenField('horasSemanalPracticaDistancia', $event)
+                            "
+                          />
+                        </div>
+                      </div>
+                      <div class="semanal-total">
+                        Total práctica semanal: <strong>{{ resumen.semPractica }} hs/sem</strong>
+                      </div>
+                    </div>
+                  </div>
+                </fieldset>
+
+                <!-- Nota informativa discreta FT-004 puntos 4-11 -->
+                <div class="sync-notice">
+                  <strong>Nota sobre FT-004:</strong> Los puntos 4 al 11 de la ficha FT-004
+                  (equipo docente, metodología, evaluación, bibliografía y recursos específicos) se
+                  completan dentro de cada Convocatoria / Autoevaluación.
+                </div>
+              }
+            }
+          }
+        </div>
+      </div>
+    </div>
+
+    <!-- Pie de acciones sticky -->
+    <div class="m-actions">
+      <div class="m-actions-nav">
+        <button
+          type="button"
+          class="btn-sec"
+          [disabled]="tabIndexActiva() === 0"
+          (click)="irTabAnterior()"
+        >
+          ← Anterior
+        </button>
+        <button
+          type="button"
+          class="btn-sec"
+          [disabled]="tabIndexActiva() === tabs.length - 1"
+          (click)="irTabSiguiente()"
+        >
+          Siguiente →
+        </button>
+      </div>
+
+      <div class="m-actions-main">
+        <button type="button" class="btn-sec" (click)="cerrarModal()">Cerrar</button>
+
+        @if (tabActiva() === 'datos' && canManageCatalogo()) {
+          <button
+            type="button"
+            class="btn-pri"
+            [disabled]="guardandoCatalogo()"
+            (click)="guardarCatalogo(false)"
+          >
+            {{
+              guardandoCatalogo()
+                ? 'Guardando…'
+                : editandoId()
+                  ? 'Guardar datos generales y planes'
+                  : 'Crear actividad curricular'
+            }}
+          </button>
+        }
+
+        @if (tabActiva() === 'programa22' && editandoId() && puedeEditarFichaActiva()) {
+          <button
+            type="button"
+            class="btn-pri"
+            [disabled]="guardandoFicha()"
+            (click)="guardarFichaPlanActivo()"
+          >
+            {{
+              guardandoFicha()
+                ? 'Guardando ficha…'
+                : 'Guardar ficha 2.2 / 2.3 / 2.4 del plan'
+            }}
+          </button>
+        }
+
+        @if (tabActiva() === 'cargaHoraria' && editandoId() && puedeEditarFichaActiva()) {
+          <button
+            type="button"
+            class="btn-pri"
+            [disabled]="guardandoFicha()"
+            (click)="guardarFichaPlanActivo()"
+          >
+            {{
+              guardandoFicha()
+                ? 'Guardando ficha…'
+                : 'Guardar clasificación y carga horaria'
+            }}
+          </button>
+        }
+      </div>
+    </div>
+  </div>
+</dialog>
