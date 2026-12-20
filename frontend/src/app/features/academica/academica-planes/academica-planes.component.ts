@@ -2,7 +2,7 @@ import { CommonModule } from '@angular/common';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { Auth } from '../../../core/auth/auth';
 import { EstandarResumen } from '../../../core/estandares/estandar.models';
 import { EstandarService } from '../../../core/estandares/estandar.service';
@@ -10,8 +10,6 @@ import { EstructuraService, CarreraResponse } from '../../../core/estructura/est
 import { PlanEstudioService } from '../../../core/planes-estudio/plan-estudio.service';
 import {
   ActividadCurricularPlan,
-  ActualizarAsignaturaRequest,
-  CrearAsignaturaRequest,
   EstadoDictadoActividad,
   esAsignaturaInactiva,
   normalizarEstadoDictado,
@@ -159,7 +157,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                 Gestionar en Actividades Curriculares →
               </a>
               @if (canEdit()) {
-                <button type="button" class="btn-pri" (click)="abrirModalAsignatura()">+ Nueva Actividad Curricular</button>
+                <button type="button" class="btn-pri" (click)="irANuevaActividad()">+ Nueva Actividad Curricular</button>
               }
             </div>
           </div>
@@ -233,7 +231,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                       <button type="button" class="btn-xs" (click)="abrirModalFicha(a)">Ficha Estándar</button>
                     }
                     @if (canEdit()) {
-                      <button type="button" class="btn-sec" (click)="abrirModalAsignatura(a)">Editar</button>
+                      <button type="button" class="btn-sec" (click)="irAEditarActividad(a)">Editar</button>
                       <button type="button" class="btn-danger" (click)="eliminarAsignatura(a)">Eliminar</button>
                     }
                   </td>
@@ -460,39 +458,6 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                     {{ guardandoPlan() ? 'Guardando...' : 'Guardar Plan' }}
                   </button>
                 </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      }
-
-      @if (modalAsignatura()) {
-        <div class="modal-bg" (keydown.escape)="modalAsignatura.set(false)">
-          <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-asig">
-            <h3 id="titulo-modal-asig">{{ asigEditando() ? 'Editar Actividad Curricular' : 'Nueva Actividad Curricular' }}</h3>
-            <form [formGroup]="asigForm" (ngSubmit)="guardarAsignatura()" novalidate>
-              <div class="grid2">
-                <label class="field"><span>Código</span><input type="text" formControlName="codigo" /></label>
-                <label class="field"><span>Nombre *</span><input type="text" formControlName="nombre" required /></label>
-              </div>
-              <div class="grid2">
-                <label class="field"><span>Área / Bloque (Grupo) *</span><input type="text" formControlName="grupo" required placeholder="C.B.I. / T.B. / T.A." /></label>
-                <label class="field"><span>Año (Subgrupo) *</span><input type="text" formControlName="subgrupo" required placeholder="1º / 2º / 3º" /></label>
-              </div>
-              <div class="grid2">
-                <label class="field"><span>Carga Horaria Total (Hs Reloj) *</span><input type="number" formControlName="horasReloj" required min="0" /></label>
-                <label class="field"><span>Carga Horaria Semanal (Hs)</span><input type="number" formControlName="horasSemanales" min="0" placeholder="Ej: 6" /></label>
-              </div>
-              <label class="field"><span>Situación Curricular en el Plan *</span>
-                <select formControlName="estadoDictado" required>
-                  <option value="ACTIVA">Activa — Desarrolla clases y evalúa exámenes finales</option>
-                  <option value="SOLO_EXAMENES_FINALES">Solo Exámenes Finales — No dicta clases, sí toma finales</option>
-                  <option value="INACTIVA">Inactiva — No desarrolla clases ni evalúa finales</option>
-                </select>
-              </label>
-              <div class="m-actions-right">
-                <button type="button" class="btn-sec" (click)="modalAsignatura.set(false)">Cancelar</button>
-                <button type="submit" class="btn-pri" [disabled]="asigForm.invalid">Guardar</button>
               </div>
             </form>
           </div>
@@ -801,6 +766,7 @@ export class AcademicaPlanesComponent implements OnInit {
   private readonly estandarService = inject(EstandarService);
   private readonly auth = inject(Auth);
   private readonly fb = inject(FormBuilder);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   private estandarReqSeq = 0;
@@ -818,8 +784,6 @@ export class AcademicaPlanesComponent implements OnInit {
   readonly planError = signal<string | null>(null);
   readonly planSubmitIntentado = signal(false);
   readonly guardandoPlan = signal(false);
-  readonly modalAsignatura = signal(false);
-  readonly asigEditando = signal<ActividadCurricularPlan | null>(null);
   readonly estandaresVigentes = signal<EstandarResumen[]>([]);
   readonly estandarActualPlanEditando = signal<{ id: string; nombre: string; resolucionMinisterial?: string | null } | null>(null);
   readonly verificandoEstandar = signal(false);
@@ -863,16 +827,6 @@ export class AcademicaPlanesComponent implements OnInit {
     duracionAnios: [5, [Validators.required, Validators.min(1)]],
     duracionMeses: [0, [Validators.min(0), Validators.max(11)]],
     horasTotales: [3000, [Validators.required, Validators.min(100)]],
-  });
-
-  readonly asigForm = this.fb.group({
-    codigo: [''],
-    nombre: ['', Validators.required],
-    grupo: ['C.B.I.', Validators.required],
-    subgrupo: ['1º', Validators.required],
-    horasReloj: [64, [Validators.required, Validators.min(0)]],
-    horasSemanales: [null as number | null, [Validators.min(0)]],
-    estadoDictado: ['ACTIVA' as EstadoDictadoActividad, Validators.required],
   });
 
   ngOnInit(): void {
@@ -1205,58 +1159,24 @@ export class AcademicaPlanesComponent implements OnInit {
     this.planService.listarAsignaturas(planId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe((as) => this.asignaturas.set(as));
   }
 
-  abrirModalAsignatura(a?: ActividadCurricularPlan): void {
-    this.asigEditando.set(a || null);
-    this.asigForm.reset({
-      codigo: a?.codigo || '',
-      nombre: a?.nombre || '',
-      grupo: a?.grupo || 'C.B.I.',
-      subgrupo: a?.subgrupo || '1º',
-      horasReloj: a?.horasReloj ?? 64,
-      horasSemanales: a?.horasSemanales ?? null,
-      estadoDictado: normalizarEstadoDictado(a?.estadoDictado),
+  irANuevaActividad(): void {
+    const plan = this.planSeleccionado();
+    this.router.navigate(['/academica/actividades'], {
+      queryParams: {
+        accion: 'nueva',
+        ...(plan?.id ? { planId: plan.id } : {}),
+      },
     });
-    this.modalAsignatura.set(true);
   }
 
-  guardarAsignatura(): void {
+  irAEditarActividad(a: ActividadCurricularPlan): void {
     const plan = this.planSeleccionado();
-    if (!plan || this.asigForm.invalid) return;
-    const v = this.asigForm.value;
-    const edit = this.asigEditando();
-    const horasSem = v.horasSemanales !== null && v.horasSemanales !== undefined && String(v.horasSemanales) !== ''
-      ? Number(v.horasSemanales)
-      : null;
-
-    const obs = edit?.id
-      ? this.planService.actualizarAsignatura(plan.id, edit.id, {
-          id: edit.id,
-          codigo: v.codigo || '',
-          nombre: v.nombre!,
-          grupo: v.grupo!,
-          subgrupo: v.subgrupo!,
-          horasReloj: Number(v.horasReloj),
-          horasSemanales: horasSem,
-          estadoDictado: v.estadoDictado as EstadoDictadoActividad,
-        } as ActualizarAsignaturaRequest)
-      : this.planService.crearAsignatura(plan.id, {
-          codigo: v.codigo || '',
-          nombre: v.nombre!,
-          grupo: v.grupo!,
-          subgrupo: v.subgrupo!,
-          horasReloj: Number(v.horasReloj),
-          horasSemanales: horasSem,
-          estadoDictado: v.estadoDictado as EstadoDictadoActividad,
-        } as CrearAsignaturaRequest);
-
-    obs.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => {
-        this.modalAsignatura.set(false);
-        this.successMessage.set('Actividad curricular guardada.');
-        this.cargarAsignaturas(plan.id);
-        this.cargarPlanes();
+    this.router.navigate(['/academica/actividades'], {
+      queryParams: {
+        ...(plan?.id ? { planId: plan.id } : {}),
+        ...(a.id ? { actividadPlanId: a.id } : {}),
+        tab: 'datos',
       },
-      error: (err) => this.errorMessage.set('Error al guardar actividad curricular: ' + (err.error?.error || err.error?.message || err.message)),
     });
   }
 

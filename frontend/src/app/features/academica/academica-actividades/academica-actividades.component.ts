@@ -13,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, delay, of, switchMap } from 'rxjs';
 import {
   ActividadCurricularCatalogoDto,
@@ -137,6 +137,8 @@ export class AcademicaActividadesComponent implements OnInit {
   private readonly datosCentrales = inject(DatosCentralesService);
   private readonly estructura = inject(EstructuraService);
   private readonly auth = inject(Auth);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
 
   private readonly editorDialog = viewChild<ElementRef<HTMLDialogElement>>('editorDialog');
@@ -148,6 +150,10 @@ export class AcademicaActividadesComponent implements OnInit {
   private readonly searchInput$ = new Subject<{ term: string; inmediato: boolean }>();
   private readonly ariaFlagged = new WeakSet<Element>();
   private announceTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingNuevaParaPlanId: string | null = null;
+  private pendingEditarActividadPlanId: string | null = null;
+  private pendingEditarTab: TabActividad = 'datos';
+  private pendingEditarPlanId: string | null = null;
 
   readonly tabs = TABS_ACTIVIDAD;
   readonly situacionesCurriculares = SITUACIONES_CURRICULARES;
@@ -317,11 +323,49 @@ export class AcademicaActividadesComponent implements OnInit {
         error: () => this.errorMessage.set('No se pudo cargar la lista de carreras.'),
       });
 
+    const qp = this.route.snapshot.queryParamMap;
+    const qpPlanId = qp.get('planId') || '';
+    const qpAccion = qp.get('accion') || '';
+    const qpCatalogoId = qp.get('catalogoId') || '';
+    const qpActividadPlanId = qp.get('actividadPlanId') || '';
+    const qpTabRaw = qp.get('tab');
+    const qpTab: TabActividad =
+      qpTabRaw === 'programa22' || qpTabRaw === 'cargaHoraria' ? qpTabRaw : 'datos';
+    const qpQ = qp.get('q') || '';
+
+    if (qpPlanId) {
+      this.filtroPlanId.set(qpPlanId);
+    }
+    if (qpQ) {
+      this.filtroBusqueda.set(qpQ);
+    }
+    if (qpAccion === 'nueva' && this.canManageCatalogo()) {
+      this.pendingNuevaParaPlanId = qpPlanId || '__NO_PLAN__';
+    } else if (qpCatalogoId) {
+      this.activePlanId.set(qpPlanId || null);
+      this.abrirDetalle(qpCatalogoId, qpTab);
+    } else if (qpActividadPlanId) {
+      this.pendingEditarActividadPlanId = qpActividadPlanId;
+      this.pendingEditarTab = qpTab;
+      this.pendingEditarPlanId = qpPlanId || null;
+    }
+
     this.datosCentrales
       .getPlanesEstudio()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (ps) => this.planesMaestros.set((ps || []).filter((p) => p.esMaestro !== false)),
+        next: (ps) => {
+          this.planesMaestros.set((ps || []).filter((p) => p.esMaestro !== false));
+          if (this.pendingNuevaParaPlanId) {
+            const targetPlan =
+              this.pendingNuevaParaPlanId === '__NO_PLAN__' ? '' : this.pendingNuevaParaPlanId;
+            this.pendingNuevaParaPlanId = null;
+            if (targetPlan) {
+              this.filtroPlanId.set(targetPlan);
+            }
+            this.abrirNueva();
+          }
+        },
         error: () => this.errorMessage.set('No se pudo cargar la lista de planes de estudio.'),
       });
 
@@ -370,8 +414,25 @@ export class AcademicaActividadesComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (lista) => {
-          this.actividades.set(lista || []);
+          const items = lista || [];
+          this.actividades.set(items);
           this.cargando.set(false);
+          if (this.pendingEditarActividadPlanId) {
+            const targetAsigId = this.pendingEditarActividadPlanId;
+            const targetTab = this.pendingEditarTab;
+            const targetPlanId = this.pendingEditarPlanId;
+            this.pendingEditarActividadPlanId = null;
+            this.pendingEditarPlanId = null;
+            const match = items.find((act) =>
+              (act.planesAsociados || []).some((p) => p.actividadPlanId === targetAsigId)
+            );
+            if (match) {
+              if (targetPlanId) {
+                this.activePlanId.set(targetPlanId);
+              }
+              this.abrirDetalle(match.id, targetTab);
+            }
+          }
         },
         error: (err) => {
           this.cargando.set(false);
@@ -439,6 +500,15 @@ export class AcademicaActividadesComponent implements OnInit {
     this.modalAbierto.set(false);
     this.errorModal.set(null);
     this.successModal.set(null);
+    const qp = this.route.snapshot.queryParamMap;
+    if (qp.has('accion') || qp.has('catalogoId') || qp.has('actividadPlanId') || qp.has('tab')) {
+      this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { accion: null, catalogoId: null, actividadPlanId: null, tab: null },
+        queryParamsHandling: 'merge',
+        replaceUrl: true,
+      });
+    }
   }
 
   onDialogCancel(event: Event): void {
