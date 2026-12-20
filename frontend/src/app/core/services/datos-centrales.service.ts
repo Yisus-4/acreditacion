@@ -31,8 +31,7 @@ export interface AsignacionCatedra {
 
 export interface OrientacionPlanFt001 {
   denominacion: string;
-  resolucionAprobacion: string;
-  observaciones: string;
+  cargaHorariaMinima: number | null;
 }
 
 export interface PlanEstudioMaestro {
@@ -84,7 +83,7 @@ export interface CuerpoAcademicoMaestro {
 
 export interface CrearPlanEstudioMaestroRequest {
   carreraId: string;
-  nombrePlan: string;
+  nombrePlan?: string;
   codigoResolucion?: string;
   anioAprobacion?: number;
   anioInicio?: number;

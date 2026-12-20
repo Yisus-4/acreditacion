@@ -145,9 +145,6 @@ public class DatosCentralesService {
         if (req.carreraId() == null) {
             throw new DomainValidationException("El ID de la carrera es obligatorio");
         }
-        if (req.nombrePlan() == null || req.nombrePlan().isBlank()) {
-            throw new DomainValidationException("El nombre del plan de estudio es obligatorio");
-        }
         validarDuracionMeses(req.duracionMeses());
 
         CarreraJpaEntity carrera = carreraRepository.findById(req.carreraId())
@@ -160,7 +157,7 @@ public class DatosCentralesService {
         plan.setCarrera(carrera);
         plan.setEstandar(estandarVigente);
         plan.setProcesoId(null);
-        plan.setNombrePlan(req.nombrePlan().trim());
+        plan.setNombrePlan(resolverNombrePlan(req.nombrePlan(), req.anioAprobacion(), req.anioInicio()));
         plan.setEstadoVigencia(EstadoVigenciaPlan.VIGENTE);
         plan.setEsMaestro(true);
         plan.setOrigenMaestroId(null);
@@ -220,9 +217,6 @@ public class DatosCentralesService {
         if (id == null || req == null) {
             throw new DomainValidationException("El ID y los datos del plan de estudio son requeridos");
         }
-        if (req.nombrePlan() == null || req.nombrePlan().isBlank()) {
-            throw new DomainValidationException("El nombre del plan de estudio es obligatorio");
-        }
         validarDuracionMeses(req.duracionMeses());
 
         PlanEstudioFt001JpaEntity plan = planRepository.findById(id)
@@ -249,7 +243,11 @@ public class DatosCentralesService {
             plan.setEstandar(resolverEstandarParaPlan(plan.getCarrera(), null, false));
         }
 
-        plan.setNombrePlan(req.nombrePlan().trim());
+        plan.setNombrePlan(resolverNombrePlan(
+                req.nombrePlan(),
+                req.anioAprobacion() != null ? req.anioAprobacion() : plan.getAnioAprobacion(),
+                req.anioInicio() != null ? req.anioInicio() : plan.getAnioInicio()
+        ));
         if (req.codigoResolucion() != null) {
             plan.setCodigoResolucion(req.codigoResolucion());
         }
@@ -272,6 +270,19 @@ public class DatosCentralesService {
             sincronizacionBidireccionalPlanService.propagarActualizacionPlan(guardado);
         }
         return toPlanDto(guardado);
+    }
+
+    private String resolverNombrePlan(String nombrePlan, Integer anioAprobacion, Integer anioInicio) {
+        if (nombrePlan != null && !nombrePlan.isBlank()) {
+            return nombrePlan.trim();
+        }
+        if (anioAprobacion != null) {
+            return "Plan " + anioAprobacion;
+        }
+        if (anioInicio != null) {
+            return "Plan " + anioInicio;
+        }
+        return "Plan de Estudio";
     }
 
     @Transactional(readOnly = true)

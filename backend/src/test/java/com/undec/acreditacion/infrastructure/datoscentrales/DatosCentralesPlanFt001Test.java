@@ -439,4 +439,61 @@ class DatosCentralesPlanFt001Test {
         assertEquals(orientaciones, clon.getOrientacionesJson());
         verify(planRepository).save(clon);
     }
+
+    @Test
+    @DisplayName("Debe permitir crear y actualizar plan sin nombrePlan ni codigoResolucion derivando etiqueta y guardando orientaciones con cargaHorariaMinima")
+    void debePermitirCrearYActualizarPlanSinNombreNiResolucion() {
+        UUID carreraId = UUID.randomUUID();
+        UUID estandarId = UUID.randomUUID();
+        UUID planId = UUID.randomUUID();
+
+        CarreraJpaEntity carrera = new CarreraJpaEntity();
+        carrera.setId(carreraId);
+        carrera.setNombre("Licenciatura en Sistemas");
+
+        EstandarJpaEntity estandar = new EstandarJpaEntity();
+        estandar.setId(estandarId);
+        estandar.setCarrera(carrera);
+        estandar.setNombre("Estándar Sistemas");
+        estandar.setEstadoVigencia(EstadoVigenciaEstandar.VIGENTE);
+
+        String orientaciones = "[{\"denominacion\":\"Sistemas de Información\",\"cargaHorariaMinima\":320}]";
+
+        when(carreraRepository.findById(carreraId)).thenReturn(Optional.of(carrera));
+        when(estandarRepository.findByCarreraIdAndEstadoVigencia(carreraId, EstadoVigenciaEstandar.VIGENTE))
+                .thenReturn(Optional.of(estandar));
+        when(planRepository.save(any(PlanEstudioFt001JpaEntity.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
+
+        CrearPlanEstudioMaestroRequest reqCrear = new CrearPlanEstudioMaestroRequest(
+                carreraId, null, null, 2026, 2026, 5,
+                null, null, 3400, null, orientaciones, null, null, null,
+                null, null, null, null, null,
+                0, null
+        );
+        PlanEstudioMaestroDto creado = service.crearPlanEstudioMaestro(reqCrear);
+        assertEquals("Plan 2026", creado.nombrePlan());
+        assertNull(creado.codigoResolucion());
+        assertEquals(orientaciones, creado.orientacionesJson());
+
+        PlanEstudioFt001JpaEntity existente = new PlanEstudioFt001JpaEntity();
+        existente.setId(planId);
+        existente.setCarrera(carrera);
+        existente.setEstandar(estandar);
+        existente.setNombrePlan("Plan 2026");
+        existente.setEsMaestro(true);
+        existente.setEstadoVigencia(EstadoVigenciaPlan.VIGENTE);
+        existente.setCreadoEn(Instant.now());
+        when(planRepository.findById(planId)).thenReturn(Optional.of(existente));
+
+        CrearPlanEstudioMaestroRequest reqActualizar = new CrearPlanEstudioMaestroRequest(
+                carreraId, null, null, 2027, 2027, 5,
+                null, null, 3500, null, orientaciones, null, null, null,
+                null, null, null, null, null,
+                6, null
+        );
+        PlanEstudioMaestroDto actualizado = service.actualizarPlanEstudioMaestro(planId, reqActualizar);
+        assertEquals("Plan 2027", actualizado.nombrePlan());
+        assertEquals(orientaciones, actualizado.orientacionesJson());
+    }
 }

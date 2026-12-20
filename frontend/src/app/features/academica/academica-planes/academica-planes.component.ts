@@ -90,10 +90,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
               <tr [class.sel]="planSeleccionado()?.id === p.id">
                 <td>{{ p.carreraNombre || 'Carrera' }}</td>
                 <td>
-                  <strong>{{ p.nombrePlan }}</strong>
-                  @if (p.codigoResolucion) {
-                    <div class="sub">{{ p.codigoResolucion }}</div>
-                  }
+                  <strong>{{ p.nombrePlan || ('Plan ' + (p.anioAprobacion || '')) }}</strong>
                   @if (contarOrientaciones(p.orientacionesJson) > 0) {
                     <div class="sub orient-count">
                       {{ contarOrientaciones(p.orientacionesJson) }} orientación(es)
@@ -322,29 +319,6 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                 </div>
               }
 
-              <div class="grid2">
-                <label class="field">
-                  <span>Nombre del Plan *</span>
-                  <input
-                    type="text"
-                    formControlName="nombrePlan"
-                    required
-                    minlength="3"
-                    placeholder="Ej: Plan 2026"
-                    [class.input-error]="planSubmitIntentado() && planForm.controls.nombrePlan.invalid"
-                  />
-                  <span class="error-inline-msg">Ingrese un nombre de al menos 3 caracteres.</span>
-                </label>
-                <label class="field">
-                  <span>Resolución / Norma de Aprobación</span>
-                  <input
-                    type="text"
-                    formControlName="codigoResolucion"
-                    placeholder="Ej: Ord. HCS 015/24"
-                  />
-                </label>
-              </div>
-
               <div class="grid4">
                 <label class="field">
                   <span>Año de Aprobación *</span>
@@ -412,7 +386,7 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
               <fieldset class="orientaciones-box">
                 <legend>Orientaciones (CONEAU FT-001)</legend>
                 <div class="orientaciones-head">
-                  <p class="sub">Agregue las orientaciones, menciones o terminalidades previstas en la resolución del plan.</p>
+                  <p class="sub">Agregue las orientaciones, menciones o terminalidades previstas en el plan.</p>
                   <button type="button" class="btn-xs" (click)="agregarOrientacion()">+ Agregar orientación</button>
                 </div>
 
@@ -423,9 +397,8 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                     <table class="tabla-orientaciones">
                       <thead>
                         <tr>
-                          <th>Denominación de la orientación</th>
-                          <th>Resolución</th>
-                          <th>Observaciones</th>
+                          <th>Denominación</th>
+                          <th style="width: 220px;">Carga Horaria Mínima (hs)</th>
                           <th style="width: 72px;"></th>
                         </tr>
                       </thead>
@@ -436,27 +409,19 @@ import { SubnavAcademicaComponent } from '../subnav-academica/subnav-academica.c
                               <input
                                 type="text"
                                 [value]="o.denominacion"
-                                (input)="actualizarOrientacion($index, 'denominacion', $any($event.target).value)"
+                                (input)="actualizarDenominacionOrientacion($index, $any($event.target).value)"
                                 placeholder="Ej: Sistemas de Información"
                                 [attr.aria-label]="'Denominación de la orientación ' + ($index + 1)"
                               />
                             </td>
                             <td>
                               <input
-                                type="text"
-                                [value]="o.resolucionAprobacion"
-                                (input)="actualizarOrientacion($index, 'resolucionAprobacion', $any($event.target).value)"
-                                placeholder="Ej: Ord. HCS 020/26"
-                                [attr.aria-label]="'Resolución de la orientación ' + ($index + 1)"
-                              />
-                            </td>
-                            <td>
-                              <input
-                                type="text"
-                                [value]="o.observaciones"
-                                (input)="actualizarOrientacion($index, 'observaciones', $any($event.target).value)"
-                                placeholder="Observaciones opcionales"
-                                [attr.aria-label]="'Observaciones de la orientación ' + ($index + 1)"
+                                type="number"
+                                min="0"
+                                [value]="o.cargaHorariaMinima ?? ''"
+                                (input)="actualizarCargaHorariaOrientacion($index, $any($event.target).value)"
+                                placeholder="Ej: 300"
+                                [attr.aria-label]="'Carga horaria mínima de la orientación ' + ($index + 1)"
                               />
                             </td>
                             <td class="col-quitar">
@@ -893,8 +858,6 @@ export class AcademicaPlanesComponent implements OnInit {
   readonly planForm = this.fb.group({
     carreraId: ['', Validators.required],
     estandarId: ['', Validators.required],
-    nombrePlan: ['', [Validators.required, Validators.minLength(3)]],
-    codigoResolucion: [''],
     anioAprobacion: [new Date().getFullYear(), [Validators.required, Validators.min(1970)]],
     anioInicio: [new Date().getFullYear(), [Validators.min(1970)]],
     duracionAnios: [5, [Validators.required, Validators.min(1)]],
@@ -989,8 +952,6 @@ export class AcademicaPlanesComponent implements OnInit {
     this.planForm.reset({
       carreraId: carreraInicial,
       estandarId: plan?.estandarId || '',
-      nombrePlan: plan?.nombrePlan || '',
-      codigoResolucion: plan?.codigoResolucion || '',
       anioAprobacion: anioDefault,
       anioInicio: plan?.anioInicio || anioDefault,
       duracionAnios: plan?.duracionAnios ?? 5,
@@ -1085,17 +1046,22 @@ export class AcademicaPlanesComponent implements OnInit {
   agregarOrientacion(): void {
     this.orientaciones.update((lista) => [
       ...lista,
-      { denominacion: '', resolucionAprobacion: '', observaciones: '' },
+      { denominacion: '', cargaHorariaMinima: null },
     ]);
   }
 
-  actualizarOrientacion(
-    index: number,
-    campo: keyof OrientacionPlanFt001,
-    valor: string
-  ): void {
+  actualizarDenominacionOrientacion(index: number, valor: string): void {
     this.orientaciones.update((lista) =>
-      lista.map((item, i) => (i === index ? { ...item, [campo]: valor } : item))
+      lista.map((item, i) => (i === index ? { ...item, denominacion: valor } : item))
+    );
+  }
+
+  actualizarCargaHorariaOrientacion(index: number, valor: string): void {
+    const trimmed = valor.trim();
+    const numero = trimmed === '' ? null : Number(trimmed);
+    const cargaHorariaMinima = numero !== null && Number.isFinite(numero) && numero >= 0 ? numero : null;
+    this.orientaciones.update((lista) =>
+      lista.map((item, i) => (i === index ? { ...item, cargaHorariaMinima } : item))
     );
   }
 
@@ -1112,15 +1078,20 @@ export class AcademicaPlanesComponent implements OnInit {
           .map((item): OrientacionPlanFt001 | null => {
             if (typeof item === 'string') {
               const t = item.trim();
-              return t ? { denominacion: t, resolucionAprobacion: '', observaciones: '' } : null;
+              return t ? { denominacion: t, cargaHorariaMinima: null } : null;
             }
             if (item && typeof item === 'object') {
               const rec = item as Record<string, unknown>;
               const denominacion = String(rec['denominacion'] ?? rec['nombre'] ?? rec['titulo'] ?? '').trim();
-              const resolucionAprobacion = String(rec['resolucionAprobacion'] ?? rec['resolucion'] ?? '').trim();
-              const observaciones = String(rec['observaciones'] ?? '').trim();
-              if (!denominacion && !resolucionAprobacion && !observaciones) return null;
-              return { denominacion, resolucionAprobacion, observaciones };
+              const rawCarga = rec['cargaHorariaMinima'] ?? rec['cargaHoraria'];
+              const parsedCarga =
+                rawCarga !== null && rawCarga !== undefined && String(rawCarga).trim() !== ''
+                  ? Number(rawCarga)
+                  : null;
+              const cargaHorariaMinima =
+                parsedCarga !== null && Number.isFinite(parsedCarga) && parsedCarga >= 0 ? parsedCarga : null;
+              if (!denominacion && cargaHorariaMinima === null) return null;
+              return { denominacion, cargaHorariaMinima };
             }
             return null;
           })
@@ -1130,7 +1101,7 @@ export class AcademicaPlanesComponent implements OnInit {
         return [];
       }
     } catch {
-      return [{ denominacion: raw.trim(), resolucionAprobacion: '', observaciones: '' }];
+      return [{ denominacion: raw.trim(), cargaHorariaMinima: null }];
     }
     return [];
   }
@@ -1139,10 +1110,12 @@ export class AcademicaPlanesComponent implements OnInit {
     const limpias = lista
       .map((o) => ({
         denominacion: (o.denominacion || '').trim(),
-        resolucionAprobacion: (o.resolucionAprobacion || '').trim(),
-        observaciones: (o.observaciones || '').trim(),
+        cargaHorariaMinima:
+          o.cargaHorariaMinima !== null && o.cargaHorariaMinima !== undefined && Number.isFinite(Number(o.cargaHorariaMinima))
+            ? Number(o.cargaHorariaMinima)
+            : null,
       }))
-      .filter((o) => o.denominacion || o.resolucionAprobacion || o.observaciones);
+      .filter((o) => o.denominacion || o.cargaHorariaMinima !== null);
     return JSON.stringify(limpias);
   }
 
@@ -1175,7 +1148,6 @@ export class AcademicaPlanesComponent implements OnInit {
 
     const controlesInvalidos =
       this.planForm.controls.carreraId.invalid ||
-      this.planForm.controls.nombrePlan.invalid ||
       this.planForm.controls.anioAprobacion.invalid ||
       this.planForm.controls.anioInicio.invalid ||
       this.planForm.controls.duracionAnios.invalid ||
@@ -1192,8 +1164,6 @@ export class AcademicaPlanesComponent implements OnInit {
     const v = this.planForm.value;
     const payload: CrearPlanEstudioMaestroRequest = {
       carreraId: v.carreraId!,
-      nombrePlan: v.nombrePlan!.trim(),
-      codigoResolucion: v.codigoResolucion?.trim() || undefined,
       anioAprobacion: Number(v.anioAprobacion),
       anioInicio: v.anioInicio ? Number(v.anioInicio) : Number(v.anioAprobacion),
       duracionAnios: Number(v.duracionAnios),
