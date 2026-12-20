@@ -5,7 +5,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -24,4 +26,10 @@ public interface SpringDataActividadCurricularPlanRepository extends JpaReposito
     java.util.Optional<ActividadCurricularPlanJpaEntity> findByPlanEstudioIdAndOrigenMaestroId(UUID planEstudioId, UUID origenMaestroId);
 
     List<ActividadCurricularPlanJpaEntity> findByOrigenMaestroId(UUID origenMaestroId);
+
+    List<ActividadCurricularPlanJpaEntity> findByActividadCatalogoId(UUID actividadCatalogoId);
+
+    List<ActividadCurricularPlanJpaEntity> findByActividadCatalogoIdIn(Collection<UUID> actividadCatalogoIds);
+
+    Optional<ActividadCurricularPlanJpaEntity> findByActividadCatalogoIdAndPlanEstudioId(UUID actividadCatalogoId, UUID planEstudioId);
 }
