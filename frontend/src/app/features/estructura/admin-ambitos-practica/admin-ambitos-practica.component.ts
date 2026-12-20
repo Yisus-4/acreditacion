@@ -24,6 +24,7 @@ import { AutoevaluacionService, Inmueble } from '../../../core/autoevaluacion/au
 import { ConvenioService } from '../../../core/convenios/convenio.service';
 import { ConvenioInstitucional } from '../../../core/convenios/convenio.models';
 import { PlanEstudioService } from '../../../core/planes-estudio/plan-estudio.service';
+import { DatosCentralesService } from '../../../core/services/datos-centrales.service';
 import { SubnavInstitucionComponent } from '../../institucion/subnav-institucion/subnav-institucion.component';
 
 export type SeccionAmbitoPractica = 'TEORICO_PRACTICA' | 'UNIDADES_DEMOSTRATIVAS' | 'CAM';
@@ -505,6 +506,7 @@ export class AdminAmbitosPracticaComponent implements OnInit {
   private readonly convenioService = inject(ConvenioService);
   private readonly autoevalService = inject(AutoevaluacionService);
   private readonly planEstudioService = inject(PlanEstudioService);
+  private readonly datosCentralesService = inject(DatosCentralesService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -734,11 +736,13 @@ export class AdminAmbitosPracticaComponent implements OnInit {
   }
 
   private cargarAsignaturasMaestras(): void {
-    this.planEstudioService
-      .listarPlanes()
+    this.datosCentralesService
+      .getPlanesEstudio()
       .pipe(takeUntilDestroyed(this.destroyRef), catchError(() => of([])))
       .subscribe((planes) => {
-        const planesConId = planes.filter((p) => !!p.id && !p.procesoId && p.activo !== false);
+        const planesConId = planes.filter(
+          (p) => !!p.id && p.esMaestro !== false && p.activo !== false
+        );
         if (planesConId.length === 0) {
           this.asignaturasDisponibles.set([]);
           return;
