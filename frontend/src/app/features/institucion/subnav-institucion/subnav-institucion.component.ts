@@ -134,7 +134,7 @@ export class SubnavInstitucionComponent {
   );
 
   readonly canAccessInfraestructura = computed(() =>
-    this.auth.hasAnyRole('AEA', 'INFRAESTRUCTURA', 'BEDELIA', 'HIGIENE_SEGURIDAD')
+    this.auth.hasAnyRole('AEA', 'INFRAESTRUCTURA', 'BEDELIA', 'HIGIENE_SEGURIDAD', 'BIBLIOTECA')
   );
 
   readonly canAccessAmbitos = computed(() => this.auth.hasRole('AEA'));

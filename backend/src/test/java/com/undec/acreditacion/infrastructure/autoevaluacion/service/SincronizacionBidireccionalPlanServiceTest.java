@@ -268,6 +268,46 @@ class SincronizacionBidireccionalPlanServiceTest {
         verify(asignaturaRepository).save(destino);
     }
 
+    @Test
+    @DisplayName("Final Fix #4: preserva situacionCurricular PPS durante clonación y actualización bidireccional sin copiar actividadCatalogo")
+    void deberiaPreservarSituacionCurricularEnClonacionYActualizacion() {
+        ActividadCurricularPlanJpaEntity asigMaster = crearAsignatura(masterPlan, "PPS-1", "Práctica Profesional", EstadoDictadoActividad.ACTIVA, null);
+        asigMaster.setEsObligatoria(true);
+        asigMaster.setSituacionCurricular("PPS");
+        com.undec.acreditacion.infrastructure.autoevaluacion.persistence.ActividadCurricularCatalogoJpaEntity cat =
+                new com.undec.acreditacion.infrastructure.autoevaluacion.persistence.ActividadCurricularCatalogoJpaEntity();
+        cat.setId(UUID.randomUUID());
+        asigMaster.setActividadCatalogo(cat);
+
+        when(planRepository.findByOrigenMaestroIdAndActivoTrue(masterPlan.getId())).thenReturn(List.of(clonePlan));
+        when(asignaturaRepository.findByPlanEstudioIdAndOrigenMaestroId(clonePlan.getId(), asigMaster.getId()))
+                .thenReturn(Optional.empty());
+        when(asignaturaRepository.findByPlanEstudioIdOrderByNumeroOrdenAsc(clonePlan.getId()))
+                .thenReturn(List.of());
+        when(asignaturaRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(planRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.propagarCreacionAsignatura(masterPlan, asigMaster);
+
+        verify(asignaturaRepository).save(argThat(a ->
+                "PPS".equals(a.getSituacionCurricular())
+                        && Boolean.TRUE.equals(a.getEsObligatoria())
+                        && a.getActividadCatalogo() == null
+        ));
+
+        // Actualización bidireccional también preserva PPS y ELECTIVA
+        ActividadCurricularPlanJpaEntity asigClon = crearAsignatura(clonePlan, "PPS-1", "Práctica Profesional", EstadoDictadoActividad.ACTIVA, asigMaster.getId());
+        asigClon.setEsObligatoria(true);
+        asigClon.setSituacionCurricular("OBLIGATORIA");
+        when(asignaturaRepository.findByPlanEstudioIdAndOrigenMaestroId(clonePlan.getId(), asigMaster.getId()))
+                .thenReturn(Optional.of(asigClon));
+
+        service.propagarActualizacionAsignatura(masterPlan, asigMaster);
+        assertEquals("PPS", asigClon.getSituacionCurricular());
+        assertTrue(asigClon.getEsObligatoria());
+        assertNull(asigClon.getActividadCatalogo());
+    }
+
     private ActividadCurricularPlanJpaEntity crearAsignatura(
             PlanEstudioFt001JpaEntity plan,
             String codigo,

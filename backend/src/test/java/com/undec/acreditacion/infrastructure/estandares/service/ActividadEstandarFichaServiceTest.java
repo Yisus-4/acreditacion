@@ -629,6 +629,33 @@ class ActividadEstandarFichaServiceTest {
         assertDoesNotThrow(() -> service.guardarFicha(f.plan.getId(), f.asig.getId(), req));
     }
 
+    @Test
+    @DisplayName("ADMIN_SISTEMA sin rol AEA ve puedeEditar=true y puede guardar fichas en planes maestro y de proceso")
+    void adminSistemaPuedeVerEditableYGuardarFichaEnMaestroYProceso() {
+        Fixture f = crearFixture(TipoSeccionEstandar22.COMPETENCIAS, TipoEvaluacionEstandar22.MATRIZ_MULTIPLE, 80);
+        when(authenticatedUserProvider.getAuthenticatedUser()).thenReturn(Optional.of(user(UUID.randomUUID(), "ADMIN_SISTEMA")));
+        when(cargaResumenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(estandarService.toDetalleDto(f.estandar)).thenReturn(f.detalleDto);
+
+        GuardarFichaEstandarRequest req = new GuardarFichaEstandarRequest(
+                List.of(new FichaEstandarActividadDto.Respuesta22Dto(f.itemHabilitado.getId(), f.escala1.getId())),
+                List.of(new FichaEstandarActividadDto.CargaAreaDto(f.areaHabilitada.getId(), 80, 0, 0, 0)),
+                new FichaEstandarActividadDto.ResumenCargaDto("Aula", 5, 0, 0, 0)
+        );
+
+        // Plan maestro
+        f.plan.setEsMaestro(true);
+        FichaEstandarActividadDto fichaMaestro = service.obtenerFicha(f.plan.getId(), f.asig.getId());
+        assertTrue(fichaMaestro.puedeEditar());
+        assertDoesNotThrow(() -> service.guardarFicha(f.plan.getId(), f.asig.getId(), req));
+
+        // Plan de proceso
+        f.plan.setEsMaestro(false);
+        FichaEstandarActividadDto fichaProceso = service.obtenerFicha(f.plan.getId(), f.asig.getId());
+        assertTrue(fichaProceso.puedeEditar());
+        assertDoesNotThrow(() -> service.guardarFicha(f.plan.getId(), f.asig.getId(), req));
+    }
+
     private User user(UUID id, String roleCode) {
         Role role = Role.system(UUID.randomUUID(), roleCode, roleCode, roleCode);
         return User.rehydrate(id, "user_" + roleCode.toLowerCase(), roleCode.toLowerCase() + "@undec.edu.ar",

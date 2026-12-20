@@ -366,6 +366,7 @@ public class SincronizacionBidireccionalPlanService {
         clone.setHorasSemanales(origen.getHorasSemanales());
         clone.setCorrelativas(origen.getCorrelativas());
         clone.setEsObligatoria(origen.getEsObligatoria());
+        clone.setSituacionCurricular(origen.getSituacionCurricular());
         clone.setEstadoDictado(origen.getEstadoDictado());
         clone.setDocenteResponsableId(origen.getDocenteResponsableId());
         clone.setDocenteResponsableNombre(origen.getDocenteResponsableNombre());
@@ -498,6 +499,7 @@ public class SincronizacionBidireccionalPlanService {
         target.setHorasSemanales(source.getHorasSemanales());
         target.setCorrelativas(source.getCorrelativas());
         target.setEsObligatoria(source.getEsObligatoria());
+        target.setSituacionCurricular(source.getSituacionCurricular());
         target.setEstadoDictado(source.getEstadoDictado());
         target.setDocenteResponsableId(source.getDocenteResponsableId());
         target.setDocenteResponsableNombre(source.getDocenteResponsableNombre());

@@ -663,6 +663,59 @@ class ActividadCurricularCatalogoServiceTest {
                 )));
     }
 
+    @Test
+    @DisplayName("Final Fix #3: valida longitud de codigo/denominacion, horas no negativas y distingue FK vs conflicto genérico 409")
+    void debeValidarBoundsYDistinguirErrorFkDeConflictoGenerico() {
+        PlanEstudioFt001JpaEntity plan = crearPlan("Plan A", "Sistemas", "ISI", null);
+
+        String codigo51 = "C".repeat(51);
+        String denom256 = "D".repeat(256);
+
+        assertThrows(DomainValidationException.class, () -> catalogoService.crear(new GuardarActividadCatalogoRequest(
+                codigo51, "Materia válida", null, true, List.of())));
+        assertThrows(DomainValidationException.class, () -> catalogoService.crear(new GuardarActividadCatalogoRequest(
+                "COD-1", denom256, null, true, List.of())));
+
+        assertThrows(DomainValidationException.class, () -> catalogoService.crear(new GuardarActividadCatalogoRequest(
+                "COD-1", "Materia horas reloj neg", null, true,
+                List.of(new GuardarActividadCatalogoRequest.PlanVinculoRequest(
+                        plan.getId(), "OBLIGATORIA", 1, null, null, -1, 0, 0, 0, null, "ACTIVA")))));
+        assertThrows(DomainValidationException.class, () -> catalogoService.crear(new GuardarActividadCatalogoRequest(
+                "COD-1", "Materia horas pres neg", null, true,
+                List.of(new GuardarActividadCatalogoRequest.PlanVinculoRequest(
+                        plan.getId(), "OBLIGATORIA", 1, null, null, 10, -2, 0, 0, null, "ACTIVA")))));
+        assertThrows(DomainValidationException.class, () -> catalogoService.crear(new GuardarActividadCatalogoRequest(
+                "COD-1", "Materia horas no pres neg", null, true,
+                List.of(new GuardarActividadCatalogoRequest.PlanVinculoRequest(
+                        plan.getId(), "OBLIGATORIA", 1, null, null, 10, 0, -3, 0, null, "ACTIVA")))));
+        assertThrows(DomainValidationException.class, () -> catalogoService.crear(new GuardarActividadCatalogoRequest(
+                "COD-1", "Materia horas sem neg", null, true,
+                List.of(new GuardarActividadCatalogoRequest.PlanVinculoRequest(
+                        plan.getId(), "OBLIGATORIA", 1, null, null, 10, 0, 0, -4, null, "ACTIVA")))));
+
+        ActividadCurricularCatalogoDto creada = catalogoService.crear(new GuardarActividadCatalogoRequest(
+                "C".repeat(50), "D".repeat(255), null, true, List.of()));
+        assertEquals(50, creada.codigo().length());
+        assertEquals(255, creada.denominacion().length());
+
+        assertThrows(DomainValidationException.class, () -> catalogoService.actualizar(creada.id(),
+                new GuardarActividadCatalogoRequest(codigo51, "Materia válida", null, true, null)));
+        assertThrows(DomainValidationException.class, () -> catalogoService.actualizar(creada.id(),
+                new GuardarActividadCatalogoRequest("COD-1", denom256, null, true, null)));
+
+        AcademicaExceptionHandler handler = new AcademicaExceptionHandler();
+        ResponseEntity<Map<String, Object>> fkResp = handler.handleDataIntegrityViolation(
+                new DataIntegrityViolationException("error", new RuntimeException("violates foreign key constraint on solicitud_asignacion_curricular")));
+        assertEquals(HttpStatus.CONFLICT, fkResp.getStatusCode());
+        assertTrue(String.valueOf(fkResp.getBody().get("message")).contains("desvincular"));
+
+        ResponseEntity<Map<String, Object>> genericResp = handler.handleDataIntegrityViolation(
+                new DataIntegrityViolationException("error", new RuntimeException("value too long for type character varying(50)")));
+        assertEquals(HttpStatus.CONFLICT, genericResp.getStatusCode());
+        assertEquals("Conflicto de integridad de datos al guardar la actividad curricular.", genericResp.getBody().get("message"));
+        assertFalse(String.valueOf(genericResp.getBody().get("message")).toLowerCase(Locale.ROOT).contains("designaciones docentes"));
+    }
+
     private static class EstandarFixture {
         EstandarJpaEntity estandar;
         EstandarFormaEvaluacion22JpaEntity formaA;

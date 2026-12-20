@@ -50,6 +50,10 @@ public final class ActualizarCarreraService implements ActualizarCarreraUseCase 
                 throw new DomainValidationException("Una o más sedes especificadas no existen en el sistema");
             }
             validarSedesPorUnidadAcademicaConeau(sedes, uaConeauEfectiva);
+        } else if (command.sedesIds() == null && uaConeauEfectiva != null
+                && carrera.getSedesIds() != null && !carrera.getSedesIds().isEmpty()) {
+            List<SedeLocalizacion> sedesExistentes = sedeLocalizacionRepository.findByIds(carrera.getSedesIds());
+            validarSedesPorUnidadAcademicaConeau(sedesExistentes, uaConeauEfectiva);
         }
 
         TipoCarrera tipoEfectivo = (actualizarConeau && command.tipoCarrera() != null)

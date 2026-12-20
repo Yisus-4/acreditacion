@@ -185,7 +185,7 @@ export const routes: Routes = [
   {
     path: 'admin/infraestructura',
     title: `Infraestructura — ${APP_TITLE}`,
-    canActivate: [authGuard, roleGuard('AEA', 'INFRAESTRUCTURA', 'BEDELIA', 'HIGIENE_SEGURIDAD')],
+    canActivate: [authGuard, roleGuard('AEA', 'INFRAESTRUCTURA', 'BEDELIA', 'HIGIENE_SEGURIDAD', 'BIBLIOTECA')],
     data: { modoMaestro: true },
     loadComponent: () =>
       import(

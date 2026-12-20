@@ -49,6 +49,7 @@ public class ActividadEstandarFichaService {
 
     private static final Set<String> ROLES_GESTORES_PROCESO = Set.of(
             "AEA",
+            "ADMIN_SISTEMA",
             "SECRETARIA_ACADEMICA",
             "DIRECTOR_ESCUELA",
             "DIRECTOR_CARRERA",
@@ -57,6 +58,7 @@ public class ActividadEstandarFichaService {
 
     private static final Set<String> ROLES_GESTORES_MAESTRO = Set.of(
             "AEA",
+            "ADMIN_SISTEMA",
             "SECRETARIA_ACADEMICA"
     );
 

@@ -21,4 +21,7 @@ export class PanelAcademicaComponent {
   readonly canManagePlanes = computed(() =>
     this.auth.hasAnyRole('AEA', 'SECRETARIA_ACADEMICA')
   );
+  readonly canManageActividades = computed(() =>
+    this.auth.hasAnyRole('AEA', 'SECRETARIA_ACADEMICA', 'DIRECTOR_ESCUELA', 'DIRECTOR_CARRERA')
+  );
 }

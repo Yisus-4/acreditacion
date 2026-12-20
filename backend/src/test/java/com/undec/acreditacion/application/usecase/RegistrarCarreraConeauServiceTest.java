@@ -403,4 +403,83 @@ class RegistrarCarreraConeauServiceTest {
         assertEquals(2023, actualizada.getAnioInicio());
         assertEquals("Desc actualizada", actualizada.getDescripcion());
     }
+
+    @Test
+    @DisplayName("Review Focus #1: debe rechazar cambio de UA CONEAU cuando sedesIds es null y la carrera ya tiene una sede de la UA anterior")
+    void debeRechazarCambioDeUaCuandoSedesIdsEsNullYSedeExistenteEsDeOtraUa() {
+        UUID carreraId = UUID.randomUUID();
+        UUID escuelaId = UUID.randomUUID();
+        UUID ua1Id = UUID.randomUUID();
+        UUID ua2Id = UUID.randomUUID();
+        UUID sedeUa1Id = UUID.randomUUID();
+
+        Carrera existente = Carrera.registrarConeau(
+                ua1Id,
+                escuelaId,
+                "Ingeniería Agronómica",
+                "IA",
+                TipoCarrera.GRADO,
+                "Ciencias Agrarias",
+                ModalidadCarrera.PRESENCIAL,
+                EstadoCarrera.EN_FUNCIONAMIENTO,
+                "Ingeniero Agrónomo",
+                null,
+                null,
+                "RM 300/2020",
+                5,
+                0,
+                2015,
+                2016,
+                null,
+                List.of(sedeUa1Id)
+        );
+
+        SedeLocalizacion sedeUa1 = SedeLocalizacion.rehydrate(
+                sedeUa1Id,
+                UUID.randomUUID(),
+                ua1Id,
+                "Unidad Académica 1",
+                "Sede Central",
+                "Av. San Martín",
+                "100",
+                null,
+                "5360",
+                1L,
+                1L,
+                1L,
+                true,
+                true,
+                Instant.now(),
+                Instant.now()
+        );
+
+        when(carreraRepository.findById(carreraId)).thenReturn(Optional.of(existente));
+        when(sedeLocalizacionRepository.findByIds(List.of(sedeUa1Id))).thenReturn(List.of(sedeUa1));
+
+        ActualizarCarreraCommand command = new ActualizarCarreraCommand(
+                carreraId,
+                "Ingeniería Agronómica",
+                "IA",
+                "Ciencias Agrarias",
+                ModalidadCarrera.PRESENCIAL,
+                EstadoCarrera.EN_FUNCIONAMIENTO,
+                "Ingeniero Agrónomo",
+                5,
+                null,
+                true,
+                null,
+                ua2Id,
+                0,
+                TipoCarrera.GRADO,
+                null,
+                null,
+                "RM 300/2020",
+                2015,
+                2016,
+                true
+        );
+
+        assertThrows(DomainValidationException.class, () -> actualizarCarreraService.actualizar(command));
+        verify(carreraRepository, never()).save(any(Carrera.class));
+    }
 }

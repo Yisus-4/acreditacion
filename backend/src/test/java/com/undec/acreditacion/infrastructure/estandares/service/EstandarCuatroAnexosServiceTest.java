@@ -560,6 +560,35 @@ class EstandarCuatroAnexosServiceTest {
         assertEquals(codForma2, clonado.grupos22().get(0).items().get(1).formaEvaluacionCodigo());
     }
 
+    @Test
+    @DisplayName("ADMIN_SISTEMA sin rol AEA puede gestionar estándares y listar sin filtro de Director de Escuela")
+    void debePermitirAdminSistemaGestionarYListarSinFiltroUa() {
+        CarreraJpaEntity carreraUa1 = buildCarrera("Ingeniería en Sistemas", "ISI");
+        CarreraJpaEntity carreraUa2 = buildCarrera("Ingeniería Civil", "IC");
+        when(carreraRepository.findById(carreraUa1.getId())).thenReturn(Optional.of(carreraUa1));
+        when(carreraRepository.findById(carreraUa2.getId())).thenReturn(Optional.of(carreraUa2));
+        when(authenticatedUserProvider.getAuthenticatedUser()).thenReturn(Optional.of(userAdminSistema(carreraUa1.getUnidadAcademica().getId())));
+        when(authenticatedUserProvider.getAuthenticatedUserIdOrNull()).thenReturn(UUID.randomUUID());
+
+        EstandarDetalleDto est1 = assertDoesNotThrow(() -> service.crear(buildRequestCompletoSistemas(carreraUa1.getId())));
+        EstandarDetalleDto est2 = assertDoesNotThrow(() -> service.crear(buildRequestCompletoSistemas(carreraUa2.getId())));
+
+        when(estandarRepository.findAllByOrderByActualizadoEnDesc())
+                .thenReturn(List.of(estandaresStore.get(est1.id()), estandaresStore.get(est2.id())));
+
+        var listado = service.listar(null, null);
+        assertEquals(2, listado.size());
+
+        // También si además tiene DIRECTOR_ESCUELA de otra UA, ADMIN_SISTEMA no debe quedar filtrado ni rechazado
+        when(authenticatedUserProvider.getAuthenticatedUser())
+                .thenReturn(Optional.of(userAdminSistemaYDirectorEscuela(UUID.randomUUID())));
+        assertEquals(2, service.listar(null, null).size());
+        assertDoesNotThrow(() -> service.cambiarVigencia(
+                est2.id(),
+                new com.undec.acreditacion.infrastructure.estandares.dto.CambiarVigenciaEstandarRequest(EstadoVigenciaEstandar.NO_VIGENTE)
+        ));
+    }
+
     private GuardarEstandarRequest buildRequestCompletoSistemas(UUID carreraId) {
         return new GuardarEstandarRequest(
                 carreraId,
@@ -836,5 +865,18 @@ class EstandarCuatroAnexosServiceTest {
         Role role = Role.system(UUID.randomUUID(), "AEA", "AEA", "AEA");
         return User.rehydrate(UUID.randomUUID(), "user_aea", "aea@undec.edu.ar",
                 "hash", true, false, null, Set.of(role));
+    }
+
+    private User userAdminSistema(UUID uaId) {
+        Role role = Role.system(UUID.randomUUID(), "ADMIN_SISTEMA", "Admin Sistema", "Admin Sistema");
+        return User.rehydrate(UUID.randomUUID(), "user_admin_sistema", "admin@undec.edu.ar",
+                "hash", true, false, uaId, Set.of(role));
+    }
+
+    private User userAdminSistemaYDirectorEscuela(UUID uaId) {
+        Role admin = Role.system(UUID.randomUUID(), "ADMIN_SISTEMA", "Admin Sistema", "Admin Sistema");
+        Role director = Role.system(UUID.randomUUID(), "DIRECTOR_ESCUELA", "Director de Escuela", "Director de Escuela");
+        return User.rehydrate(UUID.randomUUID(), "user_admin_dir", "admin.dir@undec.edu.ar",
+                "hash", true, false, uaId, Set.of(admin, director));
     }
 }

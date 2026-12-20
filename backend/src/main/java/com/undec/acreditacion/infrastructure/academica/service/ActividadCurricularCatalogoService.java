@@ -36,6 +36,9 @@ import java.util.stream.Collectors;
 @Transactional
 public class ActividadCurricularCatalogoService {
 
+    private static final int MAX_DENOMINACION_LENGTH = 255;
+    private static final int MAX_CODIGO_LENGTH = 50;
+
     private static final Set<String> SITUACIONES_OBLIGATORIAS = Set.of(
             "OBLIGATORIA",
             "PPS",
@@ -162,7 +165,7 @@ public class ActividadCurricularCatalogoService {
             throw new DomainValidationException("Los datos de la actividad curricular son obligatorios.");
         }
         String denominacion = requireDenominacion(req.denominacion());
-        String codigo = trimToNull(req.codigo());
+        String codigo = normalizeAndValidateCodigo(req.codigo());
         String programa = trimToNull(req.programaAnaliticoTexto());
 
         List<GuardarActividadCatalogoRequest.PlanVinculoRequest> vinculosReq = validarYNormalizarVinculos(req.planesAsociados());
@@ -205,7 +208,7 @@ public class ActividadCurricularCatalogoService {
         }
         ActividadCurricularCatalogoJpaEntity cat = findCatalogoOrThrow(catalogoId);
         String denominacion = requireDenominacion(req.denominacion());
-        String codigo = trimToNull(req.codigo());
+        String codigo = normalizeAndValidateCodigo(req.codigo());
 
         cat.setCodigo(codigo);
         cat.setDenominacion(denominacion);
@@ -633,6 +636,10 @@ public class ActividadCurricularCatalogoService {
             if (v.situacionCurricular() != null && !v.situacionCurricular().isBlank()) {
                 normalizarSituacionCurricular(v.situacionCurricular(), false);
             }
+            validarNoNegativo(v.horasReloj(), "horas reloj");
+            validarNoNegativo(v.horasPresenciales(), "horas presenciales");
+            validarNoNegativo(v.horasNoPresenciales(), "horas no presenciales");
+            validarNoNegativo(v.horasSemanales(), "horas semanales");
             result.add(v);
         }
         return result;
@@ -698,7 +705,26 @@ public class ActividadCurricularCatalogoService {
         if (trimmed == null) {
             throw new DomainValidationException("La denominación de la actividad curricular es obligatoria.");
         }
+        if (trimmed.length() > MAX_DENOMINACION_LENGTH) {
+            throw new DomainValidationException(
+                    "La denominación de la actividad curricular no puede superar los " + MAX_DENOMINACION_LENGTH + " caracteres.");
+        }
         return trimmed;
+    }
+
+    private String normalizeAndValidateCodigo(String raw) {
+        String trimmed = trimToNull(raw);
+        if (trimmed != null && trimmed.length() > MAX_CODIGO_LENGTH) {
+            throw new DomainValidationException(
+                    "El código de la actividad curricular no puede superar los " + MAX_CODIGO_LENGTH + " caracteres.");
+        }
+        return trimmed;
+    }
+
+    private void validarNoNegativo(Integer value, String fieldLabel) {
+        if (value != null && value < 0) {
+            throw new DomainValidationException("El campo '" + fieldLabel + "' no puede ser negativo.");
+        }
     }
 
     private String trimToNull(String val) {
