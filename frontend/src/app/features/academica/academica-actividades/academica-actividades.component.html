@@ -537,30 +537,31 @@
             <legend>Laboratorios y ámbitos que usa (solo lectura)</legend>
             <div class="section-toolbar">
               <p class="hint">
-                Heredado automáticamente desde las fichas de Ámbitos de Práctica y Espacios Físicos
-                (tipo Laboratorio) que declararon utilizar esta actividad curricular.
+                Se completa automáticamente desde las fichas de Ámbitos de Práctica y Espacios
+                Físicos (tipo Laboratorio) cuando en ellas se indica que utilizan esta asignatura.
               </p>
               <a
-                routerLink="/institucion"
+                routerLink="/admin/ambitos-practica"
                 class="btn-sec-link"
                 (click)="cerrarModal()"
               >
-                Administrar en Institución →
+                Ir a Ámbitos de Práctica →
               </a>
             </div>
 
             @if (laboratoriosQueUsa().length === 0) {
               <div class="empty-panel">
                 <p>
-                  Todavía ningún ámbito de práctica ni laboratorio declaró usar esta asignatura.
-                  Puede asociarlos desde la gestión institucional de ámbitos y espacios físicos.
+                  Ningún Ámbito de Práctica ni Laboratorio declaró todavía utilizar esta actividad
+                  curricular. Para que aparezcan aquí automáticamente, edite la ficha del ámbito o
+                  espacio físico y marque esta asignatura.
                 </p>
                 <a
-                  routerLink="/institucion"
+                  routerLink="/admin/ambitos-practica"
                   class="btn-xs-link"
                   (click)="cerrarModal()"
                 >
-                  Ir a Gestión de la Institución →
+                  Vincular en Ámbitos de Práctica →
                 </a>
               </div>
             } @else {
